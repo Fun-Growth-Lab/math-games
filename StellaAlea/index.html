@@ -425,6 +425,7 @@
         .chip { display:flex; flex-direction:column; align-items:center; justify-content:center; width:96px; height:76px; flex-shrink:0; background: var(--c, #fff); color: var(--ink); border: 4px solid var(--ol); border-radius: 14px; padding: 2px 4px; line-height:1.05; animation: pop .3s ease-out; box-shadow: 0 3px 0 var(--ol); }
         .chip small { font-size: .95rem; font-weight:900; white-space:nowrap; }
         .chip b { font-size: 1.9rem; font-weight:900; }
+        .op.paren { font-size: 3.4rem; font-weight:700; line-height:1; margin: 0 -2px; }
         .op { font-size: 1.5rem; color: #fff; font-weight:900; text-shadow: 0 2px 0 var(--ol); flex-shrink:0; }
         .total-line { font-size: 3.1rem; font-weight: 900; color: var(--gold); text-shadow: 0 4px 0 var(--ol); animation: pop .4s ease-out; line-height:1; }
         .total-line small { font-size: 1.2rem; color:#fff; margin-right: 8px; }
@@ -1052,7 +1053,7 @@ const MAX_STAR_PER_FACE = 3;
 // ---- 面マーク(その面が出たときだけ効く。1つの面に1つまで)----
 const MARKS = [
     { id: 'gold',  w: 20, sell: 2 },   // コイン+2
-    { id: 'plus',  w: 20, sell: 2 },   // 合計点+6
+    { id: 'plus',  w: 20, sell: 2 },   // 和に+6(倍率をかける前)
     { id: 'seed',  w: 15, sell: 2 },   // その面の★が1つ増える(最大3)
     { id: 'retry', w: 15, sell: 2 },   // このゲームのふりなおしが1回無料
     { id: 'lucky', w: 12, sell: 2 },   // 4回に1回、倍率×3
@@ -1553,7 +1554,7 @@ const MARK_NAME = langTable({
     ja_easy: { gold: 'きん', plus: 'プラス', seed: 'たね', retry: 'リターン', lucky: 'ラッキー', match: 'おそろい', power: 'パワー', roulette: 'ルーレット', bomb: 'ばくだん', piggy: 'ちょきん', dragon: 'おうかん', star: 'ながれぼし', gem: 'ほうせき' },
     en: { gold: 'Gold', plus: 'Plus', seed: 'Seed', retry: 'Retry', lucky: 'Lucky', match: 'Match', power: 'Power', roulette: 'Roulette', bomb: 'Bomb', piggy: 'Savings', dragon: 'Crown', star: 'Shooting Star', gem: 'Gem' } });
 const MARK_DESC = langTable({
-    ja: { gold: 'コイン＋2', plus: '合計点に＋6', seed: 'この面の★が1つふえる(3つまで)', retry: 'ふりなおしが1回無料', lucky: '4分の1の確率で ×3', match: '同じマークが2つで×2・3つで×3', power: '×1.5', roulette: '×0.5・1・1.5・2・2.5のどれか', bomb: '×3(ステージに1回)。このステージはもうふりなおせない', piggy: '出るたびに強くなる(×1.0→×1.2→×1.4…)', dragon: 'ステージの3ゲームめだけ ×2.5', star: 'このゲームの★の効き目が2倍', gem: '出るたびに、このサイコロの売値＋3' },
+    ja: { gold: 'コイン＋2', plus: '和に＋6', seed: 'この面の★が1つふえる(3つまで)', retry: 'ふりなおしが1回無料', lucky: '4分の1の確率で ×3', match: '同じマークが2つで×2・3つで×3', power: '×1.5', roulette: '×0.5・1・1.5・2・2.5のどれか', bomb: '×3(ステージに1回)。このステージはもうふりなおせない', piggy: '出るたびに強くなる(×1.0→×1.2→×1.4…)', dragon: 'ステージの3ゲームめだけ ×2.5', star: 'このゲームの★の効き目が2倍', gem: '出るたびに、このサイコロの売値＋3' },
     ja_easy: { gold: 'コイン＋2', plus: 'ごうけいに ＋6', seed: 'この めんの ★が 1つ ふえる(3つまで)', retry: 'ふりなおしが 1かい ただ', lucky: '4ぶんの1の かくりつで ×3', match: 'おなじ マークが 2つで ×2・3つで ×3', power: '×1.5', roulette: '×0.5・1・1.5・2・2.5の どれか', bomb: '×3(ステージに 1かい)。この ステージは もう ふりなおせない', piggy: 'でるたびに つよくなる(×1.0→×1.2→×1.4…)', dragon: 'ステージの 3ゲームめだけ ×2.5', star: 'この ゲームの ★の ききめが 2ばい', gem: 'でるたびに、この サイコロの うりねが ＋3' },
     en: { gold: '+2 coins', plus: '+6 to the sum', seed: 'This face gains a ★ (max 3)', retry: '1 free re-roll', lucky: '1/4 chance: ×3', match: '2 same marks ×2, 3 same ×3', power: '×1.5', roulette: '×0.5, 1, 1.5, 2 or 2.5', bomb: '×3 (once per stage), but no more re-rolls this stage', piggy: 'Grows each time it shows (×1.0→×1.2→×1.4…)', dragon: '×2.5 in the 3rd game of a stage', star: 'Doubles the ★ bonus this game', gem: '+3 sell value each time it shows' } });
 // マークの絵はすべて自前のSVG(絵文字はパソコンによって出なかったり形が変わるため)
@@ -2317,8 +2318,9 @@ function showResult(instant){
     // 長い名前は、チップの幅(約5.3文字ぶん)におさまるよう文字を小さくする
     const chip = (label, val, c) => { const w = [...String(label).replace(/<svg[\s\S]*?<\/svg>/g, '□')].reduce((a, ch) => a + (ch.charCodeAt(0) < 256 ? .6 : 1), 0); return `<div class="chip" style="--c:${c}"><small${w > 5.3 ? ` style="font-size:${(5.3 / w * .95).toFixed(2)}rem"` : ''}>${label}</small><b>${val}</b></div>`; };
     const pieces = [];
-    pieces.push(chip(tx('sum'), res.sum, '#fff7e6'));
-    if (res.plus) pieces.push(`<span class="op">+</span>` + chip(MARK_ICON.plus + MARK_NAME.plus, '+' + res.plus, MARK_COLOR.plus));
+    // プラスのマークは和に足すので、(和＋6)×… のようにかっこでくくる
+    pieces.push((res.plus ? `<span class="op paren">(</span>` : '') + chip(tx('sum'), res.sum, '#fff7e6'));
+    if (res.plus) pieces.push(`<span class="op">+</span>` + chip(MARK_ICON.plus + MARK_NAME.plus, res.plus, MARK_COLOR.plus) + `<span class="op paren">)</span>`);
     pieces.push(`<span class="op">×</span>` + chip(ROLE_NAME[res.role], fm(res.roleMult), ROLE_COLOR[res.role]));
     res.parts.forEach(p => pieces.push(`<span class="op">×</span>` + chip(SKILL_NAME[p.id] + (p.cnt > 1 ? tx('count', p.cnt) : ''), fm(p.mult), skillColor(p.id))));
     if (res.starCount) pieces.push(`<span class="op">×</span>` + chip('★' + res.starCount + (r.mk.indexOf('star') >= 0 ? MARK_ICON.star : ''), fm(res.starMul), 'var(--gold)'));
