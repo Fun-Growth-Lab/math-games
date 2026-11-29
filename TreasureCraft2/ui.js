@@ -1,4 +1,4 @@
-// トレジャークラフト2: 画面と操作(HUD・持ち物・クラフト・地図・タイトル・ランキング・チュートリアル)
+// トレジャー＆クラフト2: 画面と操作(HUD・持ち物・クラフト・地図・タイトル・ランキング・チュートリアル)
 'use strict';
 const $ = id => document.getElementById(id);
 const SFX = FGLSfx.create({ key: 'treasurecraft2' });
@@ -950,6 +950,7 @@ function openRebirth() {
         b.querySelector('#r-back').onclick = openMenu;
         b.querySelector('#r-go').onclick = () => {
             const fl = rebirth(), cnt = {};
+            underCache.clear(); mapRebuild();   // 新しいシードの世界: 前の世界の地図・床の絵を 消して 作りなおす
             fl.forEach(f => cnt[f] = (cnt[f] || 0) + 1);
             closeDialog(); snapView(); lastHot = ''; refreshHud(); saveGame();
             SFX.play('clearstage');
@@ -1304,7 +1305,7 @@ initRender($('world'));
 })();
 FGLTitle.mount({
     host: '#title-screen', hue: 100, art: 'compact', skin: 'board', fill: true, tag: 'FUN & GROWTH LAB', bg: "url('title_bg.webp') center / cover no-repeat",
-    name: { ja: 'トレジャークラフト2', simple: 'トレジャークラフト2', en: 'Treasure Craft 2' },
+    name: { ja: 'トレジャー＆クラフト2', simple: 'トレジャー＆クラフト2', en: 'Treasure & Craft 2' },
     sub: { ja: '≪開発中≫ 掘って つくって 魔王をたおせ', simple: '≪かいはつちゅう≫ ほって つくって まおうを たおせ', en: '[In development] Dig, craft, defeat the demon king' },
     lang: () => langSimple(),
     buttons: {

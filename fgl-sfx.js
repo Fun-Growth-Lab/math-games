@@ -5,7 +5,7 @@
 //   SFX.volume / SFX.setVolume(0〜10) / SFX.lastVolume / SFX.unlock()
 //   FGLSfx.volumeUI(host, SFX, {label})                  // 「ミュート + 10段バー」を置く(DOM)。設定画面ではボタンの先のパネルに出す(FGLBgm.settingsButton)
 //   FGLSfx.mountButton(SFX, {top, right, ...})           // 設定画面がないゲーム用の 🔊 ボタン(押すと音量バー)
-// 音量は 0〜10 の11段階(0 = OFF、初期値5)。fgl_vol_all があれば、ゲームごとの設定がないゲームはその音量で始まる(fgl-bgm.js の「全ゲームに適用」)。トレジャークラフトと同じ段階と音の大きさ。
+// 音量は 0〜10 の11段階(0 = OFF、初期値5)。fgl_vol_all があれば、ゲームごとの設定がないゲームはその音量で始まる(fgl-bgm.js の「全ゲームに適用」)。トレジャー＆クラフトと同じ段階と音の大きさ。
 (function () {
     const instances = [];
     const NOTE = { C4: 262, D4: 294, E4: 330, F4: 349, G4: 392, A4: 440, B4: 494, C5: 523, D5: 587, E5: 659, F5: 698, G5: 784, A5: 880, B5: 988, C6: 1047, D6: 1175, E6: 1319, G6: 1568, C7: 2093 };

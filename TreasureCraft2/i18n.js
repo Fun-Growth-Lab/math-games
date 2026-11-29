@@ -1,4 +1,4 @@
-// トレジャークラフト2: ことばの切りかえ(日本語 / かんたんなにほんご / English)
+// トレジャー＆クラフト2: ことばの切りかえ(日本語 / かんたんなにほんご / English)
 // しくみ: 画面に出た日本語の文を 辞書(i18n-dict.js の I18N_DICT)で 引いて置きかえる。
 //   ・辞書の見出しは 日本語の文そのまま。{0} {1} は 入れかわる部分(数・名前)
 //   ・#stage の中の文字は 見張っていて、出たときに自動で置きかえる(ゲームのコードは日本語のまま書ける)
@@ -74,7 +74,7 @@ function i18nStart() {
     if (LANG === 'ja') return;
     i18nBuild(typeof I18N_DICT !== 'undefined' ? I18N_DICT : []);
     document.documentElement.lang = LANG === 'en' ? 'en' : 'ja';
-    if (LANG === 'en') document.title = 'Treasure Craft 2 - Fun & Growth Lab';
+    if (LANG === 'en') document.title = 'Treasure & Craft 2 - Fun & Growth Lab';
     const root = document.getElementById('stage');
     trNode(root);
     new MutationObserver(list => {

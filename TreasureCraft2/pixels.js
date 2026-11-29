@@ -1,4 +1,4 @@
-// トレジャークラフト2: アイテムのドット絵。文字で形を描き、まわりの黒ふちは自動でつける。
+// トレジャー＆クラフト2: アイテムのドット絵。文字で形を描き、まわりの黒ふちは自動でつける。
 'use strict';
 const PX_LOG = ['...bbbbbbbbbb', '.yybbBbbbbBbb', 'yttybbbbBbbbb', 'ytyybBbbbbbBb', 'yttybbbbbBbbb', '.yybbbBbbbbbb', '...bbbbbbbbbb'];
 const PX_LUMP = ['....ssss....', '..ssLLsssd..', '.sLLsssssdd.', 'sLssssdsssdd', 'ssssdsssssdd', '.sssssssddd.', '..dddddddd..'];
