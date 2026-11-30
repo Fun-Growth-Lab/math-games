@@ -15,6 +15,7 @@
  *   FGLTutorial.begin({ root: '#container', getLang: () => currentLang });
  *   ...練習プレイを開始する処理...
  *   FGLTutorial.run([ {type:'say', target:'#hand', text:{ja:'..', easy:'..', en:'..'}}, ... ]);
+ *   begin の gentle:true で「やさしい色の注意」だけを使う(枠の動きや矢印はそのまま)。
  *   begin の fancy:true で「枠が大きい所から しぼむ動き・押す所の赤い矢印・やさしい色の注意」を使う。warn:{ja,easy,en} で注意の文を変えられる。
  *   ステップの arrow:true(say でも矢印)/ arrow:対象(矢印だけ別の所を指す)
  */
@@ -419,7 +420,7 @@
     function warn(o) {
         if (!capWarn) return;
         capWarn.textContent = pick((o && o.hint) || cfg.warn || UI.warn);
-        capWarn.classList.toggle('gentle', !!cfg.fancy);
+        capWarn.classList.toggle('gentle', !!(cfg.fancy || cfg.gentle));
         capWarn.classList.remove('on'); void capWarn.offsetWidth; capWarn.classList.add('on');
         clearTimeout(warnTimer);
         warnTimer = setTimeout(function () { capWarn.classList.remove('on'); }, 3200);
@@ -584,7 +585,7 @@
     /* ---------- 公開API ---------- */
     // チュートリアル開始の準備(書き込みガード・root設定)
     T.begin = function (opts) {
-        cfg = { root: opts.root, getLang: opts.getLang || cfg.getLang, exitPos: opts.exitPos || 'right', keepClear: opts.keepClear || null, speaker: opts.speaker || null, fancy: !!opts.fancy, warn: opts.warn || null };
+        cfg = { root: opts.root, getLang: opts.getLang || cfg.getLang, exitPos: opts.exitPos || 'right', keepClear: opts.keepClear || null, speaker: opts.speaker || null, fancy: !!opts.fancy, gentle: !!opts.gentle, warn: opts.warn || null };
         rootEl = (typeof opts.root === 'string') ? document.querySelector(opts.root) : opts.root;
         if (!rootEl) { console.error('FGLTutorial: root not found'); return; }
         injectCss();
