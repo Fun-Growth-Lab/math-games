@@ -15,7 +15,7 @@
  *   FGLTutorial.begin({ root: '#container', getLang: () => currentLang });
  *   ...練習プレイを開始する処理...
  *   FGLTutorial.run([ {type:'say', target:'#hand', text:{ja:'..', easy:'..', en:'..'}}, ... ]);
- *   begin の gentle:true で「やさしい色の注意」だけを使う(枠の動きや矢印はそのまま)。
+ *   注意は いつも やさしい色(gentle)。begin の gentle:false で 昔の赤い注意に戻せる。
  *   begin の fancy:true で「枠が大きい所から しぼむ動き・押す所の赤い矢印・やさしい色の注意」を使う。warn:{ja,easy,en} で注意の文を変えられる。
  *   ステップの arrow:true(say でも矢印)/ arrow:対象(矢印だけ別の所を指す)
  */
@@ -42,9 +42,11 @@
                     easy: 'あそびかたはこれでバッチリ！さっそくほんぺんにちょうせんしてみよう。',
                     en: 'You\'ve got the basics down! Time to try the real game.' },
         doneBtn:  { ja: 'タイトルへ戻る', easy: 'タイトルへもどる', en: 'Back to Title' },
-        warn:     { ja: 'ちがうよ！ 説明のとおりに、光っているところを操作してみよう！',
-                    easy: 'ちがうよ！ せつめいのとおりに、ひかっているところをそうさしてみよう！',
-                    en: 'Not that one! Follow the instructions and try the glowing spot.' }
+        warn:     { ja: 'おしい！ 光っているところを さわってみてね',
+                    easy: 'おしい！ ひかっている ところを さわってみてね',
+                    en: 'Almost! Try the glowing spot.' },
+        // ゲームごとの注意(hint)の前に そっと つける ことば
+        soft:     { ja: 'おしい！ ', easy: 'おしい！ ', en: 'Almost! ' }
     };
 
     function langKey() {
@@ -419,7 +421,10 @@
     }
     function warn(o) {
         if (!capWarn) return;
-        capWarn.textContent = pick((o && o.hint) || cfg.warn || UI.warn);
+        // 注意は やさしく(2026-12: 赤い注意は こわいので、全ゲーム やさしい色＋「おしい！」に)
+        let msg = pick((o && o.hint) || cfg.warn || UI.warn);
+        if (o && o.hint && !/^(おしい|So close|Almost)/.test(msg)) msg = pick(UI.soft) + msg;
+        capWarn.textContent = msg;
         capWarn.classList.toggle('gentle', !!(cfg.fancy || cfg.gentle));
         capWarn.classList.remove('on'); void capWarn.offsetWidth; capWarn.classList.add('on');
         clearTimeout(warnTimer);
@@ -585,7 +590,7 @@
     /* ---------- 公開API ---------- */
     // チュートリアル開始の準備(書き込みガード・root設定)
     T.begin = function (opts) {
-        cfg = { root: opts.root, getLang: opts.getLang || cfg.getLang, exitPos: opts.exitPos || 'right', keepClear: opts.keepClear || null, speaker: opts.speaker || null, fancy: !!opts.fancy, gentle: !!opts.gentle, warn: opts.warn || null };
+        cfg = { root: opts.root, getLang: opts.getLang || cfg.getLang, exitPos: opts.exitPos || 'right', keepClear: opts.keepClear || null, speaker: opts.speaker || null, fancy: !!opts.fancy, gentle: opts.gentle !== false, warn: opts.warn || null };
         rootEl = (typeof opts.root === 'string') ? document.querySelector(opts.root) : opts.root;
         if (!rootEl) { console.error('FGLTutorial: root not found'); return; }
         injectCss();
