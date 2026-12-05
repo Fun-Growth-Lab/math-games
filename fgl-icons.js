@@ -440,7 +440,7 @@
         if (!s || !hasEmoji(s)) return;
         var p = tn.parentNode;
         if (!p || SKIP[p.nodeName] || p.isContentEditable) return;
-        if (p.closest && p.closest('svg,.fgi')) return;
+        if (p.closest && p.closest('svg,.fgi,[data-no-fgi]')) return;   // data-no-fgi の中は絵文字のまま
         if (groupOf && groupOf.has(tn)) {
             var old = groupOf.get(tn);
             for (var gi = 0; gi < old.length; gi++) {
