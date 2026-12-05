@@ -608,17 +608,17 @@
             } finally { ctx.textAlign = align; }
         }
         P.fillText = function (text, x, y, maxW) {
-            var parts = splitIcons(text);
+            var parts = this.fgiOff ? null : splitIcons(text);   // ctx.fgiOff = true の間は 絵文字のまま描く
             if (!parts) return maxW === undefined ? oFill.call(this, text, x, y) : oFill.call(this, text, x, y, maxW);
             draw(this, parts, x, y, false, oFill);
         };
         P.strokeText = function (text, x, y, maxW) {
-            var parts = splitIcons(text);
+            var parts = this.fgiOff ? null : splitIcons(text);   // ctx.fgiOff = true の間は 絵文字のまま描く
             if (!parts) return maxW === undefined ? oStroke.call(this, text, x, y) : oStroke.call(this, text, x, y, maxW);
             draw(this, parts, x, y, true, oStroke);
         };
         P.measureText = function (text) {
-            var parts = splitIcons(text);
+            var parts = this.fgiOff ? null : splitIcons(text);   // ctx.fgiOff = true の間は 絵文字のまま描く
             var r = oMeasure.call(this, text);
             if (!parts) return r;
             var w = layout(this, parts).w, o = {};
