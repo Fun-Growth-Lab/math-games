@@ -714,17 +714,26 @@ function dialogHit(D, x, y, onWatch, onGo) {
     if ((hit && hit.k === 'close') || !inRect(x, y, D)) return 'close';
 }
 const WL_BACK = { x: 460, y: 786, w: 280, h: 80 }, WL_OK = { x: 770, y: 778, w: 380, h: 90 };
-function wlWords() { return storyMode ? storyStages(storyGrade)[currentStage].ws : wordsOf(currentRange); }
+// 一覧は 40語ずつの ページ(学年は 数百語 あるので)
+const WL_PER = 40;
+let wlPage = 0;
+const WL_PREV = { x: 84, y: 786, w: 96, h: 80 }, WL_NEXT = { x: 300, y: 786, w: 96, h: 80 };
+function wlAll() { return storyMode ? storyStages(storyGrade)[currentStage].ws : wordsOf(currentRange); }
+function wlPages() { return Math.max(1, Math.ceil(wlAll().length / WL_PER)); }
+function wlWords() { const a = wlAll(); return a.length <= WL_PER ? a : a.slice(wlPage * WL_PER, wlPage * WL_PER + WL_PER); }
+function openWordList() { wlPage = 0; gameState = 'word_list'; }
+function wlTurn(d) { const np = Math.max(0, Math.min(wlPages() - 1, wlPage + d)); if (np !== wlPage) { wlPage = np; SFX.play('click'); } }
 // 20語までは 4列、それより 多い テーマは 5列で 高さを つめる
 function wlLayout() {
-    const n = wlWords().length, cols = n > 20 ? 5 : 4, rows = Math.ceil(n / cols);
+    const n = Math.min(wlAll().length, WL_PER), cols = n > 20 ? 5 : 4, rows = Math.ceil(n / cols);
     const gx = cols === 4 ? 20 : 16, gy = rows > 5 ? 8 : 14;
     const w = (1432 - (cols - 1) * gx) / cols, h = Math.min(98, (570 - (rows - 1) * gy) / rows);
     return { cols, rows, gx, gy, w, h };
 }
 function wordCards() {
     const L = wlLayout();
-    return wlWords().map((word, i) => ({ word, i, x: 84 + (i % L.cols) * (L.w + L.gx), y: 176 + Math.floor(i / L.cols) * (L.h + L.gy), w: L.w, h: L.h }));
+    const off = wlAll().length <= WL_PER ? 0 : wlPage * WL_PER;
+    return wlWords().map((word, i) => ({ word, i: i + off, x: 84 + (i % L.cols) * (L.w + L.gx), y: 176 + Math.floor(i / L.cols) * (L.h + L.gy), w: L.w, h: L.h }));
 }
 function resultButtons() {
     const items = storyMode ? [
@@ -809,15 +818,14 @@ function handleInput(e) {
         if (rangePick) {
             if (e.type !== 'mousedown') return;
             const go = () => { currentRange = rangePick; localStorage.setItem(LS + 'range', rangePick); storyMode = false; rangePick = null; };
-            const r = dialogHit(DLG_TH, x, y, () => { go(); gameState = 'word_list'; }, () => { go(); startCountdown(4); });
+            const r = dialogHit(DLG_TH, x, y, () => { go(); openWordList(); }, () => { go(); startCountdown(4); });
             if (r === 'close') { rangePick = null; SFX.play('back'); }
             return;
         }
         const ms = modeSegButtons().find(b => inRect(x, y, b));
         if (ms) { setMode(ms.mode); return; }
         const hit = rangeButtons().find(b => inRect(x, y, b));
-        if (hit && isTheme(hit.id)) { if (e.type === 'mousedown') { rangePick = hit.id; SFX.play('click'); } return; }
-        if (hit) { currentRange = hit.id; localStorage.setItem(LS + 'range', hit.id); storyMode = false; startCountdown(4); return; }
+        if (hit) { if (e.type === 'mousedown') { rangePick = hit.id; SFX.play('click'); } return; }
         if (inRect(x, y, BACK_BTN)) gameState = 'kind_select';
     } else if (gameState === 'story_grade') {
         const ms = modeSegButtons().find(b => inRect(x, y, b));
@@ -838,7 +846,7 @@ function handleInput(e) {
     } else if (gameState === 'story_map') {
         if (e.type !== 'mousedown') return;
         if (stagePick >= 0) {
-            const r = dialogHit(DLG, x, y, () => { currentStage = stagePick; stagePick = -1; gameState = 'word_list'; },
+            const r = dialogHit(DLG, x, y, () => { currentStage = stagePick; stagePick = -1; openWordList(); },
                 () => { currentStage = stagePick; stagePick = -1; startStory(); });
             if (r === 'close') { stagePick = -1; SFX.play('back'); }
             return;
@@ -852,7 +860,10 @@ function handleInput(e) {
         }
         if (inRect(x, y, MAP_BACK)) gameState = 'story_grade';
     } else if (gameState === 'word_list') {
+        if (e.type === 'keydown') { if (e.key === 'ArrowLeft') wlTurn(-1); else if (e.key === 'ArrowRight') wlTurn(1); return; }
         if (e.type !== 'mousedown') return;
+        if (wlPages() > 1 && inRect(x, y, WL_PREV)) { wlTurn(-1); return; }
+        if (wlPages() > 1 && inRect(x, y, WL_NEXT)) { wlTurn(1); return; }
         const c = wordCards().find(b => inRect(x, y, b));
         if (c) { speak(c.word.en); return; }
         if (inRect(x, y, WL_OK)) { if (storyMode) startStory(); else startCountdown(4); return; }
@@ -1854,8 +1865,8 @@ function drawRangeSelect() {
     });
     drawButton(BACK_BTN.x, BACK_BTN.y, BACK_BTN.w, BACK_BTN.h, T('btn_back'), "#cfe0ff", 32, "#000");
     if (rangePick) {
-        const m = THEME_META[rangePick];
-        drawPickDialog(DLG_TH, { col: m.c, emo: m.emo, title: rangeName(rangePick), sub: T('words_n', { n: wordsOf(rangePick).length }), ws: wordsOf(rangePick), chipRows: 2 });
+        const m = rangeMeta(rangePick);
+        drawPickDialog(DLG_TH, { col: m.c, emo: m.emo, badge: m.emo ? null : rangeName(rangePick), title: rangeName(rangePick), sub: T('words_n', { n: wordsOf(rangePick).length }), ws: wordsOf(rangePick), chipRows: 2 });
     }
 }
 
@@ -2231,6 +2242,7 @@ function drawPickDialog(D, o) {
     ctx.restore();
     ctx.strokeStyle = shadeColor(col, 0.25); ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(mx, my, 60, 0, Math.PI * 2); ctx.stroke();
     if (o.emo) drawText(o.emo, mx, my + 26, 72, "", "#000");
+    else if (o.badge) { const fs = fitSize(o.badge, 56, 104); drawOutlined(o.badge, mx, my + fs * 0.36, fs, col, '#ffffff', 6); }
     else drawOutlined(String(o.num), mx, my + 24, 68, col, '#ffffff', 6);
     drawOutlined(o.title, D.x + 210, D.y + 84, fitSize(o.title, 58, D.w - 320), '#ffffff', shadeColor(col, -0.28), 10, 'left');
     drawText(o.sub, D.x + 214, D.y + 128, fitSize(o.sub, 30, D.w - 300), "bold", "rgba(255,255,255,0.95)", "left");
@@ -2326,6 +2338,15 @@ function drawWordList() {
         ctx.fillStyle = hv ? col : shadeColor(col, 0.4); ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
         drawText('🔊', sx, sy + sr * 0.35, sr * 0.92, "", "#000");
     });
+    if (wlPages() > 1) {
+        const np = wlPages();
+        if (wlPage > 0) drawButton(WL_PREV.x, WL_PREV.y, WL_PREV.w, WL_PREV.h, '◀', col, 36);
+        else { ctx.fillStyle = '#e6ebf3'; ctx.beginPath(); ctx.roundRect(WL_PREV.x, WL_PREV.y, WL_PREV.w, WL_PREV.h, 30); ctx.fill(); drawText('◀', WL_PREV.x + 48, WL_PREV.y + 52, 36, "bold", "#c3cbda"); }
+        if (wlPage < np - 1) drawButton(WL_NEXT.x, WL_NEXT.y, WL_NEXT.w, WL_NEXT.h, '▶', col, 36);
+        else { ctx.fillStyle = '#e6ebf3'; ctx.beginPath(); ctx.roundRect(WL_NEXT.x, WL_NEXT.y, WL_NEXT.w, WL_NEXT.h, 30); ctx.fill(); drawText('▶', WL_NEXT.x + 48, WL_NEXT.y + 52, 36, "bold", "#c3cbda"); }
+        const pl = `${wlPage + 1} / ${np}`;
+        drawText(pl, 240, 838, fitSize(pl, 34, 110), "bold", shadeColor(col, -0.2));
+    }
     drawButton(WL_BACK.x, WL_BACK.y, WL_BACK.w, WL_BACK.h, T('btn_back'), "#cfe0ff", 30, "#000");
     drawButton(WL_OK.x, WL_OK.y, WL_OK.w, WL_OK.h, '▶ ' + T('word_ok'), "#ff8a3d", 36);
 }
