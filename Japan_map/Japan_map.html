@@ -933,7 +933,7 @@ function handleInput(e) {
             if (x > 890 && x < 990) { rankingLv = 8; fetchRanking(); }
             if (rankingMode !== 'region' && x > 1000 && x < 1120) { rankingLv = 47; fetchRanking(); }
         }
-        if (y > 810 && y < 870) {   // ページの ボタン
+        if (y > 795 && y < 851) {   // ページの ボタン
             const cnt = rankingData.filter(d => d.level == rankingLv && d.mode == rankingMode).slice(0, 30).length;
             for (let p = 0; p < 3; p++) {
                 if (x > 1000 + p * 130 && x < 1120 + p * 130 && p * RANK_PER_PAGE < cnt) { rankingPage = p; requestRedraw(); }
@@ -988,7 +988,6 @@ function answerOption(i) {
         burstCorrect(i);
     } else {
         SFX.play('wrong');
-        shakeUntil = performance.now() + 320;
     }
 }
 
@@ -1023,7 +1022,7 @@ function askQuit() {
 // 演出(紙ふぶき・星・波紋・ゆれ)
 // ============================================================
 let fxs = [];
-let shakeUntil = 0, animUntil = 0;
+let animUntil = 0;
 let combo = 0, results = [], missed = [];
 let answerFx = null;
 let countdownT0 = 0, startFlashT0 = 0, resultT0 = 0, resultStars = 0;
@@ -1347,10 +1346,6 @@ function gameLoop(now) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.scale(scale * dpr, scale * dpr);
         drawScreenBg();
-        if (now < shakeUntil) {      // まちがえたときの 画面の ゆれ
-            const k = (shakeUntil - now) / 320;
-            ctx.translate((Math.random() - 0.5) * 18 * k, (Math.random() - 0.5) * 10 * k);
-        }
         if (gameState === 'title') drawTitle();
         else if (gameState === 'player_select') drawPlayerSelect();
         else if (gameState === 'level_select') drawLevelSelect();
@@ -1495,17 +1490,35 @@ function drawAnswerBanner(now) {
     ctx.save();
     ctx.translate(x, y);
     if (answerFx.ok) {
-        // うしろで まわる 光
+        // うしろに 大きな「◯」を ひと筆で えがく
+        const R = 165;
+        const draw = easeOut(t / 300);
         ctx.save();
-        ctx.rotate(t / 1500);
-        const L = 300 * easeOut(t / 320);
-        ctx.fillStyle = 'rgba(255,210,40,0.32)';
-        for (let i = 0; i < 14; i++) {
-            const a = i * Math.PI * 2 / 14;
-            ctx.beginPath(); ctx.moveTo(0, 0);
-            ctx.lineTo(Math.cos(a - 0.09) * L, Math.sin(a - 0.09) * L);
-            ctx.lineTo(Math.cos(a + 0.09) * L, Math.sin(a + 0.09) * L);
-            ctx.fill();
+        ctx.lineCap = 'round';
+        const a0 = -Math.PI / 2 - 0.35;
+        ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 44;
+        ctx.beginPath(); ctx.arc(0, 0, R, a0, a0 + Math.PI * 2 * draw); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,69,0,0.88)'; ctx.lineWidth = 30;
+        ctx.beginPath(); ctx.arc(0, 0, R, a0, a0 + Math.PI * 2 * draw); ctx.stroke();
+        // 「◯」が かけたら、外へ ひろがる 光の 輪
+        for (let k = 0; k < 2; k++) {
+            const p = (t - 280 - k * 180) / 650;
+            if (p <= 0 || p >= 1) continue;
+            ctx.globalAlpha = 0.7 * (1 - p);
+            ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 12 * (1 - p) + 2;
+            ctx.beginPath(); ctx.arc(0, 0, R + 20 + 170 * easeOut(p), 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        // まわりで きらきら 光る 星
+        for (let i = 0; i < 9; i++) {
+            const st = t - 220 - i * 45;
+            if (st <= 0) continue;
+            const ang = i * 2.39 + 0.4, dist = R + 40 + (i % 3) * 38;
+            const sz = (14 + (i % 4) * 6) * easeBack(st / 260) * (0.75 + 0.25 * Math.sin(st / 110 + i));
+            ctx.fillStyle = i % 2 ? '#ffd23f' : '#ffffff';
+            ctx.strokeStyle = '#f0a500'; ctx.lineWidth = 2;
+            starPath(Math.cos(ang) * dist, Math.sin(ang) * dist * 0.8, sz, sz * 0.42);
+            ctx.fill(); ctx.stroke();
         }
         ctx.restore();
         const k = easeBack(t / 380) * (1 + 0.03 * Math.sin(t / 140));
@@ -1720,7 +1733,7 @@ function drawLevelSelect() {
 }
 
 function drawRanking() {
-    drawText(T('ranking_title'), BASE_W/2, 80, 80, "bold", "#78c850");
+    drawText(T('ranking_title'), BASE_W/2, 112, 64, "bold", "#78c850");
 
     const tabW = 210; const gap = 20;
     const leftTotalW = tabW * 2 + gap;
@@ -1742,8 +1755,8 @@ function drawRanking() {
         drawButton(1000, 220, 120, 50, T('level_complete'), rankingLv === 47 ? "#5bc0de" : "#e2f0d9", 20, rankingLv === 47 ? "#fff" : "#8d7d6a");
     }
 
-    const startX = 220; const startY = 320; const rowH = 45;
-    ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.roundRect(startX, startY - 40, 1160, 520, 40); ctx.fill();
+    const startX = 220; const startY = 318; const rowH = 43;
+    ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.roundRect(startX, startY - 40, 1160, 500, 40); ctx.fill();
     ctx.strokeStyle = "#e2f0d9"; ctx.lineWidth = 4; ctx.stroke();
     const cols = [120, 350, 660, 870, 1040];
     const headers = [T('rank_h_rank'), T('rank_h_name'), T('rank_h_correct'), T('rank_h_time'), T('rank_h_date')];
@@ -1760,12 +1773,12 @@ function drawRanking() {
         drawText(`${timeText}${T('sec_suffix')}`, startX + cols[3], py, 26, "", "#000000");
         drawText(d.date || "-", startX + cols[4], py, 20, "", "#666666");
     });
-    drawButton(700, 810, 200, 60, T('result_to_title'), "#c1e1c1", 26, "#000");
+    drawButton(700, 795, 200, 56, T('result_to_title'), "#c1e1c1", 26, "#000");
     // 11位以下が あるときは、ページの ボタン(1〜10位 / 11〜20位 / 21〜30位)を出す
     if (rankRows.length > RANK_PER_PAGE) {
         for (let p = 0; p * RANK_PER_PAGE < rankRows.length && p < 3; p++) {
             const on = rankingPage === p;
-            drawButton(1000 + p * 130, 810, 120, 60, `${p * RANK_PER_PAGE + 1}-${Math.min(30, (p + 1) * RANK_PER_PAGE)}`, on ? "#5bc0de" : "#e2f0d9", 22, on ? "#fff" : "#8d7d6a");
+            drawButton(1000 + p * 130, 795, 120, 56, `${p * RANK_PER_PAGE + 1}-${Math.min(30, (p + 1) * RANK_PER_PAGE)}`, on ? "#5bc0de" : "#e2f0d9", 22, on ? "#fff" : "#8d7d6a");
         }
     }
 }
