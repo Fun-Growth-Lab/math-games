@@ -274,7 +274,13 @@ const STRINGS = {
         quiz_correct: "正解！",
         quiz_incorrect: "不正解",
         quiz_next_hint: "クリックまたはキー入力で次へ",
-        result_title: "終了",
+        result_title: "結果",
+        result_retry: "もういちど",
+        result_missed: "まちがえた問題",
+        result_perfect: "パーフェクト！",
+        quiz_combo: "{n}れんぞく！",
+        quiz_start: "スタート！",
+        confirm_quit: "クイズを やめて タイトルに もどりますか？",
         result_correct: "正解数：{c}／{t}問",
         result_time: "タイム：{t} 秒",
         result_ranking: "ランキング",
@@ -340,7 +346,13 @@ const STRINGS = {
         quiz_correct: "せいかい！",
         quiz_incorrect: "ふせいかい",
         quiz_next_hint: "クリック または キーで つぎへ",
-        result_title: "おわり",
+        result_title: "けっか",
+        result_retry: "もういちど",
+        result_missed: "まちがえた もんだい",
+        result_perfect: "パーフェクト！",
+        quiz_combo: "{n}れんぞく！",
+        quiz_start: "スタート！",
+        confirm_quit: "クイズを やめて タイトルに もどりますか？",
         result_correct: "せいかいすう：{c}／{t}もん",
         result_time: "タイム：{t} びょう",
         result_ranking: "ランキング",
@@ -406,7 +418,13 @@ const STRINGS = {
         quiz_correct: "Correct!",
         quiz_incorrect: "Incorrect",
         quiz_next_hint: "Click or press a key to continue",
-        result_title: "Finish",
+        result_title: "Result",
+        result_retry: "Retry",
+        result_missed: "Missed",
+        result_perfect: "Perfect!",
+        quiz_combo: "{n} in a row!",
+        quiz_start: "Start!",
+        confirm_quit: "Quit the quiz and go back to the title?",
         result_correct: "Correct: {c}/{t}",
         result_time: "Time: {t} sec",
         result_ranking: "Ranking",
@@ -458,7 +476,7 @@ function openJmHowto() {
           b: { ja: '<em>都道府県の 名前・県庁所在地・地方区分</em> から えらんで あそべる。', simple: '<em>とどうふけんの なまえ・けんちょうしょざいち・ちほうくぶん</em> から えらんで あそべる。', en: 'Play <em>prefecture names, capitals or regions</em>.' } },
         { c: '#5bc0de', art: R('2') + O('▶') + R('4') + O('▶') + R('8'),
           t: { ja: 'むずかしさで こうほが ふえる', simple: 'むずかしさで こうほが ふえる', en: 'Harder = more choices' },
-          b: { ja: 'こたえの ボタンは <em>初級2つ・中級4つ・上級8つ</em>。正しいと 思う ボタンを おそう。', simple: 'こたえの ボタンは <em>しょきゅう2つ・ちゅうきゅう4つ・じょうきゅう8つ</em>。ただしいと おもう ボタンを おそう。', en: '<em>Easy 2, Normal 4, Hard 8</em> answer buttons. Press the one you think is right.' } },
+          b: { ja: 'こたえの ボタンは <em>初級2つ・中級4つ・上級8つ</em>(地方区分は いつも8つ)。正しいと 思う ボタンを おそう。', simple: 'こたえの ボタンは <em>しょきゅう2つ・ちゅうきゅう4つ・じょうきゅう8つ</em>(ちほうくぶんは いつも8つ)。ただしいと おもう ボタンを おそう。', en: '<em>Easy 2, Normal 4, Hard 8</em> answer buttons (always 8 for regions). Press the one you think is right.' } },
         { c: '#f06292', art: B('#ff4500') + B('#4682b4') + O('▶') + E('👆'),
           t: { ja: 'こたえあわせ', simple: 'こたえあわせ', en: 'Check the answer' },
           b: { ja: '正しい こたえは <em>オレンジ</em>、まちがえた ボタンは <em>青</em> に なる。クリックで 次の もんだいへ。', simple: 'ただしい こたえは <em>オレンジ</em>、まちがえた ボタンは <em>あお</em> に なる。クリックで つぎの もんだいへ。', en: 'The right answer turns <em>orange</em>, a wrong pick turns <em>blue</em>. Click for the next one.' } },
@@ -491,7 +509,7 @@ function showCustomAlert(message, title) {
     modalOverlay.style.display = 'flex';
 }
 
-function showCustomConfirm(message, onConfirm) {
+function showCustomConfirm(message, onConfirm, onCancel) {
     modalTitle.textContent = '';
     modalMessage.textContent = message;
     modalInput.style.display = 'none';
@@ -499,7 +517,7 @@ function showCustomConfirm(message, onConfirm) {
     const cancelBtn = document.createElement('button');
     cancelBtn.textContent = T('dialog_cancel');
     cancelBtn.className = 'secondary';
-    cancelBtn.onclick = closeModal;
+    cancelBtn.onclick = () => { closeModal(); if (onCancel) onCancel(); };
     const okBtn = document.createElement('button');
     okBtn.textContent = T('dialog_ok');
     okBtn.className = 'danger';
@@ -569,10 +587,8 @@ let selectedOption = null;
 let user = null;
 let scale = 1;
 
-let cachedMapImg = null;
 let lastTargetCode = -1;
 let lastTargetCodes = [];
-let countdownMapImg = null;
 let answeredCodes = [];
 let wrongCodes = [];
 
@@ -598,10 +614,11 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
 let titleImg = new Image();
-titleImg.src = "images/title.webp";
+titleImg.src = "images/title2.webp";
 titleImg.onload = function () { requestRedraw(); };
 
 function init() {
+    measureMap();
     window.addEventListener('resize', resize);
     resize();
     // X(Twitter)等アプリ内ブラウザは起動直後にビューポート値が未確定のことがあり、
@@ -610,14 +627,21 @@ function init() {
     if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
     canvas.addEventListener('mousedown', handleInput);
     window.addEventListener('keydown', handleInput);
+    // マウスを のせた ボタンを うかせる(タッチでは つかわない)
+    canvas.addEventListener('pointermove', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        pointer = toBase(e); requestRedraw();
+    });
+    canvas.addEventListener('pointerleave', () => { pointer = { x: -1, y: -1 }; requestRedraw(); });
     gameLoop();
 }
 
 // 縦持ちスマホでも横長ゲームを大きく表示するため、縦持ち×スマホ幅のときは
 // canvas自体をCSSで90度回転させ、画面の縦幅を「横幅」として使うスケール計算に切り替える。
-// （canvasの内部解像度はあくまで1600x900論理空間を描画したサイズのままで、
-//   見た目の回転はCSS transformのみで行う。回転中はhandleInput()のタップ座標変換も対応）
+// （見た目の回転はCSS transformのみで行う。回転中はtoBase()のタップ座標変換も対応）
+// scale = 1600x900 の論理座標 → 画面(CSS px)の倍率。dpr = 高解像度画面でぼやけないための倍率
 let isMobileRotated = false;
+let dpr = 1;
 function resize() {
     const vp = window.visualViewport;
     const winW = vp ? vp.width : window.innerWidth;
@@ -630,41 +654,198 @@ function resize() {
         scale = Math.min(winW / BASE_W, winH / BASE_H);
         canvas.style.transform = 'none';
     }
-    canvas.width = BASE_W * scale;
-    canvas.height = BASE_H * scale;
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cssW = BASE_W * scale, cssH = BASE_H * scale;
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    canvas.style.width = cssW + 'px';
+    canvas.style.height = cssH + 'px';
     // Xアプリ内蔵ブラウザ等、bodyのflexセンタリングがcanvas(回転前レイアウトサイズ)を
     // 正しく中央寄せできない環境があるため、flexに頼らずJSでleft/topを絶対座標指定する
-    canvas.style.left = `${winW / 2 - canvas.width / 2}px`;
-    canvas.style.top = `${winH / 2 - canvas.height / 2}px`;
+    canvas.style.left = `${winW / 2 - cssW / 2}px`;
+    canvas.style.top = `${winH / 2 - cssH / 2}px`;
     requestRedraw();
+}
+
+// 画面の位置(マウス・タップ) → 1600x900 の論理座標
+function toBase(e) {
+    const rect = canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left, py = e.clientY - rect.top;
+    if (isMobileRotated) return { x: py / scale, y: BASE_H - px / scale };
+    return { x: px / scale, y: py / scale };
+}
+function inRect(x, y, r) { return x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h; }
+
+// ============================================================
+// 地図(正方形の地図データを、日本が入っている部分だけ切り出して、縦横比を保って描く)
+// ============================================================
+const MAP_AREA = { x: 20, y: 130, w: 1000, h: 730 };
+let MAP_VB = { x: 0, y: 0, w: 1000, h: 1000 };
+const PREF_BOX = {};      // 都道府県ごとの位置(地図データの座標)
+const PREF_MAIN = {};     // 都道府県の いちばん大きい部分の位置。小さい県の目じるし・名前の札に使う
+const LAND = ['#f6efd9', '#a8987a', 1];
+const TARGET = ['#ff4500', '#b30000', 2.5];
+const GOLD = ['#ffc21a', '#c98200', 2.5];
+const OKC = ['#8fd16a', '#5a9a3a', 1];
+const NGC = ['#bdbdbd', '#8a8a8a', 1];
+function measureMap() {
+    try {
+        const host = document.createElement('div');
+        host.style.cssText = 'position:absolute;left:-20000px;top:0;width:1000px;height:1000px;visibility:hidden;pointer-events:none';
+        host.innerHTML = JAPAN_MAP_SVG;
+        document.body.appendChild(host);
+        const svg = host.querySelector('svg');
+        svg.setAttribute('width', '1000'); svg.setAttribute('height', '1000');
+        const sr = svg.getBoundingClientRect();
+        const k = 1000 / sr.width;
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        const add = (r) => {
+            if (!r.width && !r.height) return null;
+            const b = { x: (r.left - sr.left) * k, y: (r.top - sr.top) * k, w: r.width * k, h: r.height * k };
+            x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h);
+            return b;
+        };
+        svg.querySelectorAll('[data-code]').forEach(el => {
+            const code = el.getAttribute('data-code');
+            const b = add(el.getBoundingClientRect()); if (b) PREF_BOX[code] = b;
+            // 島をのぞいた いちばん大きい部分(東京なら本土の部分)。目じるしや 名前の札は ここに合わせる
+            let best = null, bestA = 0;
+            el.querySelectorAll('path, polygon').forEach(pe => {
+                subpathRects(pe).forEach(r => { const a = r.width * r.height; if (a > bestA) { bestA = a; best = r; } });
+            });
+            if (best) PREF_MAIN[code] = { x: (best.left - sr.left) * k, y: (best.top - sr.top) * k, w: best.width * k, h: best.height * k };
+        });
+        const g = svg.querySelector('.svg-map'); if (g) add(g.getBoundingClientRect());   // 沖縄の区切り線なども入れる
+        host.remove();
+        if (x1 > x0 && y1 > y0) { const p = 6; MAP_VB = { x: x0 - p, y: y0 - p, w: x1 - x0 + p * 2, h: y1 - y0 + p * 2 }; }
+    } catch (e) { console.error('measureMap', e); }
+}
+// 1本の path に入っている 島ごとの 形(サブパス)の 画面上の 四角を、1つずつ はかる
+function subpathRects(pe) {
+    const d = pe.getAttribute('d');
+    if (!d) return [pe.getBoundingClientRect()];
+    const parts = d.trim().split(/(?=[Mm])/).filter(x => x.trim());
+    if (parts.length <= 1) return [pe.getBoundingClientRect()];
+    const out = [];
+    let cur = [0, 0];
+    parts.forEach(part => {
+        const m = part.match(/^([Mm])([^A-Za-z]*)([\s\S]*)$/);
+        if (!m) return;
+        const nums = (m[2].match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) || []).map(Number);
+        if (nums.length < 2) return;
+        const rel = m[1] === 'm';
+        const sx = rel ? cur[0] + nums[0] : nums[0], sy = rel ? cur[1] + nums[1] : nums[1];
+        const rest = nums.slice(2);
+        const nd = `M${sx},${sy}` + (rest.length ? (rel ? 'l' : 'L') + rest.join(',') : '') + m[3];
+        const tp = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        tp.setAttribute('d', nd);
+        pe.parentNode.appendChild(tp);
+        out.push(tp.getBoundingClientRect());
+        if (/[zZ]\s*$/.test(part)) cur = [sx, sy];
+        else { const pt = tp.getPointAtLength(tp.getTotalLength()); cur = [pt.x, pt.y]; }
+        tp.remove();
+    });
+    return out.length ? out : [pe.getBoundingClientRect()];
+}
+function mapDrawRect() {
+    const a = MAP_AREA, pad = 16;
+    const k = Math.min((a.w - pad * 2) / MAP_VB.w, (a.h - pad * 2) / MAP_VB.h);
+    const w = MAP_VB.w * k, h = MAP_VB.h * k;
+    return { x: a.x + (a.w - w) / 2, y: a.y + (a.h - h) / 2, w, h, k };
+}
+function prefRect(code) {
+    const b = PREF_MAIN[code] || PREF_BOX[code]; if (!b) return null;
+    const m = mapDrawRect();
+    return { x: m.x + (b.x - MAP_VB.x) * m.k, y: m.y + (b.y - MAP_VB.y) * m.k, w: b.w * m.k, h: b.h * m.k };
+}
+let mapImgCache = {}, lastMapImg = null;
+function clearMapCache() { mapImgCache = {}; }
+function buildMapImg(key, colorOf) {
+    if (mapImgCache[key]) return mapImgCache[key];
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = JAPAN_MAP_SVG;
+    const svgEl = tempDiv.querySelector('svg');
+    if (!svgEl) return null;
+    svgEl.setAttribute('viewBox', `${MAP_VB.x} ${MAP_VB.y} ${MAP_VB.w} ${MAP_VB.h}`);
+    svgEl.setAttribute('width', String(Math.round(MAP_VB.w * 2)));
+    svgEl.setAttribute('height', String(Math.round(MAP_VB.h * 2)));
+    svgEl.querySelectorAll('[data-code]').forEach(el => {
+        const c = colorOf(+el.getAttribute('data-code'));
+        el.style.fill = c[0]; el.style.stroke = c[1]; el.style.strokeWidth = String(c[2]);
+    });
+    const xml = new XMLSerializer().serializeToString(svgEl);
+    const img = new Image();
+    img.onload = requestRedraw;
+    img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(xml)));
+    mapImgCache[key] = img;
+    return img;
+}
+function drawMapPanel() {
+    const a = MAP_AREA;
+    ctx.save();
+    ctx.shadowColor = 'rgba(40,90,130,0.22)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+    const g = ctx.createLinearGradient(0, a.y, 0, a.y + a.h);
+    g.addColorStop(0, '#e6f6ff'); g.addColorStop(1, '#bfe3f7');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(a.x, a.y, a.w, a.h, 36); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.roundRect(a.x, a.y, a.w, a.h, 36); ctx.stroke();
+}
+function drawMapImg(img) {
+    const m = mapDrawRect();
+    // 新しい色の地図を読みこむ あいだは、まえの地図を出しておく(ちらつかないように)
+    if (img && img.complete && img.naturalWidth) lastMapImg = img;
+    if (lastMapImg) ctx.drawImage(lastMapImg, m.x, m.y, m.w, m.h);
+}
+
+// ============================================================
+// ボタンの位置
+// ============================================================
+const QUIT_BTN = { x: 1420, y: 830, w: 150, h: 50 };
+function optRect(i) {
+    const col = i % 2, row = Math.floor(i / 2);
+    return { x: 1050 + col * 270, y: 180 + row * 150, w: 250, h: 120 };
+}
+function titleButtons() {
+    const items = [
+        { t: T('menu_tutorial'), c: '#f06292', act: () => startTutorial() },
+        { t: T('menu_howto'), c: '#3fb8a0', act: () => openJmHowto() },
+        { t: T('menu_player'), c: '#ffaa00', act: () => { gameState = 'player_select'; } },
+        { t: T('menu_start'), c: '#78c850', big: true, act: () => { gameState = 'level_select'; } },
+        { t: T('menu_ranking'), c: '#5bc0de', act: () => { gameState = 'ranking'; rankingTab = 'world'; rankingMode = 'name'; rankingLv = 4; fetchRanking(); } },
+        { t: T('menu_settings'), c: '#c39bd3', act: () => showLangModal() },
+        { t: T('menu_index'), c: '#8d7d6a', act: () => { window.location.href = '../index.html'; } }
+    ];
+    let x = 26;
+    items.forEach(it => {
+        it.w = it.big ? 300 : 196; it.h = it.big ? 92 : 72;
+        it.x = x; it.y = it.big ? 794 : 806;
+        x += it.w + 12;
+    });
+    return items;
+}
+function resultButtons() {
+    const items = [
+        { t: T('result_retry'), c: '#78c850', tc: '#fff', act: () => startCountdown(currentLevel) },
+        { t: T('result_ranking'), c: '#c39bd3', tc: '#fff', act: () => { gameState = 'ranking'; rankingTab = 'world'; rankingMode = currentMode; rankingLv = currentLevel; fetchRanking(); } },
+        { t: T('result_to_title'), c: '#c1e1c1', tc: '#000', act: () => { gameState = 'title'; } }
+    ];
+    items.forEach((it, i) => { it.x = 310 + i * 340; it.y = 708; it.w = 300; it.h = 86; });
+    return items;
 }
 
 function handleInput(e) {
     requestRedraw();
-    const rect = canvas.getBoundingClientRect();
+    if (modalOverlay.style.display === 'flex') return;   // ダイアログを ひらいている あいだは、うしろの ゲームを うごかさない
     let x = -1, y = -1;
     if (e.type === 'mousedown') {
-        if (isMobileRotated) {
-            const px = e.clientX - rect.left, py = e.clientY - rect.top;
-            x = py / scale;
-            y = BASE_H - px / scale;
-        } else {
-            x = (e.clientX - rect.left) / scale;
-            y = (e.clientY - rect.top) / scale;
-        }
+        const p = toBase(e); x = p.x; y = p.y;
+        addRipple(x, y);
     }
 
     if (gameState === 'title') {
-        if (x > 590 && x < 930 && y >= 286 && ((y - 286) % 75) < 64) {
-            const ti = Math.floor((y - 286) / 75);
-            if (ti === 0) gameState = 'level_select';
-            else if (ti === 1) startTutorial();
-            else if (ti === 2) openJmHowto();
-            else if (ti === 3) gameState = 'player_select';
-            else if (ti === 4) { gameState = 'ranking'; rankingTab = 'world'; rankingMode = 'name'; rankingLv = 4; fetchRanking(); }
-            else if (ti === 5) showLangModal();
-            else if (ti === 6) window.location.href = "../index.html";
-        }
+        const hit = titleButtons().find(b => inRect(x, y, b));
+        if (hit) hit.act();
     } else if (gameState === 'player_select') {
         if (x > 550 && x < 1050) {
             for (let i = 0; i < 5; i++) {
@@ -740,10 +921,10 @@ function handleInput(e) {
             if (x > leftStart + tabW + gap && x < leftStart + tabW * 2 + gap) { rankingTab = 'local'; fetchRanking(); }
             if (x > rightStart && x < rightStart + tabW) { rankingMode = 'name'; fetchRanking(); }
             if (x > rightStart + tabW + gap && x < rightStart + tabW * 2 + gap) { rankingMode = 'capital'; fetchRanking(); }
-            if (x > rightStart + (tabW + gap) * 2 && x < rightStart + tabW * 3 + gap * 2) { 
-                rankingMode = 'region'; 
+            if (x > rightStart + (tabW + gap) * 2 && x < rightStart + tabW * 3 + gap * 2) {
+                rankingMode = 'region';
                 if (rankingLv === 47) rankingLv = 8;
-                fetchRanking(); 
+                fetchRanking();
             }
         }
         if (y > 220 && y < 270) {
@@ -759,49 +940,186 @@ function handleInput(e) {
             }
         }
         if (x > 700 && x < 900 && y > 780 && y < 860) gameState = 'title';
+    } else if (gameState === 'countdown') {
+        if (inRect(x, y, QUIT_BTN)) { clearInterval(countdownTimer); gameState = 'title'; }
     } else if (gameState === 'playing') {
-        if (x > 1400 && y > 820) { gameState = 'title'; return; }
-        questions[currentIdx].options.forEach((opt, i) => {
-            const col = i % 2; const row = Math.floor(i / 2);
-            const bx = 1050 + col * 270; const by = 180 + row * 150;
-            if (x > bx && x < bx + 250 && y > by && y < by + 120) {
-                selectedOption = opt;
-                pauseTime = Date.now();
-                if (currentMode === 'region') {
-                    if (opt.name === questions[currentIdx].region) correctCount++;
-                } else {
-                    if (opt.code === questions[currentIdx].code) {
-                        correctCount++;
-                        if (currentLevel === 47) answeredCodes.push(opt.code);
-                    } else {
-                        if (currentLevel === 47) wrongCodes.push(questions[currentIdx].code);
-                    }
-                }
-                gameState = 'waiting';
-                const okAns = currentMode === 'region' ? opt.name === questions[currentIdx].region : opt.code === questions[currentIdx].code;
-                SFX.play(okAns ? 'correct' : 'wrong');
-            }
-        });
-    } else if (gameState === 'waiting') {
-        if (e.type === 'keydown' && e.code !== 'Enter' && e.code !== 'Space') return;
-        currentIdx++;
-        startTime += (Date.now() - pauseTime);
-        if (currentIdx >= TOTAL_QUESTIONS) {
-            totalTime = (Date.now() - startTime) / 1000;
-            gameState = 'result';
-            saveScore(totalTime);
-        } else {
-            gameState = 'playing';
-            lastTargetCodes = [];
-            cachedMapImg = null;
+        if (inRect(x, y, QUIT_BTN)) { askQuit(); return; }
+        const opts = questions[currentIdx].options;
+        if (e.type === 'keydown') {      // 1〜8 の キーでも こたえられる
+            const n = parseInt(e.key, 10);
+            if (n >= 1 && n <= opts.length) answerOption(n - 1);
+            return;
         }
-        selectedOption = null;
+        for (let i = 0; i < opts.length; i++) {
+            if (inRect(x, y, optRect(i))) { answerOption(i); break; }
+        }
+    } else if (gameState === 'waiting') {
+        if (e.type === 'keydown' && e.code !== 'Enter' && e.code !== 'NumpadEnter' && e.code !== 'Space') return;
+        // こたえた すぐあとの 連打で、こたえあわせを 見ないまま すすまないように
+        if (answerFx && performance.now() - answerFx.t0 < 450) return;
+        nextQuestion();
     } else if (gameState === 'result') {
-        if (y > 580 && y < 660 && x > 650 && x < 950) { gameState = 'ranking'; rankingTab = 'world'; rankingMode = currentMode; rankingLv = currentLevel; fetchRanking(); }
-        if (y > 680 && y < 760 && x > 650 && x < 950) gameState = 'title';
+        const hit = resultButtons().find(b => inRect(x, y, b));
+        if (hit) hit.act();
     }
 }
 
+function answerOption(i) {
+    const q = questions[currentIdx];
+    const opt = q.options[i];
+    const isOk = (o) => currentMode === 'region' ? o.name === q.region : o.code === q.code;
+    const ok = isOk(opt);
+    selectedOption = opt;
+    pauseTime = Date.now();
+    if (ok) {
+        correctCount++; combo++;
+        if (currentLevel === 47 && currentMode !== 'region') answeredCodes.push(q.code);
+    } else {
+        combo = 0;
+        if (currentLevel === 47 && currentMode !== 'region') wrongCodes.push(q.code);
+        missed.push(currentMode === 'region' ? q.region : (currentMode === 'capital' ? q.name + '・' + q.capital : q.name));
+    }
+    results.push(ok);
+    answerFx = { ok, t0: performance.now(), sel: i, cor: q.options.findIndex(isOk), combo };
+    gameState = 'waiting';
+    if (ok) {
+        SFX.play('correct');
+        if (combo >= 2) setTimeout(() => SFX.play('combo', combo), 170);
+        burstCorrect(i);
+    } else {
+        SFX.play('wrong');
+        shakeUntil = performance.now() + 320;
+    }
+}
+
+function nextQuestion() {
+    currentIdx++;
+    startTime += (Date.now() - pauseTime);
+    selectedOption = null;
+    if (currentIdx >= TOTAL_QUESTIONS) {
+        totalTime = (Date.now() - startTime) / 1000;
+        gameState = 'result';
+        enterResult();
+        saveScore(totalTime);
+    } else {
+        gameState = 'playing';
+        lastTargetCodes = [];
+        clearMapCache();
+    }
+}
+
+// クイズの とちゅうで「やめる」→ たしかめる(まよっている あいだは タイムを とめる)
+let quitPauseAt = 0;
+function askQuit() {
+    quitPauseAt = Date.now();
+    showCustomConfirm(T('confirm_quit'), () => {
+        quitPauseAt = 0; gameState = 'title'; SFX.play('back'); requestRedraw();
+    }, () => {
+        startTime += Date.now() - quitPauseAt; quitPauseAt = 0;
+    });
+}
+
+// ============================================================
+// 演出(紙ふぶき・星・波紋・ゆれ)
+// ============================================================
+let fxs = [];
+let shakeUntil = 0, animUntil = 0;
+let combo = 0, results = [], missed = [];
+let answerFx = null;
+let countdownT0 = 0, startFlashT0 = 0, resultT0 = 0, resultStars = 0;
+let pointer = { x: -1, y: -1 }, hoverAny = false;
+const CONFETTI_COLORS = ['#ff4d6d', '#ffb703', '#78c850', '#4cc9f0', '#b388eb', '#ff8fab', '#ffd60a'];
+const ANS_TEXT = { x: 330, y: 390 };     // 「正解！」を出す場所(地図の 左上の 海のあたり)
+const clamp01 = (t) => Math.min(1, Math.max(0, t));
+const easeOut = (t) => 1 - Math.pow(1 - clamp01(t), 3);
+const easeBack = (t) => { t = clamp01(t); const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+
+function addRipple(x, y) { if (x >= 0) fxs.push({ kind: 'ripple', x, y, t0: performance.now(), dur: 380 }); }
+function burst(x, y, n, o) {
+    o = o || {};
+    const now = performance.now();
+    for (let i = 0; i < n; i++) {
+        const a = -Math.PI / 2 + (Math.random() - 0.5) * (o.spread || Math.PI * 2);
+        const sp = (o.speed || 600) * (0.4 + Math.random() * 0.8);
+        fxs.push({
+            kind: Math.random() < (o.starRate || 0.25) ? 'star' : 'conf',
+            x0: x, y0: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: o.g != null ? o.g : 1400,
+            rot: Math.random() * 6, vr: (Math.random() - 0.5) * 14,
+            color: CONFETTI_COLORS[(Math.random() * CONFETTI_COLORS.length) | 0],
+            size: (o.size || 15) + Math.random() * 12, t0: now, dur: (o.dur || 1300) * (0.7 + Math.random() * 0.5)
+        });
+    }
+}
+function rain(n, spread) {      // 上から ふってくる 紙ふぶき
+    const now = performance.now();
+    for (let i = 0; i < n; i++) {
+        fxs.push({
+            kind: Math.random() < 0.2 ? 'star' : 'conf',
+            x0: Math.random() * BASE_W, y0: -30, vx: (Math.random() - 0.5) * 140, vy: 160 + Math.random() * 220, g: 90,
+            rot: Math.random() * 6, vr: (Math.random() - 0.5) * 10,
+            color: CONFETTI_COLORS[(Math.random() * CONFETTI_COLORS.length) | 0],
+            size: 11 + Math.random() * 9, t0: now + Math.random() * spread, dur: 3400
+        });
+    }
+}
+function burstCorrect(i) {
+    const c = Math.min(combo, 6);
+    const r = optRect(i);
+    burst(r.x + r.w / 2, r.y + r.h / 2, 24 + c * 8, { speed: 640 + c * 40 });
+    burst(ANS_TEXT.x, ANS_TEXT.y - 40, 30 + c * 10, { speed: 820, starRate: 0.45 });
+    if (combo >= 5) rain(50, 500);
+}
+function starPath(cx, cy, R, r) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / 5, rr = (i % 2) ? r : R;
+        ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    }
+    ctx.closePath();
+}
+function drawFx(now) {
+    fxs = fxs.filter(f => now - f.t0 < f.dur);
+    for (const f of fxs) {
+        const life = (now - f.t0) / f.dur;
+        if (life < 0) continue;
+        if (f.kind === 'ripple') {
+            ctx.globalAlpha = 0.55 * (1 - life);
+            ctx.strokeStyle = '#78c850'; ctx.lineWidth = 6;
+            ctx.beginPath(); ctx.arc(f.x, f.y, 12 + 46 * easeOut(life), 0, Math.PI * 2); ctx.stroke();
+            ctx.globalAlpha = 1;
+            continue;
+        }
+        const t = (now - f.t0) / 1000;
+        const x = f.x0 + f.vx * t, y = f.y0 + f.vy * t + 0.5 * f.g * t * t;
+        ctx.globalAlpha = life > 0.75 ? (1 - life) / 0.25 : 1;
+        ctx.save();
+        ctx.translate(x, y); ctx.rotate(f.rot + f.vr * t);
+        ctx.fillStyle = f.color;
+        if (f.kind === 'star') { starPath(0, 0, f.size * 0.9, f.size * 0.42); ctx.fill(); }
+        else { ctx.scale(1, Math.cos(t * 9 + f.rot)); ctx.fillRect(-f.size / 2, -f.size / 4, f.size, f.size / 2); }
+        ctx.restore();
+        ctx.globalAlpha = 1;
+    }
+}
+
+function enterResult() {
+    resultT0 = performance.now();
+    const r = correctCount / TOTAL_QUESTIONS;
+    resultStars = r >= 1 ? 3 : r >= 0.7 ? 2 : r >= 0.4 ? 1 : 0;
+    animUntil = resultT0 + 4500;
+    for (let i = 0; i < resultStars; i++) {
+        setTimeout(() => {
+            if (gameState !== 'result') return;
+            SFX.play('coin');
+            burst(800 + (i - 1) * 170, 262 - (i === 1 ? 14 : 0), 20, { speed: 520, starRate: 0.6 });
+        }, 450 + i * 330);
+    }
+    setTimeout(() => {
+        if (gameState !== 'result') return;
+        if (resultStars === 3) { SFX.play('fanfare'); rain(130, 2200); burst(800, 380, 60, { speed: 950 }); }
+        else SFX.play('clearstage');
+    }, 450 + resultStars * 330 + 80);
+}
 
 function registerPlayer(i, isEdit = false) {
     let msg = isEdit ? T('register_prompt_edit') : T('register_prompt_new');
@@ -828,7 +1146,7 @@ function registerPlayer(i, isEdit = false) {
         const prev = gameState;
         _handleInput.call(this, e);
         if (gameState !== prev) {
-            const s = { title: 'back', level_select: 'click', player_select: 'click', ranking: 'click', countdown: 'ok', result: 'clearstage' }[gameState];
+            const s = { title: 'back', level_select: 'click', player_select: 'click', ranking: 'click', countdown: 'ok' }[gameState];
             if (s) SFX.play(s);
         }
     };
@@ -838,25 +1156,15 @@ function startCountdown(level) {
     currentLevel = level;
     gameState = 'countdown';
     countdownVal = 3;
-    const tempDiv = document.createElement('div');
-    tempDiv.innerHTML = JAPAN_MAP_SVG;
-    const svgEl = tempDiv.querySelector('svg');
-    if (svgEl) {
-        svgEl.querySelectorAll('[data-code]').forEach(el => {
-            el.style.fill = "#a0a0a0"; el.style.stroke = "#666";
-        });
-        const xml = new XMLSerializer().serializeToString(svgEl);
-        const svg64 = btoa(unescape(encodeURIComponent(xml)));
-        countdownMapImg = new Image();
-        countdownMapImg.src = 'data:image/svg+xml;base64,' + svg64;
-    }
+    countdownT0 = performance.now();
     if (countdownTimer) clearInterval(countdownTimer);
     countdownTimer = setInterval(() => {
         countdownVal--;
+        countdownT0 = performance.now();
         SFX.play(countdownVal > 0 ? 'tick' : 'start');
         if (countdownVal <= 0) {
             clearInterval(countdownTimer);
-            startQuiz(currentLevel);
+            if (gameState === 'countdown') startQuiz(currentLevel);
         }
     }, 1000);
 }
@@ -868,7 +1176,8 @@ function startQuiz(level) {
     lastTargetCodes = [];
     answeredCodes = [];
     wrongCodes = [];
-    cachedMapImg = null;
+    combo = 0; results = []; missed = []; answerFx = null; selectedOption = null;
+    clearMapCache();
     if (currentMode === 'region') {
         questions = [...REGIONS].sort(() => Math.random() - 0.5).map(r => {
             const regionPrefs = PREFECTURES.filter(p => p.region === r.name);
@@ -885,6 +1194,7 @@ function startQuiz(level) {
     }
     gameState = 'playing';
     startTime = Date.now();
+    startFlashT0 = performance.now();
 }
 
 function generateOptions(correct) {
@@ -909,7 +1219,8 @@ function startTutorial() {
         { ...pref(26), options: [pref(27), pref(26)] }
     ];
     currentIdx = 0; correctCount = 0; answeredCodes = []; wrongCodes = [];
-    lastTargetCode = -1; lastTargetCodes = []; cachedMapImg = null; selectedOption = null;
+    lastTargetCode = -1; lastTargetCodes = []; clearMapCache(); selectedOption = null;
+    combo = 0; results = []; missed = []; answerFx = null; startFlashT0 = 0;
     startTime = Date.now();
     gameState = 'playing';
     // 1問目の答え合わせのあと、2問目は「県庁所在地」のクイズに切り替える(ゲーム本体のクリック処理より先に実行される)
@@ -919,8 +1230,8 @@ function startTutorial() {
     // canvasの論理座標(1600x900)を、画面上の位置(縦持ち回転表示も含む)に直す
     const cvR = (x, y, w, h) => {
         const r = canvas.getBoundingClientRect();
-        const B = 12;                                   // canvasの枠線の太さ
-        const Wb = canvas.width + B * 2, Hb = canvas.height + B * 2;
+        const B = 0;
+        const Wb = BASE_W * scale, Hb = BASE_H * scale;
         const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
         const pt = (px, py) => {
             const u = B + px * scale - Wb / 2, v = B + py * scale - Hb / 2;
@@ -929,9 +1240,9 @@ function startTutorial() {
         const a = pt(x, y), b = pt(x + w, y + h);
         return { rect: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])], pad: 8 };
     };
-    const mapR = () => cvR(20, 100, 1000, 750);
-    const headR = () => cvR(40, 30, 1100, 70);
-    const timeR = () => cvR(1050, 30, 520, 70);
+    const mapR = () => cvR(MAP_AREA.x, MAP_AREA.y, MAP_AREA.w, MAP_AREA.h);
+    const headR = () => cvR(30, 16, 1180, 76);
+    const timeR = () => cvR(1200, 16, 370, 76);
     const opt2R = () => cvR(1050, 180, 520, 120);
     const opt4R = () => cvR(1050, 180, 520, 270);
     const allR = () => cvR(0, 0, BASE_W, BASE_H);
@@ -987,7 +1298,7 @@ function startTutorial() {
 let bgCache = null, bgCacheKey = '';
 function paintScreenBg(c, panel) {
     if (titleImg && titleImg.complete && titleImg.naturalWidth !== 0) c.drawImage(titleImg, 0, 0, BASE_W, BASE_H);
-    c.fillStyle = panel ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.80)';
+    c.fillStyle = panel ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.86)';
     c.fillRect(0, 0, BASE_W, BASE_H);
     if (panel) {
         c.save();
@@ -1008,7 +1319,7 @@ function drawScreenBg() {
         bgCache = document.createElement('canvas');
         bgCache.width = canvas.width; bgCache.height = canvas.height;
         const c = bgCache.getContext('2d');
-        c.scale(scale, scale);
+        c.scale(scale * dpr, scale * dpr);
         paintScreenBg(c, panel);
         bgCacheKey = key;
     }
@@ -1027,13 +1338,19 @@ const LIVE_STATES = ['countdown', 'playing', 'waiting'];   // 時間が進む画
 
 function gameLoop(now) {
     now = now || performance.now();
-    // 念のため、入力などで要求が漏れても 0.25 秒以内にはかならず描きなおす
-    if (LIVE_STATES.indexOf(gameState) >= 0 || needRedraw || now - lastDrawAt > 250) {
-        needRedraw = false; lastDrawAt = now;
+    // 念のため、入力などで要求が漏れても 0.25 秒以内にはかならず描きなおす。演出が うごいている あいだは 毎フレーム
+    const live = LIVE_STATES.indexOf(gameState) >= 0 || fxs.length > 0 || now < animUntil;
+    if (live || needRedraw || now - lastDrawAt > 250) {
+        needRedraw = false; lastDrawAt = now; hoverAny = false;
         ctx.save();
-        ctx.scale(scale, scale);
-        ctx.clearRect(0, 0, BASE_W, BASE_H);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.scale(scale * dpr, scale * dpr);
         drawScreenBg();
+        if (now < shakeUntil) {      // まちがえたときの 画面の ゆれ
+            const k = (shakeUntil - now) / 320;
+            ctx.translate((Math.random() - 0.5) * 18 * k, (Math.random() - 0.5) * 10 * k);
+        }
         if (gameState === 'title') drawTitle();
         else if (gameState === 'player_select') drawPlayerSelect();
         else if (gameState === 'level_select') drawLevelSelect();
@@ -1041,26 +1358,206 @@ function gameLoop(now) {
         else if (gameState === 'countdown') drawCountdown();
         else if (gameState === 'playing' || gameState === 'waiting') drawQuiz();
         else if (gameState === 'result') drawResult();
+        drawFx(now);
         ctx.restore();
+        const cur = hoverAny ? 'pointer' : 'default';
+        if (canvas.style.cursor !== cur) canvas.style.cursor = cur;
     }
     requestAnimationFrame(gameLoop);
 }
 
+// ふちどり文字(白い ふちで、どんな 背景の上でも 読める)
+function drawOutlined(txt, x, y, size, fill, stroke = '#fff', lw = 12, align = 'center', inner = null) {
+    ctx.font = `bold ${size}px 'M PLUS Rounded 1c'`;
+    ctx.textAlign = align; ctx.lineJoin = 'round'; ctx.miterLimit = 2;
+    ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.strokeText(txt, x, y);
+    if (inner) { ctx.strokeStyle = inner[0]; ctx.lineWidth = inner[1]; ctx.strokeText(txt, x, y); }
+    ctx.fillStyle = fill; ctx.fillText(txt, x, y);
+}
+function fitSize(txt, size, maxW) {
+    ctx.font = `bold ${size}px 'M PLUS Rounded 1c'`;
+    const w = ctx.measureText(String(txt)).width;
+    return w > maxW ? Math.max(12, Math.floor(size * maxW / w)) : size;
+}
+
 function drawCountdown() {
-    if (countdownMapImg && countdownMapImg.complete) ctx.drawImage(countdownMapImg, 20, 100, 1000, 750);
-    drawText(countdownVal, 520, 480, 200, "bold", "#ff4500");
-    drawText(T('countdown_hint'), 1320, 450, 36, "bold", "#000000");
-    drawButton(1420, 830, 150, 50, T('quiz_quit'), "#c1e1c1", 20, "#333");
+    const now = performance.now(), dt = now - countdownT0;
+    drawMapPanel();
+    drawMapImg(buildMapImg('cd', () => LAND));
+    const cx = MAP_AREA.x + MAP_AREA.w / 2, cy = MAP_AREA.y + MAP_AREA.h / 2;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.18)'; ctx.shadowBlur = 20;
+    ctx.fillStyle = 'rgba(255,255,255,0.94)';
+    ctx.beginPath(); ctx.arc(cx, cy, 150, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#e2f0d9'; ctx.lineWidth = 16;
+    ctx.beginPath(); ctx.arc(cx, cy, 150, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#78c850';
+    ctx.beginPath(); ctx.arc(cx, cy, 150, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - clamp01(dt / 1000))); ctx.stroke();
+    ctx.lineCap = 'butt';
+    const k = 0.3 + 0.7 * easeBack(dt / 380);
+    ctx.save();
+    ctx.translate(cx, cy); ctx.scale(k, k);
+    drawOutlined(String(countdownVal), 0, 72, 210, '#ff4500', '#fff', 18);
+    ctx.restore();
+    drawOutlined(T('countdown_hint'), 1310, 460, fitSize(T('countdown_hint'), 38, 500), '#4a3f33', '#fff', 12);
+    drawButton(QUIT_BTN.x, QUIT_BTN.y, QUIT_BTN.w, QUIT_BTN.h, T('quiz_quit'), "#c1e1c1", 20, "#333");
+}
+
+// 上の帯: なんもんめ・もんだい文・タイム
+function drawQuizHeader(qTxt, elapsed) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.12)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+    ctx.fillStyle = 'rgba(255,255,255,0.96)';
+    ctx.beginPath(); ctx.roundRect(30, 16, 1540, 76, 38); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#cfe8bf'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(30, 16, 1540, 76, 38); ctx.stroke();
+    ctx.fillStyle = '#78c850';
+    ctx.beginPath(); ctx.roundRect(40, 25, 180, 58, 29); ctx.fill();
+    const cnt = `${currentIdx + 1} / ${TOTAL_QUESTIONS}`;
+    drawText(cnt, 130, 66, fitSize(cnt, 34, 160), "bold", "#ffffff");
+    drawText(qTxt, 700, 67, fitSize(qTxt, 34, 900), "bold", "#4a3f33");
+    if (showTime) {
+        const tt = T('quiz_elapsed', {t: elapsed});
+        drawText(tt, 1545, 67, fitSize(tt, 32, 330), "bold", "#8d7d6a", "right");
+    }
+}
+// 地図の上の しんちょく: こたえた もんだいが 色で のこる
+function drawProgress(now) {
+    const n = TOTAL_QUESTIONS, x0 = 40, w = 960, y = 104, h = 14;
+    const gap = n > 20 ? 2 : 6;
+    const sw = (w - gap * (n - 1)) / n;
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.beginPath(); ctx.roundRect(x0 - 6, y - 5, w + 12, h + 10, 12); ctx.fill();
+    for (let i = 0; i < n; i++) {
+        let c = '#e6e0d2';
+        if (i < results.length) c = results[i] ? '#78c850' : '#9fb4c8';
+        else if (i === currentIdx) c = '#ff8c1a';
+        ctx.globalAlpha = (i === currentIdx && i >= results.length) ? 0.55 + 0.45 * Math.sin(now / 180) : 1;
+        ctx.fillStyle = c;
+        ctx.beginPath(); ctx.roundRect(x0 + i * (sw + gap), y, sw, h, Math.min(7, sw / 2)); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+}
+// こたえあわせの ときに、地図の 赤い ところへ 名前の 札を出す
+function drawMapLabel(codes, text, ok, t) {
+    const rs = codes.map(prefRect).filter(Boolean);
+    if (!rs.length) return;
+    const ux0 = Math.min(...rs.map(r => r.x)), uy0 = Math.min(...rs.map(r => r.y));
+    const ux1 = Math.max(...rs.map(r => r.x + r.w)), uy1 = Math.max(...rs.map(r => r.y + r.h));
+    const cx = (ux0 + ux1) / 2;
+    const size = 34;
+    ctx.font = `bold ${size}px 'M PLUS Rounded 1c'`;
+    const pw = ctx.measureText(text).width + 48, ph = 60;
+    let py = uy0 - 22 - ph, below = false;
+    if (py < MAP_AREA.y + 8) { py = uy1 + 22; below = true; }
+    const px = Math.min(Math.max(cx - pw / 2, MAP_AREA.x + 10), MAP_AREA.x + MAP_AREA.w - 10 - pw);
+    const ax = below ? py : py + ph;
+    const s = easeBack(t / 300);
+    ctx.save();
+    ctx.translate(cx, ax); ctx.scale(s, s); ctx.translate(-cx, -ax);
+    const bc = ok ? '#f0a500' : '#ff4500';
+    ctx.shadowColor = 'rgba(0,0,0,0.25)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 30); ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = bc; ctx.lineWidth = 5; ctx.stroke();
+    // ささえの 三角
+    ctx.fillStyle = bc;
+    ctx.beginPath();
+    if (below) { ctx.moveTo(cx - 13, py + 1); ctx.lineTo(cx + 13, py + 1); ctx.lineTo(cx, py - 15); }
+    else { ctx.moveTo(cx - 13, py + ph - 1); ctx.lineTo(cx + 13, py + ph - 1); ctx.lineTo(cx, py + ph + 15); }
+    ctx.fill();
+    drawText(text, px + pw / 2, py + 42, size, "bold", "#4a3f33");
+    ctx.restore();
+}
+// 小さい県(東京・大阪・香川など)は、赤くても 見えにくいので、まわりに 波もんの 輪を出す
+function drawSmallTargetRings(codes, now) {
+    codes.forEach(c => {
+        const r = prefRect(c);
+        if (!r || Math.max(r.w, r.h) > 45) return;
+        const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+        const ph = (now % 1200) / 1200;
+        ctx.strokeStyle = '#ff4500';
+        ctx.globalAlpha = 1 - ph; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(cx, cy, 18 + 46 * ph, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 0.9; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(cx, cy, Math.max(r.w, r.h) / 2 + 14 + 3 * Math.sin(now / 160), 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+    });
+}
+// 「正解！」「不正解」の 大きな 文字
+function drawAnswerBanner(now) {
+    const t = now - answerFx.t0;
+    const { x, y } = ANS_TEXT;
+    ctx.save();
+    ctx.translate(x, y);
+    if (answerFx.ok) {
+        // うしろで まわる 光
+        ctx.save();
+        ctx.rotate(t / 1500);
+        const L = 300 * easeOut(t / 320);
+        ctx.fillStyle = 'rgba(255,210,40,0.32)';
+        for (let i = 0; i < 14; i++) {
+            const a = i * Math.PI * 2 / 14;
+            ctx.beginPath(); ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(a - 0.09) * L, Math.sin(a - 0.09) * L);
+            ctx.lineTo(Math.cos(a + 0.09) * L, Math.sin(a + 0.09) * L);
+            ctx.fill();
+        }
+        ctx.restore();
+        const k = easeBack(t / 380) * (1 + 0.03 * Math.sin(t / 140));
+        ctx.save(); ctx.scale(k, k); ctx.rotate(-0.06);
+        ctx.shadowColor = 'rgba(0,0,0,0.25)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 6;
+        const tx = T('quiz_correct');
+        drawOutlined(tx, 0, 50, fitSize(tx, 150, 560), '#ff4500', '#ffffff', 26, 'center', ['#ffd23f', 10]);
+        ctx.restore();
+        if (answerFx.combo >= 2 && t > 160) {
+            const ck = easeBack((t - 160) / 300);
+            const cc = ['#ffb703', '#ff8c00', '#ff4d6d', '#d63384', '#7b2ff7'][Math.min(4, answerFx.combo - 2)];
+            const cs = 56 + Math.min(answerFx.combo, 10) * 3;
+            ctx.save(); ctx.translate(0, 130); ctx.scale(ck, ck); ctx.rotate(0.04);
+            const ct = T('quiz_combo', {n: answerFx.combo});
+            drawOutlined(ct, 0, 0, fitSize(ct, cs, 560), cc, '#ffffff', 16);
+            ctx.restore();
+        }
+    } else {
+        const drop = -140 * (1 - easeBack(t / 420));
+        ctx.save(); ctx.translate(0, drop); ctx.rotate(0.05);
+        ctx.shadowColor = 'rgba(0,0,0,0.2)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 6;
+        const tx = T('quiz_incorrect');
+        drawOutlined(tx, 0, 50, fitSize(tx, 130, 560), '#4682b4', '#ffffff', 24);
+        ctx.restore();
+    }
+    ctx.restore();
+    // つぎへの 案内(すこし たってから)
+    if (t > 450) {
+        const hint = T('quiz_next_hint');
+        const hs = fitSize(hint, 28, 800);
+        ctx.font = `bold ${hs}px 'M PLUS Rounded 1c'`;
+        const hw = ctx.measureText(hint).width + 56;
+        const hx = MAP_AREA.x + MAP_AREA.w / 2, hy = MAP_AREA.y + MAP_AREA.h - 70;
+        ctx.globalAlpha = 0.65 + 0.35 * Math.sin(now / 260);
+        ctx.fillStyle = 'rgba(50,45,40,0.82)';
+        ctx.beginPath(); ctx.roundRect(hx - hw / 2, hy, hw, 52, 26); ctx.fill();
+        drawText(hint, hx, hy + 36, hs, "bold", "#ffffff");
+        ctx.globalAlpha = 1;
+    }
 }
 
 function drawQuiz() {
-    const elapsed = (((gameState === 'waiting' ? pauseTime : Date.now()) - startTime) / 1000).toFixed(2);
+    const now = performance.now();
+    const base = gameState === 'waiting' ? pauseTime : (quitPauseAt || Date.now());
+    const elapsed = ((base - startTime) / 1000).toFixed(2);
     const q = questions[currentIdx];
-    
+    const waiting = gameState === 'waiting' && answerFx;
+
     let targetCodes = [];
     if (currentMode === 'region') {
         if (lastTargetCodes.length === 0) {
-            if (currentLevel === 2) { 
+            if (currentLevel === 2) {
                 targetCodes = q.regionPrefs.map(p => p.code);
             } else if (currentLevel === 4) {
                 targetCodes = [...q.regionPrefs].sort(() => Math.random() - 0.5).slice(0, 2).map(p => p.code);
@@ -1075,98 +1572,93 @@ function drawQuiz() {
         targetCodes = [q.code];
     }
 
-    if (!cachedMapImg) {
-        const tempDiv = document.createElement('div');
-        tempDiv.innerHTML = JAPAN_MAP_SVG;
-        const svgEl = tempDiv.querySelector('svg');
-        if (svgEl) {
-            svgEl.querySelectorAll('[data-code]').forEach(el => {
-                el.style.fill = "#b0b0b0"; el.style.stroke = "#444"; el.style.strokeWidth = "1";
-            });
-            if (currentLevel === 47) {
-                answeredCodes.forEach(code => {
-                    const ansTarget = svgEl.querySelector(`[data-code="${code}"]`);
-                    if (ansTarget) { ansTarget.style.fill = "#78c850"; ansTarget.style.stroke = "#444"; ansTarget.style.strokeWidth = "1"; }
-                });
-                wrongCodes.forEach(code => {
-                    const wrgTarget = svgEl.querySelector(`[data-code="${code}"]`);
-                    if (wrgTarget) { wrgTarget.style.fill = "#888888"; wrgTarget.style.stroke = "#444"; wrgTarget.style.strokeWidth = "1"; }
-                });
-            }
-            targetCodes.forEach(code => {
-                const target = svgEl.querySelector(`[data-code="${code}"]`);
-                if (target) { target.style.fill = "#ff4500"; target.style.stroke = "#cc0000"; target.style.strokeWidth = "2"; }
-            });
-            const xml = new XMLSerializer().serializeToString(svgEl);
-            const svg64 = btoa(unescape(encodeURIComponent(xml)));
-            cachedMapImg = new Image();
-            cachedMapImg.src = 'data:image/svg+xml;base64,' + svg64;
-            if (currentMode !== 'region') lastTargetCode = q.code;
-        }
-    }
-
-    if (cachedMapImg && cachedMapImg.complete) ctx.drawImage(cachedMapImg, 20, 100, 1000, 750);
-    drawText(`${currentIdx + 1} / ${TOTAL_QUESTIONS}`, 100, 80, 40, "bold", "#000000", "left");
-    if (showTime) {
-        drawText(T('quiz_elapsed', {t: elapsed}), 1500, 80, 40, "bold", "#000000", "right");
-    }
-
     let qTxt = currentMode === 'capital' ? T('quiz_q_capital') : (currentMode === 'region' ? T('quiz_q_region') : T('quiz_q_name'));
-    drawText(qTxt, 550, 80, 36, "bold", "#000000");
+    drawQuizHeader(qTxt, elapsed);
+    drawProgress(now);
+    drawMapPanel();
+
+    const ok = !!(waiting && answerFx.ok);
+    const tset = new Set(targetCodes), ans = new Set(answeredCodes), wr = new Set(wrongCodes);
+    const key = [currentIdx, currentMode, targetCodes.join(','), waiting ? (ok ? 'ok' : 'ng') : 'q', answeredCodes.length, wrongCodes.length].join('|');
+    drawMapImg(buildMapImg(key, code => tset.has(code) ? (ok ? GOLD : TARGET) : ans.has(code) ? OKC : wr.has(code) ? NGC : LAND));
+    if (!waiting) drawSmallTargetRings(targetCodes, now);
 
     q.options.forEach((opt, i) => {
-        const col = i % 2; const row = Math.floor(i / 2);
-        const bx = 1050 + col * 270; const by = 180 + row * 150;
-        let color = "#ffffff";
-        if (gameState === 'waiting') {
-            const isCorrect = (currentMode === 'region') ? opt.name === q.region : opt.code === q.code;
-            if (isCorrect) {
-                color = "#ff4500"; 
-            } else if (selectedOption === opt) {
-                color = "#4682b4"; 
+        const r = optRect(i);
+        let color = "#ffffff", o = {};
+        if (waiting) {
+            const t = now - answerFx.t0;
+            if (i === answerFx.cor) {
+                color = "#ff4500";
+                o.glow = `rgba(255,200,40,${0.6 + 0.4 * Math.sin(t / 150)})`;
+                if (ok) o.scale = 1 + 0.16 * Math.sin(Math.PI * clamp01(t / 340));
+                else o.scale = 1 + 0.04 * Math.sin(t / 130);
+            } else if (i === answerFx.sel) {
+                color = "#4682b4";
+                o.dx = Math.sin(t / 22) * 16 * Math.max(0, 1 - t / 420);
+            } else {
+                o.alpha = 0.5;
             }
         }
         const label = currentMode === 'capital' ? opt.capital : opt.name;
         const ruby = currentMode === 'capital' ? opt.c_ruby : opt.ruby;
-        drawQuizButton(bx, by, 250, 120, label, ruby, color);
+        drawQuizButton(r.x + (o.dx || 0), r.y, r.w, r.h, label, ruby, color, o);
     });
-    drawButton(1420, 830, 150, 50, T('quiz_quit'), "#c1e1c1", 20, "#000000");
-    if (gameState === 'waiting') {
-        const isCorrect = (currentMode === 'region') ? selectedOption.name === q.region : selectedOption.code === q.code;
-        ctx.fillStyle = "rgba(0, 0, 0, 0.2)"; ctx.fillRect(0, 0, BASE_W, BASE_H);
-        drawText(isCorrect ? T('quiz_correct') : T('quiz_incorrect'), BASE_W/2, 400, 120, "bold", isCorrect ? "#ff4500" : "#4682b4");
-        drawText(T('quiz_next_hint'), BASE_W/2, 520, 40, "bold", "#ffffff");
+    drawButton(QUIT_BTN.x, QUIT_BTN.y, QUIT_BTN.w, QUIT_BTN.h, T('quiz_quit'), "#c1e1c1", 20, "#000000");
+
+    if (waiting) {
+        const t = now - answerFx.t0;
+        if (ok && t < 240) {      // ぱっと 光る
+            ctx.fillStyle = `rgba(255,255,255,${0.45 * (1 - t / 240)})`;
+            ctx.fillRect(0, 0, BASE_W, BASE_H);
+        }
+        drawAnswerBanner(now);
+        const lbl = currentMode === 'region' ? q.region : (currentMode === 'capital' ? q.name + '・' + q.capital : q.name);
+        drawMapLabel(targetCodes, lbl, ok, t);
+    } else if (startFlashT0 && now - startFlashT0 < 800) {
+        const p = (now - startFlashT0) / 800;
+        ctx.globalAlpha = 1 - p * p;
+        const st = T('quiz_start');
+        drawOutlined(st, MAP_AREA.x + MAP_AREA.w / 2, MAP_AREA.y + MAP_AREA.h / 2 + 50, fitSize(st, 140 * (1 + 0.35 * p), 900), '#78c850', '#ffffff', 22);
+        ctx.globalAlpha = 1;
     }
 }
 
 function drawTitle() {
-    // 絵は「左の地図」と「右の子どもたち」に分けて置き、そのあいだにボタンを並べる
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, BASE_W, BASE_H);
-    if (titleImg && titleImg.complete && titleImg.naturalWidth !== 0) {
-        const k = titleImg.naturalWidth / BASE_W;
-        ctx.drawImage(titleImg, 0, 0, 930 * k, BASE_H * k, 6, 262, 574, 556);
-        ctx.drawImage(titleImg, 930 * k, 0, 670 * k, BASE_H * k, 930, 0, 670, BASE_H);
-    }
+    if (titleImg && titleImg.complete && titleImg.naturalWidth !== 0) ctx.drawImage(titleImg, 0, 0, BASE_W, BASE_H);
+    // 下の ボタンの うしろを すこし 明るく
+    const g = ctx.createLinearGradient(0, 730, 0, BASE_H);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,0.8)');
+    ctx.fillStyle = g; ctx.fillRect(0, 730, BASE_W, BASE_H - 730);
 
-    drawText(T('title'), 465, 130, 80, "bold", "#78c850");
-    let pName = currentPlayerIdx === -1 ? T('player_none') : localPlayers[currentPlayerIdx];
-    drawText(T('player_label', {name: pName}), 465, 205, 36, "bold", "#8d7d6a");
+    // 題字
+    const tt = T('title');
+    const ts = fitSize(tt, 92, 640);
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.3)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
+    ctx.font = `bold ${ts}px 'M PLUS Rounded 1c'`;
+    const tg = ctx.createLinearGradient(0, 105 - ts, 0, 115);
+    tg.addColorStop(0, '#9be05f'); tg.addColorStop(1, '#3f9a2c');
+    drawOutlined(tt, 500, 112, ts, tg, '#ffffff', 26, 'center', ['#2f6b1f', 9]);
+    ctx.restore();
+    // プレイヤー名の 札
+    const pName = currentPlayerIdx === -1 ? T('player_none') : localPlayers[currentPlayerIdx];
+    const pl = T('player_label', {name: pName});
+    const ps = fitSize(pl, 28, 560);
+    ctx.font = `bold ${ps}px 'M PLUS Rounded 1c'`;
+    const pw = ctx.measureText(pl).width + 48;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.18)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+    ctx.fillStyle = 'rgba(255,255,255,0.94)';
+    ctx.beginPath(); ctx.roundRect(500 - pw / 2, 138, pw, 50, 25); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(500 - pw / 2, 138, pw, 50, 25); ctx.stroke();
+    drawText(pl, 500, 174, ps, "bold", "#8d7d6a");
 
-    const menu = [
-        { t: T('menu_start'), c: "#78c850" },
-        { t: T('menu_tutorial'), c: "#f06292" },
-        { t: T('menu_howto'), c: "#3fb8a0" },
-        { t: T('menu_player'), c: "#ffaa00" },
-        { t: T('menu_ranking'), c: "#5bc0de" },
-        { t: T('menu_settings'), c: "#c39bd3" },
-        { t: T('menu_index'), c: "#8d7d6a" }
-    ];
-    menu.forEach((m, i) => {
-        const py = 286 + i * 75;
-        drawButton(590, py, 340, 64, m.t, m.c, 30);
-    });
-
+    titleButtons().forEach(b => drawButton(b.x, b.y, b.w, b.h, b.t, b.c, b.big ? 42 : 24));
 }
 
 function drawPlayerSelect() {
@@ -1279,11 +1771,76 @@ function drawRanking() {
 }
 
 function drawResult() {
-    drawText(T('result_title'), BASE_W/2, 250, 120, "bold", "#78c850");
-    drawText(T('result_correct', {c: correctCount, t: TOTAL_QUESTIONS}), BASE_W/2, 380, 60, "bold", "#000000");
-    drawText(T('result_time', {t: totalTime.toFixed(2)}), BASE_W/2, 460, 60, "bold", "#000000");
-    drawButton(650, 580, 300, 80, T('result_ranking'), "#c39bd3", 32, "#fff");
-    drawButton(650, 680, 300, 80, T('result_to_title'), "#c1e1c1", 32, "#000");
+    const now = performance.now(), t = now - resultT0;
+    const k = easeBack(t / 420);
+    ctx.save(); ctx.translate(800, 150); ctx.scale(k, k);
+    drawOutlined(T('result_title'), 0, 0, 96, '#78c850', '#ffffff', 18, 'center', ['#3f8a2a', 6]);
+    ctx.restore();
+
+    // ★ 3つ(とれた ぶんが 順番に はねて 出る)
+    for (let i = 0; i < 3; i++) {
+        const sx = 800 + (i - 1) * 170, sy = 262 - (i === 1 ? 14 : 0);
+        starPath(sx, sy, 64, 29);
+        ctx.fillStyle = '#ece6d8'; ctx.fill();
+        ctx.strokeStyle = '#d3c9b6'; ctx.lineWidth = 4; ctx.stroke();
+        const at = 450 + i * 330;
+        if (i < resultStars && t > at) {
+            const s = easeBack((t - at) / 320);
+            ctx.save();
+            ctx.translate(sx, sy); ctx.scale(s, s); ctx.rotate((1 - clamp01((t - at) / 320)) * 0.8);
+            ctx.shadowColor = 'rgba(255,190,0,0.7)'; ctx.shadowBlur = 24;
+            const g = ctx.createLinearGradient(0, -64, 0, 64);
+            g.addColorStop(0, '#fff07a'); g.addColorStop(1, '#ffb703');
+            starPath(0, 0, 64, 29); ctx.fillStyle = g; ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = '#e08a00'; ctx.lineWidth = 5; ctx.stroke();
+            ctx.restore();
+        }
+    }
+    const scoreY = 455;
+    if (resultStars === 3 && t > 1500) {
+        const p = easeBack((t - 1500) / 400);
+        ctx.save(); ctx.translate(800, 385); ctx.scale(p, p); ctx.rotate(-0.03);
+        drawOutlined(T('result_perfect'), 0, 0, 64, '#ff4d6d', '#ffffff', 16, 'center', ['#ffd23f', 6]);
+        ctx.restore();
+    }
+    const line = T('result_correct', {c: correctCount, t: TOTAL_QUESTIONS}) + '　　' + T('result_time', {t: totalTime.toFixed(2)});
+    drawText(line, 800, scoreY, fitSize(line, 48, 1200), "bold", "#4a3f33");
+
+    // まちがえた 問題(ふだで ならべる)
+    if (missed.length) {
+        drawText(T('result_missed'), 800, 518, 28, "bold", "#8d7d6a");
+        const cs = 30, chH = 52, gap = 12, maxW = 1280, rowsMax = 2;
+        ctx.font = `bold ${cs}px 'M PLUS Rounded 1c'`;
+        const rows = [[]]; let rowW = 0, shown = 0;
+        for (let i = 0; i < missed.length; i++) {
+            const w = ctx.measureText(missed[i]).width + 36;
+            if (rowW + w > maxW && rows[rows.length - 1].length) {
+                if (rows.length >= rowsMax) break;
+                rows.push([]); rowW = 0;
+            }
+            rows[rows.length - 1].push({ t: missed[i], w }); rowW += w + gap; shown++;
+        }
+        if (shown < missed.length) {     // 入りきらない ぶんは「+N」
+            const last = rows[rows.length - 1];
+            const more = { t: '+' + (missed.length - shown + (last.length ? 1 : 0)), w: 80 };
+            if (last.length) last.pop();
+            last.push(more);
+        }
+        rows.forEach((row, ri) => {
+            const tw = row.reduce((s, c) => s + c.w, 0) + gap * (row.length - 1);
+            let cx = 800 - tw / 2;
+            const cy = 534 + ri * (chH + 10);
+            row.forEach(c => {
+                ctx.fillStyle = '#fff1ec';
+                ctx.beginPath(); ctx.roundRect(cx, cy, c.w, chH, 23); ctx.fill();
+                ctx.strokeStyle = '#ffb59e'; ctx.lineWidth = 3; ctx.stroke();
+                drawText(c.t, cx + c.w / 2, cy + 37, cs, "bold", "#c4421a");
+                cx += c.w + gap;
+            });
+        });
+    }
+    resultButtons().forEach(b => drawButton(b.x, b.y, b.w, b.h, b.t, b.c, 34, b.tc));
 }
 
 function drawText(txt, x, y, size, weight = "", color = "#000", align = "center") {
@@ -1315,43 +1872,71 @@ function fillButtonGradient(x, y, w, h, r, color) {
     ctx.fillStyle = grad; ctx.fill();
     // 白いふち(内側)
     ctx.save();
+    ctx.shadowColor = 'transparent';
     ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.roundRect(x + 2, y + 2, w - 4, h - 4, Math.max(2, r - 2)); ctx.stroke();
     ctx.restore();
 }
 
+// マウスが のっているか(のっていたら ボタンを すこし うかせる)
+function isHover(x, y, w, h) {
+    if (pointer.x < 0 || gameState === 'waiting') return false;
+    const hv = pointer.x > x && pointer.x < x + w && pointer.y > y && pointer.y < y + h;
+    if (hv) hoverAny = true;
+    return hv;
+}
+
 function drawButton(x, y, w, h, txt, color, size = 32, textColor = "#fff") {
+    if (isHover(x, y, w, h)) { y -= 4; color = shadeColor(color, 0.07); }
+    const r = Math.min(30, h / 2);
+    ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.18)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 5;
-    fillButtonGradient(x, y, w, h, 30, color);
-    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    fillButtonGradient(x, y, w, h, r, color);
+    ctx.restore();
     ctx.strokeStyle = shadeColor(color, -0.22); ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(x, y, w, h, 30); ctx.stroke();
-    drawText(txt, x + w/2, y + h/2 + size/3.5, size, "bold", textColor);
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.stroke();
+    const fs = fitSize(txt, size, w - 24);
+    drawText(txt, x + w/2, y + h/2 + fs/3, fs, "bold", textColor);
 }
 
 function drawBalancedButton(x, y, w, h, txt, ruby, color) {
+    if (isHover(x, y, w, h)) { y -= 4; color = shadeColor(color, 0.07); }
+    ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.18)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 5;
     fillButtonGradient(x, y, w, h, 30, color);
-    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    ctx.restore();
     ctx.strokeStyle = shadeColor(color, -0.22); ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(x, y, w, h, 30); ctx.stroke();
-    const mainSize = 34; const rubySize = 16; const gap = 6;
+    const mainSize = fitSize(txt, 34, w - 24); const rubySize = 16; const gap = 6;
     const totalContentHeight = mainSize + rubySize + gap;
     const startY = y + (h - totalContentHeight) / 2 - 4;
     drawText(ruby, x + w/2, startY + rubySize / 1.1, rubySize, "bold", "rgba(255,255,255,0.95)");
     drawText(txt, x + w/2, startY + rubySize + gap + mainSize / 1.1, mainSize, "bold", "#fff");
 }
 
-function drawQuizButton(x, y, w, h, txt, ruby, color) {
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.15)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 5;
+function drawQuizButton(x, y, w, h, txt, ruby, color, o) {
+    o = o || {};
+    const white = color === '#ffffff';
+    const hv = gameState === 'playing' && isHover(x, y, w, h);
+    if (hv) { y -= 4; color = '#fff6d6'; }
+    ctx.save();
+    if (o.alpha != null) ctx.globalAlpha = o.alpha;
+    if (o.scale && o.scale !== 1) {
+        ctx.translate(x + w / 2, y + h / 2); ctx.scale(o.scale, o.scale); ctx.translate(-(x + w / 2), -(y + h / 2));
+    }
+    if (o.glow) { ctx.shadowColor = o.glow; ctx.shadowBlur = 34; ctx.shadowOffsetY = 0; }
+    else { ctx.shadowColor = 'rgba(0, 0, 0, 0.15)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 5; }
     fillButtonGradient(x, y, w, h, 40, color);
-    ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-    ctx.strokeStyle = "#8d7d6a"; ctx.lineWidth = 3; ctx.stroke();
-    const mainSize = 44; const rubySize = 22; const gap = 8;
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = (white || hv) ? (hv ? '#ffaa00' : '#8d7d6a') : shadeColor(color, -0.25);
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, 40); ctx.stroke();
+    const mainSize = fitSize(txt, 44, w - 24); const rubySize = 22; const gap = 8;
     const totalH = mainSize + rubySize + gap;
     const startY = y + (h - totalH) / 2;
-    drawText(ruby, x + w/2, startY + rubySize / 1.1, rubySize, "bold", "#333333");
-    drawText(txt, x + w/2, startY + rubySize + gap + mainSize / 1.1, mainSize, "bold", "#000000");
+    drawText(ruby, x + w/2, startY + rubySize / 1.1, fitSize(ruby, rubySize, w - 20), "bold", white ? "#333333" : "rgba(255,255,255,0.95)");
+    drawText(txt, x + w/2, startY + rubySize + gap + mainSize / 1.1, mainSize, "bold", white ? "#000000" : "#ffffff");
+    ctx.restore();
 }
 
 function login() { /* ログイン機能は無効（Supabase移行済み） */ }
