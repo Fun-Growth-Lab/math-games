@@ -468,7 +468,18 @@ function drawPanel() {
     rm.classList.toggle('hidden', !target || !target.back);
     $('panel-sort').classList.toggle('hidden', tab !== 'inv');
     if (target) { rm.textContent = '片づける'; rm.title = target.n + 'を片づける'; }
+    fitTabs();
     if (tab === 'inv') drawInv(); else if (tab === 'make') drawMake(); else if (tab === 'book') drawBook(); else if (tab === 'ach') drawAch(); else if (tab === 'stat') drawStat(); else if (tab === 'forge') drawForge(); else if (tab === 'ench') drawEnch(); else drawTool();
+}
+// 上の列(設備の名前・タブ・分類・片づける・とじる)が 横にあふれたら 少しずつ詰める(言語や 設備で 長さが変わる)
+//   1: 設備の名前を消して 絵だけ  2: 分類ボタンを細く  3: タブの左右の余白を へらす
+function fitTabs() {
+    const row = $('panel').querySelector('.tabs');
+    const fit = () => {
+        row.classList.remove('t1', 't2', 't3');
+        for (const c of ['t1', 't2', 't3']) { if (row.scrollWidth <= row.clientWidth + 1) break; row.classList.add(c); }
+    };
+    fit(); requestAnimationFrame(fit); setTimeout(fit, 60);   // ことばの置きかえ(訳)が 終わってから もう一度
 }
 function drawInv() {
     let h = '<div class="grid">';
