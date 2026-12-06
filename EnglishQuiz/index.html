@@ -696,17 +696,17 @@ function stageSlots(n) {
     return out;
 }
 function tileRect(s) { return { x: s.cx - TILE_W / 2, y: s.cy - TILE_H / 2, w: TILE_W, h: TILE_H }; }
-const DLG = { x: 450, y: 220, w: 700, h: 460 };
+const DLG = { x: 420, y: 170, w: 760, h: 560 };
 function dialogButtons() {
     return [
-        { k: 'watch', x: 490, y: 548, w: 300, h: 96, c: '#ff8a3d', t: T('story_watch') },
-        { k: 'go', x: 810, y: 548, w: 300, h: 96, c: '#4f8ef7', t: T('story_nowatch') },
-        { k: 'close', x: 1078, y: 236, w: 56, h: 56 }
+        { k: 'watch', x: 460, y: 598, w: 330, h: 98, c: '#ff8a3d', t: '📖 ' + T('story_watch') },
+        { k: 'go', x: 810, y: 598, w: 330, h: 98, c: '#4f8ef7', t: '▶ ' + T('story_nowatch') },
+        { k: 'close', x: 1102, y: 186, w: 58, h: 58 }
     ];
 }
-const WL_BACK = { x: 470, y: 782, w: 280, h: 80 }, WL_OK = { x: 790, y: 782, w: 340, h: 80 };
+const WL_BACK = { x: 460, y: 786, w: 280, h: 80 }, WL_OK = { x: 770, y: 778, w: 380, h: 90 };
 function wordCards() {
-    return storyStages(storyGrade)[currentStage].ws.map((word, i) => ({ word, x: 70 + (i % 4) * 370, y: 162 + Math.floor(i / 4) * 114, w: 350, h: 100 }));
+    return storyStages(storyGrade)[currentStage].ws.map((word, i) => ({ word, i, x: 84 + (i % 4) * 362, y: 176 + Math.floor(i / 4) * 112, w: 342, h: 98 }));
 }
 function resultButtons() {
     const items = storyMode ? [
@@ -1834,34 +1834,63 @@ function drawRangeSelect() {
 function drawStoryGrade() {
     drawText(T('grade_select_title'), BASE_W / 2, 100, 52, "bold", "#4f8ef7");
     drawModeSeg();
-    const rec = loadStoryRec();
+    const rec = loadStoryRec(), now = performance.now();
     storyGradeButtons().forEach(b => {
         const m = GRADE_META[b.id], st = storyStages(b.id), n = st.length;
-        const done = storyProgress(rec, b.id, currentMode);
-        const gold = st.filter((_, i) => stageRec(rec, b.id, currentMode, i).best === 2).length;
+        const recs = st.map((_, i) => stageRec(rec, b.id, currentMode, i));
+        const done = storyProgress(rec, b.id, currentMode), all = done >= n;
+        const gold = recs.filter(q => q.best === 2).length;
         let y = b.y;
         const hv = isHover(b.x, b.y, b.w, b.h);
-        if (hv) y -= 5;
+        if (hv) y -= 6;
+        // 台(下の 厚み)と 本体
         ctx.save();
-        ctx.shadowColor = 'rgba(30,60,140,0.2)'; ctx.shadowBlur = hv ? 22 : 12; ctx.shadowOffsetY = 6;
-        ctx.fillStyle = done >= n ? '#fff8dc' : '#ffffff'; ctx.beginPath(); ctx.roundRect(b.x, y, b.w, b.h, 32); ctx.fill();
+        ctx.shadowColor = 'rgba(30,60,140,0.22)'; ctx.shadowBlur = hv ? 24 : 12; ctx.shadowOffsetY = 6;
+        ctx.fillStyle = all ? '#e0a800' : shadeColor(m.c, -0.2); ctx.beginPath(); ctx.roundRect(b.x, y + 8, b.w, b.h, 32); ctx.fill();
         ctx.restore();
+        ctx.fillStyle = all ? '#fffbe8' : '#ffffff'; ctx.beginPath(); ctx.roundRect(b.x, y, b.w, b.h, 32); ctx.fill();
+        // 上の 色帯と 飾りの 丸
         ctx.save();
         ctx.beginPath(); ctx.roundRect(b.x, y, b.w, b.h, 32); ctx.clip();
-        const g = ctx.createLinearGradient(0, y, 0, y + 96);
-        g.addColorStop(0, shadeColor(m.c, 0.18)); g.addColorStop(1, m.c);
-        ctx.fillStyle = g; ctx.fillRect(b.x, y, b.w, 96);
+        const g = ctx.createLinearGradient(0, y, 0, y + 92);
+        g.addColorStop(0, shadeColor(m.c, 0.2)); g.addColorStop(1, m.c);
+        ctx.fillStyle = g; ctx.fillRect(b.x, y, b.w, 92);
+        ctx.globalAlpha = 0.18; ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(b.x + b.w - 40, y + 8, 64, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(b.x + 34, y + 88, 34, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
-        ctx.strokeStyle = done >= n ? '#f0b400' : m.c; ctx.lineWidth = 5;
+        ctx.strokeStyle = all ? '#f0b400' : (hv ? shadeColor(m.c, -0.1) : shadeColor(m.c, 0.1)); ctx.lineWidth = 5;
         ctx.beginPath(); ctx.roundRect(b.x, y, b.w, b.h, 32); ctx.stroke();
-        drawText(rangeName(b.id), b.x + b.w / 2, y + 68, fitSize(rangeName(b.id), 52, b.w - 40), "bold", "#ffffff");
-        // すすみ具合の バー
-        const bx = b.x + 28, bw = b.w - 56, by = y + 120;
-        ctx.fillStyle = '#e6ecf7'; ctx.beginPath(); ctx.roundRect(bx, by, bw, 20, 10); ctx.fill();
-        if (done) { ctx.fillStyle = done >= n ? '#f0b400' : m.c; ctx.beginPath(); ctx.roundRect(bx, by, Math.max(20, bw * done / n), 20, 10); ctx.fill(); }
-        drawText(T('cleared_n', { c: done, t: n }), bx, y + 182, 28, "bold", "#33405a", "left");
-        drawCrown(b.x + b.w - 96, y + 170, 0.3, 2);
-        drawText(String(gold), b.x + b.w - 28, y + 182, 30, "bold", "#a87000", "right");
+        drawOutlined(rangeName(b.id), b.x + b.w / 2, y + 66, fitSize(rangeName(b.id), 54, b.w - 60), '#ffffff', shadeColor(m.c, -0.28), 9);
+        // ステージの つぶ(最後は ゴール)
+        const cnt = n + 1, rows = cnt > 12 ? 2 : 1, per = Math.ceil(cnt / rows), gap = 4;
+        const pw = Math.min(22, (b.w - 56 - (per - 1) * gap) / per);
+        for (let i = 0; i < cnt; i++) {
+            const row = Math.floor(i / per), col = i % per, inRow = row === rows - 1 ? cnt - row * per : per;
+            const px = b.x + b.w / 2 - (inRow * pw + (inRow - 1) * gap) / 2 + col * (pw + gap), py = y + 108 + row * (pw + 6);
+            const goal = i === n, best = goal ? 0 : recs[i].best;
+            let f = '#e8edf5', e = null;
+            if (goal) f = all ? '#ffc21a' : '#e8edf5';
+            else if (best === 2) { f = '#ffc21a'; e = '#d99400'; }
+            else if (best === 1) f = m.c;
+            else if (i === done) { f = '#ffffff'; e = m.c; }
+            ctx.fillStyle = f; ctx.beginPath(); ctx.roundRect(px, py, pw, pw, pw * 0.32); ctx.fill();
+            if (e) { ctx.strokeStyle = e; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(px + 1, py + 1, pw - 2, pw - 2, pw * 0.3); ctx.stroke(); }
+            if (goal) drawText('★', px + pw / 2, py + pw * 0.8, pw * 0.85, "bold", all ? '#ffffff' : '#c2cada');
+        }
+        drawText(T('cleared_n', { c: Math.min(done, n), t: n }), b.x + 26, y + b.h - 18, 26, "bold", all ? '#b07a00' : '#33405a', "left");
+        drawCrown(b.x + b.w - 74, y + b.h - 28, 0.28, 2);
+        drawText(String(gold), b.x + b.w - 52, y + b.h - 17, 30, "bold", "#a87000", "left");
+        // ぜんぶ クリアの 星
+        if (all) {
+            const sx = b.x + b.w - 18, sy = y + 6, k = 1 + Math.sin(now / 300) * 0.06;
+            ctx.save(); ctx.translate(sx, sy); ctx.scale(k, k);
+            ctx.shadowColor = 'rgba(255,170,0,0.6)'; ctx.shadowBlur = 12;
+            starPath(0, 0, 30, 14); ctx.fillStyle = '#ffd23a'; ctx.fill();
+            ctx.shadowBlur = 0; ctx.lineWidth = 4; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+            ctx.restore();
+            animUntil = Math.max(animUntil, now + 300);
+        }
     });
     drawButton(ACHV_BTN.x, ACHV_BTN.y, ACHV_BTN.w, ACHV_BTN.h, T('achv'), "#f0a500", 32);
     drawButton(BACK_BTN.x, BACK_BTN.y, BACK_BTN.w, BACK_BTN.h, T('btn_back'), "#cfe0ff", 32, "#000");
@@ -1979,10 +2008,93 @@ function drawStageTile(i, s, stg, r, open, cur, now) {
         ctx.beginPath(); ctx.roundRect(R.x - 8, y - 8, R.w + 16, R.h + 16, 32); ctx.stroke();
     }
     drawOutlined(String(i + 1), s.cx, y + 64, 52, open ? '#ffffff' : '#aab3c4', open ? shadeColor(col, -0.32) : '#ffffff', 8);
-    const lbl = stageLabel(stg);
-    drawText(lbl, s.cx, y + 100, fitSize(lbl, 20, R.w - 22), "bold", open ? '#ffffff' : '#aab3c4');
+    const lbl = stg.theme ? rangeName(stg.theme) + (stg.part ? ' ' + '①②③'[stg.part - 1] : '') : stageLabel(stg);
+    drawText(lbl, s.cx, y + 100, fitSize(lbl, 21, R.w - 22), "bold", open ? '#ffffff' : '#aab3c4');
+    if (stg.theme) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(30,60,140,0.25)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(R.x + 10, y + 10, 24, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = open ? col : '#d3d9e4'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(R.x + 10, y + 10, 24, 0, Math.PI * 2); ctx.stroke();
+        if (!open) ctx.globalAlpha = 0.45;
+        drawText(THEME_META[stg.theme].emo, R.x + 10, y + 20, 28, "", "#000");
+        ctx.globalAlpha = 1;
+    }
     if (!open) drawText('🔒', R.x + R.w - 24, y + 34, 24, "", "#000");
     if (r.best) drawCrown(R.x + R.w - 16, y + 6, 0.32, r.best);
+}
+// マップの 野原: 草・花・木を 道と マスを よけて ならべる(学年ごとに きまった ならび)
+const MAP_FIELD = { x: 44, y: 136, w: 1512, h: 640 };
+const mapDecorCache = {};
+function mapDecor(gr) {
+    if (mapDecorCache[gr]) return mapDecorCache[gr];
+    const slots = stageSlots(storyStages(gr).length);
+    let seed = 0; for (const ch of gr) seed = seed * 31 + ch.charCodeAt(0);
+    const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const segD = (px, py, a, b) => {
+        const dx = b.cx - a.cx, dy = b.cy - a.cy, L = dx * dx + dy * dy;
+        const t = L ? Math.max(0, Math.min(1, ((px - a.cx) * dx + (py - a.cy) * dy) / L)) : 0;
+        return Math.hypot(px - a.cx - t * dx, py - a.cy - t * dy);
+    };
+    const free = (x, y, pad) => {
+        for (let i = 0; i < slots.length; i++) {
+            if (Math.abs(x - slots[i].cx) < TILE_W / 2 + pad && Math.abs(y - slots[i].cy) < TILE_H / 2 + pad + 30) return false;
+            if (i && segD(x, y, slots[i - 1], slots[i]) < 30 + pad) return false;
+        }
+        return true;
+    };
+    const out = [], F = MAP_FIELD;
+    const put = (kind, pad, tries, max) => {
+        let c = 0;
+        for (let k = 0; k < tries && c < max; k++) {
+            const x = F.x + 40 + rnd() * (F.w - 80), y = F.y + 40 + rnd() * (F.h - 70);
+            if (!free(x, y, pad) || out.some(o => Math.hypot(o.x - x, o.y - y) < pad + o.pad)) continue;
+            out.push({ kind, x, y, pad, v: rnd() }); c++;
+        }
+    };
+    put('tree', 44, 400, 9); put('bush', 26, 400, 8); put('flower', 12, 600, 26); put('grass', 10, 600, 30);
+    out.sort((a, b) => a.y - b.y);
+    return (mapDecorCache[gr] = out);
+}
+function drawMapField(gr) {
+    const F = MAP_FIELD;
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(F.x, F.y, F.w, F.h, 34); ctx.clip();
+    const g = ctx.createLinearGradient(0, F.y, 0, F.y + F.h);
+    g.addColorStop(0, '#e9f8d8'); g.addColorStop(1, '#cdeeb0');
+    ctx.fillStyle = g; ctx.fillRect(F.x, F.y, F.w, F.h);
+    // ゆるい 丘
+    ctx.fillStyle = 'rgba(160,215,120,0.35)';
+    ctx.beginPath(); ctx.ellipse(F.x + 260, F.y + F.h + 40, 420, 150, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(F.x + F.w - 300, F.y + F.h + 60, 520, 170, 0, 0, Math.PI * 2); ctx.fill();
+    mapDecor(gr).forEach(d => {
+        const { x, y, v } = d;
+        if (d.kind === 'grass') {
+            ctx.strokeStyle = '#8cc56a'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(x - 6, y); ctx.lineTo(x - 9, y - 10); ctx.moveTo(x, y); ctx.lineTo(x, y - 14); ctx.moveTo(x + 6, y); ctx.lineTo(x + 9, y - 10); ctx.stroke();
+        } else if (d.kind === 'flower') {
+            const c = ['#ff8fab', '#ffd23a', '#ffffff', '#b388eb'][Math.floor(v * 4)];
+            ctx.fillStyle = c;
+            for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 6, y + Math.sin(a) * 6, 4.5, 0, Math.PI * 2); ctx.fill(); }
+            ctx.fillStyle = '#ffb703'; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
+        } else if (d.kind === 'bush') {
+            ctx.fillStyle = 'rgba(0,60,0,0.12)'; ctx.beginPath(); ctx.ellipse(x, y + 14, 30, 8, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#6cc04a';
+            [[-14, 2, 15], [0, -6, 18], [14, 2, 15]].forEach(([dx, dy, r]) => { ctx.beginPath(); ctx.arc(x + dx, y + dy, r, 0, Math.PI * 2); ctx.fill(); });
+            ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.arc(x - 4, y - 12, 7, 0, Math.PI * 2); ctx.fill();
+        } else {
+            const s = 0.85 + v * 0.35;
+            ctx.fillStyle = 'rgba(0,60,0,0.14)'; ctx.beginPath(); ctx.ellipse(x, y + 26 * s, 30 * s, 9 * s, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#a0703f'; ctx.beginPath(); ctx.roundRect(x - 6 * s, y, 12 * s, 26 * s, 4); ctx.fill();
+            const tg = ctx.createLinearGradient(0, y - 60 * s, 0, y + 6);
+            tg.addColorStop(0, '#7fd35a'); tg.addColorStop(1, '#45a83a');
+            ctx.fillStyle = tg;
+            [[0, -34, 28], [-17, -14, 21], [17, -14, 21]].forEach(([dx, dy, r]) => { ctx.beginPath(); ctx.arc(x + dx * s, y + dy * s, r * s, 0, Math.PI * 2); ctx.fill(); });
+            ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.arc(x - 9 * s, y - 44 * s, 8 * s, 0, Math.PI * 2); ctx.fill();
+        }
+    });
+    ctx.restore();
+    ctx.strokeStyle = '#b5df92'; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(F.x, F.y, F.w, F.h, 34); ctx.stroke();
 }
 function drawStoryMap() {
     const now = performance.now();
@@ -1991,16 +2103,34 @@ function drawStoryMap() {
     const slots = stageSlots(n), prog = storyProgress(rec, gr, currentMode);
     const recs = st.map((_, i) => stageRec(rec, gr, currentMode, i));
     // 見出し
-    const head = rangeName(gr) + '  ' + T('mode_' + currentMode);
-    drawText(head, 70, 100, fitSize(head, 50, 760), "bold", m.c, "left");
+    const gn = rangeName(gr);
+    ctx.font = `bold 46px 'M PLUS Rounded 1c'`;
+    const gw = Math.max(130, ctx.measureText(gn).width + 56);
+    ctx.save();
+    ctx.shadowColor = 'rgba(30,60,140,0.22)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 4;
+    ctx.fillStyle = m.c; ctx.beginPath(); ctx.roundRect(60, 50, gw, 70, 35); ctx.fill();
+    ctx.restore();
+    drawOutlined(gn, 60 + gw / 2, 101, 46, '#ffffff', shadeColor(m.c, -0.28), 8);
+    const ml = T('mode_' + currentMode), mc = currentMode === 'en2ja' ? '#4f8ef7' : '#ff8a3d';
+    ctx.font = `bold 30px 'M PLUS Rounded 1c'`;
+    const mw = ctx.measureText(ml).width + 48;
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(76 + gw, 58, mw, 54, 27); ctx.fill();
+    ctx.strokeStyle = mc; ctx.lineWidth = 4; ctx.beginPath(); ctx.roundRect(76 + gw, 58, mw, 54, 27); ctx.stroke();
+    drawText(ml, 76 + gw + mw / 2, 96, 30, "bold", mc);
     const gold = recs.filter(r => r.best === 2).length, silver = recs.filter(r => r.best === 1).length;
-    drawCrown(1250, 84, 0.38, 2); drawText(`${gold} / ${n}`, 1286, 98, 32, "bold", "#a87000", "left");
-    drawCrown(1440, 84, 0.38, 1); drawText(String(silver), 1476, 98, 32, "bold", "#6b7a99", "left");
+    ctx.save();
+    ctx.shadowColor = 'rgba(30,60,140,0.18)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(1196, 56, 348, 58, 29); ctx.fill();
+    ctx.restore();
+    drawCrown(1240, 82, 0.36, 2); drawText(`${gold} / ${n}`, 1274, 97, 30, "bold", "#a87000", "left");
+    drawCrown(1430, 82, 0.36, 1); drawText(String(silver), 1464, 97, 30, "bold", "#6b7a99", "left");
+    drawMapField(gr);
     // 道
     ctx.save();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     const road = (to) => { ctx.beginPath(); ctx.moveTo(slots[0].cx, slots[0].cy); for (let i = 1; i <= to; i++) ctx.lineTo(slots[i].cx, slots[i].cy); };
-    road(n); ctx.strokeStyle = '#e8dcc2'; ctx.lineWidth = 50; ctx.stroke();
+    road(n); ctx.strokeStyle = '#d2b57f'; ctx.lineWidth = 60; ctx.stroke();
+    road(n); ctx.strokeStyle = '#f0deb4'; ctx.lineWidth = 50; ctx.stroke();
     if (prog > 0) { road(prog); ctx.strokeStyle = shadeColor(m.c, 0.25); ctx.lineWidth = 50; ctx.stroke(); }
     road(n); ctx.setLineDash([16, 18]); ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 6; ctx.stroke();
     ctx.restore();
@@ -2039,24 +2169,65 @@ function drawStoryMap() {
     if (stagePick >= 0) drawStageDialog(st[stagePick], recs[stagePick]);
 }
 function drawStageDialog(stg, r) {
-    ctx.fillStyle = 'rgba(20,40,80,0.38)'; ctx.fillRect(0, 0, BASE_W, BASE_H);
+    ctx.fillStyle = 'rgba(20,40,80,0.42)'; ctx.fillRect(0, 0, BASE_W, BASE_H);
     const D = DLG, col = stg.theme ? THEME_META[stg.theme].c : GRADE_META[storyGrade].c;
     ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.3)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 10;
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(D.x, D.y, D.w, D.h, 40); ctx.fill();
+    ctx.shadowColor = 'rgba(0,0,0,0.32)'; ctx.shadowBlur = 34; ctx.shadowOffsetY = 12;
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(D.x, D.y, D.w, D.h, 42); ctx.fill();
     ctx.restore();
-    ctx.strokeStyle = col; ctx.lineWidth = 7; ctx.beginPath(); ctx.roundRect(D.x, D.y, D.w, D.h, 40); ctx.stroke();
-    drawText(T('stage_n', { n: stagePick + 1 }), 800, D.y + 96, 60, "bold", shadeColor(col, -0.15));
-    const lbl = (stg.theme ? stageLabel(stg) + '  ・  ' : '') + T('words_n', { n: stg.ws.length });
-    drawText(lbl, 800, D.y + 152, fitSize(lbl, 30, D.w - 80), "bold", "#6b7a99");
-    drawCrown(720, D.y + 232, 0.5, r.best);
-    drawText(`${T('gold')} ${r.g}`, 790, D.y + 230, 32, "bold", "#a87000", "left");
-    drawText(`${T('silver')} ${r.s}`, 790, D.y + 272, 28, "bold", "#7d889e", "left");
+    // 上の 色帯
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(D.x, D.y, D.w, D.h, 42); ctx.clip();
+    const g = ctx.createLinearGradient(0, D.y, 0, D.y + 150);
+    g.addColorStop(0, shadeColor(col, 0.2)); g.addColorStop(1, col);
+    ctx.fillStyle = g; ctx.fillRect(D.x, D.y, D.w, 150);
+    ctx.globalAlpha = 0.16; ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(D.x + D.w - 120, D.y + 10, 110, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(D.x + 300, D.y + 150, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = col; ctx.lineWidth = 6; ctx.beginPath(); ctx.roundRect(D.x, D.y, D.w, D.h, 42); ctx.stroke();
+    // メダル(テーマは 絵、学年の 単語は 番号)
+    const mx = D.x + 112, my = D.y + 92;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.25)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 5;
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(mx, my, 70, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = shadeColor(col, 0.25); ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(mx, my, 60, 0, Math.PI * 2); ctx.stroke();
+    if (stg.theme) drawText(THEME_META[stg.theme].emo, mx, my + 26, 72, "", "#000");
+    else drawOutlined(String(stagePick + 1), mx, my + 24, 68, col, '#ffffff', 6);
+    drawOutlined(T('stage_n', { n: stagePick + 1 }), D.x + 210, D.y + 84, 58, '#ffffff', shadeColor(col, -0.28), 10, 'left');
+    const lbl = (stg.theme ? rangeName(stg.theme) + (stg.part ? ' ' + '①②③'[stg.part - 1] : '') + '  ・  ' : '') + T('words_n', { n: stg.ws.length });
+    drawText(lbl, D.x + 214, D.y + 128, fitSize(lbl, 30, D.w - 300), "bold", "rgba(255,255,255,0.95)", "left");
+    // 王冠と 回数
+    const cy = D.y + 238;
+    ctx.fillStyle = '#f5f8fd'; ctx.beginPath(); ctx.roundRect(D.x + 40, cy - 52, D.w - 80, 104, 26); ctx.fill();
+    drawCrown(D.x + 130, cy - 2, 0.6, r.best);
+    if (r.best) drawOutlined(T('crown_' + r.best), D.x + 130, cy + 50, 26, r.best === 2 ? '#e09600' : '#7d889e', '#ffffff', 6);
+    [[T('gold'), r.g, '#fff1b8', '#a87000', 2], [T('silver'), r.s, '#eef2f8', '#6b7a99', 1]].forEach(([t, v, bg, fc, k], i) => {
+        const x = D.x + 250 + i * 230;
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(x, cy - 32, 206, 64, 32); ctx.fill();
+        drawCrown(x + 40, cy - 2, 0.28, k);
+        drawText(t, x + 76, cy + 10, 28, "bold", fc, "left");
+        drawText(String(v), x + 186, cy + 12, 36, "bold", fc, "right");
+    });
+    // 単語の ちょい見せ
+    let x = D.x + 50;
+    const wy = D.y + 330, xmax = D.x + D.w - 50;
+    ctx.font = `bold 28px 'M PLUS Rounded 1c'`;
+    for (let i = 0; i < stg.ws.length; i++) {
+        const t = stg.ws[i].en, w = ctx.measureText(t).width + 36;
+        if (x + w > xmax - 60 && i < stg.ws.length - 1) { drawText('…', x + 18, wy + 44, 34, "bold", "#9aa6bd", "left"); break; }
+        if (x + w > xmax) break;
+        ctx.fillStyle = shadeColor(col, 0.42); ctx.beginPath(); ctx.roundRect(x, wy + 6, w, 54, 27); ctx.fill();
+        drawText(t, x + w / 2, wy + 44, 28, "bold", shadeColor(col, -0.3));
+        x += w + 12;
+        ctx.font = `bold 28px 'M PLUS Rounded 1c'`;
+    }
     dialogButtons().forEach(b => {
         if (b.k === 'close') {
             const hv = isHover(b.x, b.y, b.w, b.h);
-            ctx.fillStyle = hv ? '#dfe6f3' : '#eef2f8'; ctx.beginPath(); ctx.arc(b.x + 28, b.y + 28, 28, 0, Math.PI * 2); ctx.fill();
-            drawText('×', b.x + 28, b.y + 40, 38, "bold", "#6b7a99");
+            ctx.fillStyle = hv ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.32)'; ctx.beginPath(); ctx.arc(b.x + 29, b.y + 29, 29, 0, Math.PI * 2); ctx.fill();
+            drawText('×', b.x + 29, b.y + 42, 40, "bold", "#ffffff");
         } else drawButton(b.x, b.y, b.w, b.h, b.t, b.c, 32);
     });
 }
@@ -2064,27 +2235,48 @@ function drawStageDialog(stg, r) {
 function drawWordList() {
     const stg = storyStages(storyGrade)[currentStage];
     const col = stg.theme ? THEME_META[stg.theme].c : GRADE_META[storyGrade].c;
-    const head = T('stage_n', { n: currentStage + 1 }) + (stg.theme ? '   ' + stageLabel(stg) : '');
-    drawText(head, BASE_W / 2, 118, fitSize(head, 54, 1300), "bold", shadeColor(col, -0.15));
+    // 見出しの 札
+    const head = T('stage_n', { n: currentStage + 1 }), sub = (stg.theme ? THEME_META[stg.theme].emo + ' ' + rangeName(stg.theme) + (stg.part ? ' ' + '①②③'[stg.part - 1] : '') + '  ・  ' : '') + T('words_n', { n: stg.ws.length });
+    ctx.font = `bold 50px 'M PLUS Rounded 1c'`;
+    const hw = ctx.measureText(head).width;
+    ctx.font = `bold 30px 'M PLUS Rounded 1c'`;
+    const sw = ctx.measureText(sub).width;
+    const W = hw + sw + 110, X = BASE_W / 2 - W / 2;
+    ctx.save();
+    ctx.shadowColor = 'rgba(30,60,140,0.22)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
+    const g = ctx.createLinearGradient(0, 52, 0, 132);
+    g.addColorStop(0, shadeColor(col, 0.2)); g.addColorStop(1, col);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(X, 52, W, 80, 40); ctx.fill();
+    ctx.restore();
+    drawOutlined(head, X + 36, 110, 50, '#ffffff', shadeColor(col, -0.28), 9, 'left');
+    drawText(sub, X + W - 36, 104, 30, "bold", "rgba(255,255,255,0.95)", "right");
+    // 単語の 台
+    const rows = Math.ceil(stg.ws.length / 4);
+    ctx.fillStyle = shadeColor(col, 0.44);
+    ctx.beginPath(); ctx.roundRect(60, 156, 1480, rows * 112 + 30, 30); ctx.fill();
     wordCards().forEach(c => {
         let y = c.y;
         const hv = isHover(c.x, c.y, c.w, c.h);
         if (hv) y -= 3;
         ctx.save();
         ctx.shadowColor = 'rgba(30,60,140,0.16)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
-        ctx.fillStyle = hv ? '#fffaf0' : '#ffffff'; ctx.beginPath(); ctx.roundRect(c.x, y, c.w, c.h, 22); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(c.x, y, c.w, c.h, 24); ctx.fill();
         ctx.restore();
-        ctx.save(); ctx.beginPath(); ctx.roundRect(c.x, y, c.w, c.h, 22); ctx.clip();
-        ctx.fillStyle = col; ctx.fillRect(c.x, y, 12, c.h); ctx.restore();
-        ctx.strokeStyle = hv ? col : '#dbe5f5'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.roundRect(c.x, y, c.w, c.h, 22); ctx.stroke();
-        drawText(c.word.en, c.x + 32, y + 48, fitSize(c.word.en, 38, c.w - 100), "bold", "#1e2a44", "left");
+        ctx.strokeStyle = hv ? col : 'rgba(255,255,255,0)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.roundRect(c.x, y, c.w, c.h, 24); ctx.stroke();
+        // 番号
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(c.x + 38, y + c.h / 2, 22, 0, Math.PI * 2); ctx.fill();
+        drawText(String(c.i + 1), c.x + 38, y + c.h / 2 + 8, 22, "bold", "#ffffff");
+        drawText(c.word.en, c.x + 74, y + 46, fitSize(c.word.en, 36, c.w - 150), "bold", "#1e2a44", "left");
         const ja = jaOf(c.word);
-        drawText(ja, c.x + 32, y + 84, fitSize(ja, 24, c.w - 100), "bold", "#6b7a99", "left");
-        drawText('🔊', c.x + c.w - 40, y + 62, 28, "", "#000");
+        drawText(ja, c.x + 74, y + 80, fitSize(ja, 23, c.w - 150), "bold", "#6b7a99", "left");
+        // 発音の 丸ボタン
+        const sx = c.x + c.w - 42, sy = y + c.h / 2;
+        ctx.fillStyle = hv ? col : shadeColor(col, 0.4); ctx.beginPath(); ctx.arc(sx, sy, 26, 0, Math.PI * 2); ctx.fill();
+        drawText('🔊', sx, sy + 9, 24, "", "#000");
     });
     drawButton(WL_BACK.x, WL_BACK.y, WL_BACK.w, WL_BACK.h, T('btn_back'), "#cfe0ff", 30, "#000");
-    drawButton(WL_OK.x, WL_OK.y, WL_OK.w, WL_OK.h, T('word_ok'), "#ff8a3d", 34);
+    drawButton(WL_OK.x, WL_OK.y, WL_OK.w, WL_OK.h, '▶ ' + T('word_ok'), "#ff8a3d", 36);
 }
 
 // 王冠(2=金 1=銀 0=まだ)
