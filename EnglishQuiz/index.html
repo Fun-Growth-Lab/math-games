@@ -165,7 +165,7 @@ const STRINGS = {
         stage_n: "ステージ{n}", gold: "金", silver: "銀", to_map: "ステージへ", cleared_n: "{c} / {t} クリア",
         story_watch: "単語を見る", story_nowatch: "見ないでスタート", word_ok: "OK！スタート",
         crown_0: "もうすこし！", crown_1: "GOOD!", crown_2: "GREAT!",
-        achv: "🏆 実績", achv_title: "ストーリーモードの 実績", stages_n: "{n}ステージ",
+        achv: "🏆 実績", stat_correct: "正解", stat_time: "タイム", sec_unit: "秒", no_miss: "ぜんぶ 正解！", opened_n: "ステージ{n} ひらいた！", achv_title: "ストーリーモードの 実績", stages_n: "{n}ステージ",
         ranking_title: "ランキング",
         tab_local: "ローカル",
         tab_world: "ワールド",
@@ -241,7 +241,7 @@ const STRINGS = {
         stage_n: "ステージ{n}", gold: "きん", silver: "ぎん", to_map: "ステージへ", cleared_n: "{c} / {t} クリア",
         story_watch: "たんごを みる", story_nowatch: "みないで スタート", word_ok: "OK！スタート",
         crown_0: "もうすこし！", crown_1: "GOOD!", crown_2: "GREAT!",
-        achv: "🏆 じっせき", achv_title: "ストーリーモードの じっせき", stages_n: "{n}ステージ",
+        achv: "🏆 じっせき", stat_correct: "せいかい", stat_time: "タイム", sec_unit: "びょう", no_miss: "ぜんぶ せいかい！", opened_n: "ステージ{n} ひらいた！", achv_title: "ストーリーモードの じっせき", stages_n: "{n}ステージ",
         ranking_title: "ランキング",
         tab_local: "ローカル",
         tab_world: "ワールド",
@@ -540,6 +540,7 @@ let rangeKind = isTheme(currentRange) ? 'theme' : 'grade';   // ランダム10�
 let storyMode = false, currentStage = 0, resultCrown = 0;    // ストーリーモード
 let storyGrade = localStorage.getItem(LS + 'story_grade') || 'e3';
 if (GRADE_IDS.indexOf(storyGrade) < 0) storyGrade = 'e3';
+let rangePick = null;             // ランダム10問で えらんだ テーマ(見る / 見ない の まど)
 let stagePick = -1;              // マップで えらんだ マス(見る / 見ない の まど)
 let pawnAnim = null, pendingPawn = null;   // コマが すすむ アニメ
 let questions = [];
@@ -697,16 +698,33 @@ function stageSlots(n) {
 }
 function tileRect(s) { return { x: s.cx - TILE_W / 2, y: s.cy - TILE_H / 2, w: TILE_W, h: TILE_H }; }
 const DLG = { x: 420, y: 170, w: 760, h: 560 };
-function dialogButtons() {
+const DLG_TH = { x: 420, y: 200, w: 760, h: 490 };
+function dialogButtons(D) {
+    D = D || DLG;
     return [
-        { k: 'watch', x: 460, y: 598, w: 330, h: 98, c: '#ff8a3d', t: '📖 ' + T('story_watch') },
-        { k: 'go', x: 810, y: 598, w: 330, h: 98, c: '#4f8ef7', t: '▶ ' + T('story_nowatch') },
-        { k: 'close', x: 1102, y: 186, w: 58, h: 58 }
+        { k: 'watch', x: D.x + 40, y: D.y + D.h - 132, w: 330, h: 98, c: '#ff8a3d', t: '📖 ' + T('story_watch') },
+        { k: 'go', x: D.x + D.w - 370, y: D.y + D.h - 132, w: 330, h: 98, c: '#4f8ef7', t: '▶ ' + T('story_nowatch') },
+        { k: 'close', x: D.x + D.w - 78, y: D.y + 16, w: 58, h: 58 }
     ];
 }
+function dialogHit(D, x, y, onWatch, onGo) {
+    const hit = dialogButtons(D).find(b => inRect(x, y, b));
+    if (hit && hit.k === 'watch') { onWatch(); return; }
+    if (hit && hit.k === 'go') { onGo(); return; }
+    if ((hit && hit.k === 'close') || !inRect(x, y, D)) return 'close';
+}
 const WL_BACK = { x: 460, y: 786, w: 280, h: 80 }, WL_OK = { x: 770, y: 778, w: 380, h: 90 };
+function wlWords() { return storyMode ? storyStages(storyGrade)[currentStage].ws : wordsOf(currentRange); }
+// 20語までは 4列、それより 多い テーマは 5列で 高さを つめる
+function wlLayout() {
+    const n = wlWords().length, cols = n > 20 ? 5 : 4, rows = Math.ceil(n / cols);
+    const gx = cols === 4 ? 20 : 16, gy = rows > 5 ? 8 : 14;
+    const w = (1432 - (cols - 1) * gx) / cols, h = Math.min(98, (570 - (rows - 1) * gy) / rows);
+    return { cols, rows, gx, gy, w, h };
+}
 function wordCards() {
-    return storyStages(storyGrade)[currentStage].ws.map((word, i) => ({ word, i, x: 84 + (i % 4) * 362, y: 176 + Math.floor(i / 4) * 112, w: 342, h: 98 }));
+    const L = wlLayout();
+    return wlWords().map((word, i) => ({ word, i, x: 84 + (i % L.cols) * (L.w + L.gx), y: 176 + Math.floor(i / L.cols) * (L.h + L.gy), w: L.w, h: L.h }));
 }
 function resultButtons() {
     const items = storyMode ? [
@@ -785,12 +803,20 @@ function handleInput(e) {
         if (inRect(x, y, BACK_BTN)) gameState = 'title';
     } else if (gameState === 'kind_select') {
         const hit = bigCards().find(b => inRect(x, y, b));
-        if (hit) { rangeKind = hit.i === 0 ? 'grade' : 'theme'; gameState = 'range_select'; return; }
+        if (hit) { rangeKind = hit.i === 0 ? 'grade' : 'theme'; rangePick = null; gameState = 'range_select'; return; }
         if (inRect(x, y, BACK_BTN)) gameState = 'play_select';
     } else if (gameState === 'range_select') {
+        if (rangePick) {
+            if (e.type !== 'mousedown') return;
+            const go = () => { currentRange = rangePick; localStorage.setItem(LS + 'range', rangePick); storyMode = false; rangePick = null; };
+            const r = dialogHit(DLG_TH, x, y, () => { go(); gameState = 'word_list'; }, () => { go(); startCountdown(4); });
+            if (r === 'close') { rangePick = null; SFX.play('back'); }
+            return;
+        }
         const ms = modeSegButtons().find(b => inRect(x, y, b));
         if (ms) { setMode(ms.mode); return; }
         const hit = rangeButtons().find(b => inRect(x, y, b));
+        if (hit && isTheme(hit.id)) { if (e.type === 'mousedown') { rangePick = hit.id; SFX.play('click'); } return; }
         if (hit) { currentRange = hit.id; localStorage.setItem(LS + 'range', hit.id); storyMode = false; startCountdown(4); return; }
         if (inRect(x, y, BACK_BTN)) gameState = 'kind_select';
     } else if (gameState === 'story_grade') {
@@ -812,10 +838,9 @@ function handleInput(e) {
     } else if (gameState === 'story_map') {
         if (e.type !== 'mousedown') return;
         if (stagePick >= 0) {
-            const hit = dialogButtons().find(b => inRect(x, y, b));
-            if (hit && hit.k === 'watch') { currentStage = stagePick; stagePick = -1; gameState = 'word_list'; return; }
-            if (hit && hit.k === 'go') { currentStage = stagePick; stagePick = -1; startStory(); return; }
-            if ((hit && hit.k === 'close') || !inRect(x, y, DLG)) { stagePick = -1; SFX.play('back'); }
+            const r = dialogHit(DLG, x, y, () => { currentStage = stagePick; stagePick = -1; gameState = 'word_list'; },
+                () => { currentStage = stagePick; stagePick = -1; startStory(); });
+            if (r === 'close') { stagePick = -1; SFX.play('back'); }
             return;
         }
         const st = storyStages(storyGrade), slots = stageSlots(st.length);
@@ -830,8 +855,8 @@ function handleInput(e) {
         if (e.type !== 'mousedown') return;
         const c = wordCards().find(b => inRect(x, y, b));
         if (c) { speak(c.word.en); return; }
-        if (inRect(x, y, WL_OK)) { startStory(); return; }
-        if (inRect(x, y, WL_BACK)) gameState = 'story_map';
+        if (inRect(x, y, WL_OK)) { if (storyMode) startStory(); else startCountdown(4); return; }
+        if (inRect(x, y, WL_BACK)) gameState = storyMode ? 'story_map' : 'range_select';
     } else if (gameState === 'ranking') {
         const hit = rankingButtons().find(b => inRect(x, y, b));
         if (hit) { hit.act(); SFX.play('click'); return; }
@@ -1005,8 +1030,8 @@ function enterResult() {
         resultCrown = r >= 1 ? 2 : r >= 0.8 ? 1 : 0;
         setTimeout(() => {
             if (gameState !== 'result') return;
-            if (resultCrown === 2) { SFX.play('fanfare'); rain(130, 2200); burst(800, 270, 60, { speed: 950, starRate: 0.6 }); }
-            else if (resultCrown === 1) { SFX.play('coin'); burst(800, 270, 36, { speed: 700, starRate: 0.6 }); }
+            if (resultCrown === 2) { SFX.play('fanfare'); rain(130, 2200); burst(400, 340, 60, { speed: 950, starRate: 0.6 }); }
+            else if (resultCrown === 1) { SFX.play('coin'); burst(400, 340, 36, { speed: 700, starRate: 0.6 }); }
             else SFX.play('clearstage');
         }, 500);
         return;
@@ -1015,12 +1040,12 @@ function enterResult() {
         setTimeout(() => {
             if (gameState !== 'result') return;
             SFX.play('coin');
-            burst(800 + (i - 1) * 170, 262 - (i === 1 ? 14 : 0), 20, { speed: 520, starRate: 0.6 });
+            burst(400 + (i - 1) * 160, 360 - (i === 1 ? 30 : 0), 20, { speed: 520, starRate: 0.6 });
         }, 450 + i * 330);
     }
     setTimeout(() => {
         if (gameState !== 'result') return;
-        if (resultStars === 3) { SFX.play('fanfare'); rain(130, 2200); burst(800, 380, 60, { speed: 950 }); }
+        if (resultStars === 3) { SFX.play('fanfare'); rain(130, 2200); burst(400, 500, 60, { speed: 950 }); }
         else SFX.play('clearstage');
     }, 450 + resultStars * 330 + 80);
 }
@@ -1828,6 +1853,10 @@ function drawRangeSelect() {
         drawBalancedButton(b.x, b.y, b.w, b.h, name, T('words_n', { n }), m.c, isTheme(b.id) ? 38 : 54);
     });
     drawButton(BACK_BTN.x, BACK_BTN.y, BACK_BTN.w, BACK_BTN.h, T('btn_back'), "#cfe0ff", 32, "#000");
+    if (rangePick) {
+        const m = THEME_META[rangePick];
+        drawPickDialog(DLG_TH, { col: m.c, emo: m.emo, title: rangeName(rangePick), sub: T('words_n', { n: wordsOf(rangePick).length }), ws: wordsOf(rangePick), chipRows: 2 });
+    }
 }
 
 // ストーリー: 学年を えらぶ(すすみ具合と 金の 王冠の 数)
@@ -2169,13 +2198,22 @@ function drawStoryMap() {
     if (stagePick >= 0) drawStageDialog(st[stagePick], recs[stagePick]);
 }
 function drawStageDialog(stg, r) {
+    const col = stg.theme ? THEME_META[stg.theme].c : GRADE_META[storyGrade].c;
+    drawPickDialog(DLG, {
+        col, emo: stg.theme ? THEME_META[stg.theme].emo : null, num: stagePick + 1,
+        title: T('stage_n', { n: stagePick + 1 }),
+        sub: (stg.theme ? rangeName(stg.theme) + (stg.part ? ' ' + '①②③'[stg.part - 1] : '') + '  ・  ' : '') + T('words_n', { n: stg.ws.length }),
+        ws: stg.ws, rec: r, chipRows: 1
+    });
+}
+// 見る / 見ない の まど(ストーリーの マス と ランダム10問の テーマ で 共用)
+function drawPickDialog(D, o) {
     ctx.fillStyle = 'rgba(20,40,80,0.42)'; ctx.fillRect(0, 0, BASE_W, BASE_H);
-    const D = DLG, col = stg.theme ? THEME_META[stg.theme].c : GRADE_META[storyGrade].c;
+    const col = o.col;
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.32)'; ctx.shadowBlur = 34; ctx.shadowOffsetY = 12;
     ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(D.x, D.y, D.w, D.h, 42); ctx.fill();
     ctx.restore();
-    // 上の 色帯
     ctx.save();
     ctx.beginPath(); ctx.roundRect(D.x, D.y, D.w, D.h, 42); ctx.clip();
     const g = ctx.createLinearGradient(0, D.y, 0, D.y + 150);
@@ -2186,44 +2224,49 @@ function drawStageDialog(stg, r) {
     ctx.beginPath(); ctx.arc(D.x + 300, D.y + 150, 50, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     ctx.strokeStyle = col; ctx.lineWidth = 6; ctx.beginPath(); ctx.roundRect(D.x, D.y, D.w, D.h, 42); ctx.stroke();
-    // メダル(テーマは 絵、学年の 単語は 番号)
     const mx = D.x + 112, my = D.y + 92;
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.25)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 5;
     ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(mx, my, 70, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     ctx.strokeStyle = shadeColor(col, 0.25); ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(mx, my, 60, 0, Math.PI * 2); ctx.stroke();
-    if (stg.theme) drawText(THEME_META[stg.theme].emo, mx, my + 26, 72, "", "#000");
-    else drawOutlined(String(stagePick + 1), mx, my + 24, 68, col, '#ffffff', 6);
-    drawOutlined(T('stage_n', { n: stagePick + 1 }), D.x + 210, D.y + 84, 58, '#ffffff', shadeColor(col, -0.28), 10, 'left');
-    const lbl = (stg.theme ? rangeName(stg.theme) + (stg.part ? ' ' + '①②③'[stg.part - 1] : '') + '  ・  ' : '') + T('words_n', { n: stg.ws.length });
-    drawText(lbl, D.x + 214, D.y + 128, fitSize(lbl, 30, D.w - 300), "bold", "rgba(255,255,255,0.95)", "left");
-    // 王冠と 回数
-    const cy = D.y + 238;
-    ctx.fillStyle = '#f5f8fd'; ctx.beginPath(); ctx.roundRect(D.x + 40, cy - 52, D.w - 80, 104, 26); ctx.fill();
-    drawCrown(D.x + 130, cy - 2, 0.6, r.best);
-    if (r.best) drawOutlined(T('crown_' + r.best), D.x + 130, cy + 50, 26, r.best === 2 ? '#e09600' : '#7d889e', '#ffffff', 6);
-    [[T('gold'), r.g, '#fff1b8', '#a87000', 2], [T('silver'), r.s, '#eef2f8', '#6b7a99', 1]].forEach(([t, v, bg, fc, k], i) => {
-        const x = D.x + 250 + i * 230;
-        ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(x, cy - 32, 206, 64, 32); ctx.fill();
-        drawCrown(x + 40, cy - 2, 0.28, k);
-        drawText(t, x + 76, cy + 10, 28, "bold", fc, "left");
-        drawText(String(v), x + 186, cy + 12, 36, "bold", fc, "right");
-    });
+    if (o.emo) drawText(o.emo, mx, my + 26, 72, "", "#000");
+    else drawOutlined(String(o.num), mx, my + 24, 68, col, '#ffffff', 6);
+    drawOutlined(o.title, D.x + 210, D.y + 84, fitSize(o.title, 58, D.w - 320), '#ffffff', shadeColor(col, -0.28), 10, 'left');
+    drawText(o.sub, D.x + 214, D.y + 128, fitSize(o.sub, 30, D.w - 300), "bold", "rgba(255,255,255,0.95)", "left");
+    let wy = D.y + 180;
+    if (o.rec) {
+        const r = o.rec, cy = D.y + 238;
+        ctx.fillStyle = '#f5f8fd'; ctx.beginPath(); ctx.roundRect(D.x + 40, cy - 52, D.w - 80, 104, 26); ctx.fill();
+        drawCrown(D.x + 130, cy - 2, 0.6, r.best);
+        if (r.best) drawOutlined(T('crown_' + r.best), D.x + 130, cy + 50, 26, r.best === 2 ? '#e09600' : '#7d889e', '#ffffff', 6);
+        [[T('gold'), r.g, '#fff1b8', '#a87000', 2], [T('silver'), r.s, '#eef2f8', '#6b7a99', 1]].forEach(([t, v, bg, fc, k], i) => {
+            const x = D.x + 250 + i * 230;
+            ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(x, cy - 32, 206, 64, 32); ctx.fill();
+            drawCrown(x + 40, cy - 2, 0.28, k);
+            drawText(t, x + 76, cy + 10, 28, "bold", fc, "left");
+            drawText(String(v), x + 186, cy + 12, 36, "bold", fc, "right");
+        });
+        wy = D.y + 330;
+    }
     // 単語の ちょい見せ
-    let x = D.x + 50;
-    const wy = D.y + 330, xmax = D.x + D.w - 50;
+    const xmin = D.x + 50, xmax = D.x + D.w - 50;
+    let x = xmin, row = 0;
     ctx.font = `bold 28px 'M PLUS Rounded 1c'`;
-    for (let i = 0; i < stg.ws.length; i++) {
-        const t = stg.ws[i].en, w = ctx.measureText(t).width + 36;
-        if (x + w > xmax - 60 && i < stg.ws.length - 1) { drawText('…', x + 18, wy + 44, 34, "bold", "#9aa6bd", "left"); break; }
-        if (x + w > xmax) break;
-        ctx.fillStyle = shadeColor(col, 0.42); ctx.beginPath(); ctx.roundRect(x, wy + 6, w, 54, 27); ctx.fill();
-        drawText(t, x + w / 2, wy + 44, 28, "bold", shadeColor(col, -0.3));
+    for (let i = 0; i < o.ws.length; i++) {
+        const t = o.ws[i].en, w = ctx.measureText(t).width + 36;
+        const last = row === o.chipRows - 1;
+        if (x + w > (last ? xmax - 60 : xmax)) {
+            if (last) { drawText('…', x + 10, wy + row * 66 + 44, 34, "bold", "#9aa6bd", "left"); break; }
+            row++; x = xmin;
+        }
+        const yy = wy + row * 66;
+        ctx.fillStyle = shadeColor(col, 0.42); ctx.beginPath(); ctx.roundRect(x, yy + 6, w, 54, 27); ctx.fill();
+        drawText(t, x + w / 2, yy + 44, 28, "bold", shadeColor(col, -0.3));
         x += w + 12;
         ctx.font = `bold 28px 'M PLUS Rounded 1c'`;
     }
-    dialogButtons().forEach(b => {
+    dialogButtons(D).forEach(b => {
         if (b.k === 'close') {
             const hv = isHover(b.x, b.y, b.w, b.h);
             ctx.fillStyle = hv ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.32)'; ctx.beginPath(); ctx.arc(b.x + 29, b.y + 29, 29, 0, Math.PI * 2); ctx.fill();
@@ -2233,10 +2276,16 @@ function drawStageDialog(stg, r) {
 }
 // マスの 単語を 先に 見る(タップで 発音)
 function drawWordList() {
-    const stg = storyStages(storyGrade)[currentStage];
-    const col = stg.theme ? THEME_META[stg.theme].c : GRADE_META[storyGrade].c;
-    // 見出しの 札
-    const head = T('stage_n', { n: currentStage + 1 }), sub = (stg.theme ? THEME_META[stg.theme].emo + ' ' + rangeName(stg.theme) + (stg.part ? ' ' + '①②③'[stg.part - 1] : '') + '  ・  ' : '') + T('words_n', { n: stg.ws.length });
+    let col, head, sub;
+    if (storyMode) {
+        const stg = storyStages(storyGrade)[currentStage];
+        col = stg.theme ? THEME_META[stg.theme].c : GRADE_META[storyGrade].c;
+        head = T('stage_n', { n: currentStage + 1 });
+        sub = (stg.theme ? THEME_META[stg.theme].emo + ' ' + rangeName(stg.theme) + (stg.part ? ' ' + '①②③'[stg.part - 1] : '') + '  ・  ' : '') + T('words_n', { n: stg.ws.length });
+    } else {
+        const m = rangeMeta(currentRange);
+        col = m.c; head = (m.emo ? m.emo + ' ' : '') + rangeName(currentRange); sub = T('words_n', { n: wordsOf(currentRange).length });
+    }
     ctx.font = `bold 50px 'M PLUS Rounded 1c'`;
     const hw = ctx.measureText(head).width;
     ctx.font = `bold 30px 'M PLUS Rounded 1c'`;
@@ -2251,9 +2300,9 @@ function drawWordList() {
     drawOutlined(head, X + 36, 110, 50, '#ffffff', shadeColor(col, -0.28), 9, 'left');
     drawText(sub, X + W - 36, 104, 30, "bold", "rgba(255,255,255,0.95)", "right");
     // 単語の 台
-    const rows = Math.ceil(stg.ws.length / 4);
+    const L = wlLayout();
     ctx.fillStyle = shadeColor(col, 0.44);
-    ctx.beginPath(); ctx.roundRect(60, 156, 1480, rows * 112 + 30, 30); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(60, 156, 1480, L.rows * (L.h + L.gy) - L.gy + 40, 30); ctx.fill();
     wordCards().forEach(c => {
         let y = c.y;
         const hv = isHover(c.x, c.y, c.w, c.h);
@@ -2265,15 +2314,17 @@ function drawWordList() {
         ctx.strokeStyle = hv ? col : 'rgba(255,255,255,0)'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.roundRect(c.x, y, c.w, c.h, 24); ctx.stroke();
         // 番号
-        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(c.x + 38, y + c.h / 2, 22, 0, Math.PI * 2); ctx.fill();
-        drawText(String(c.i + 1), c.x + 38, y + c.h / 2 + 8, 22, "bold", "#ffffff");
-        drawText(c.word.en, c.x + 74, y + 46, fitSize(c.word.en, 36, c.w - 150), "bold", "#1e2a44", "left");
+        const k = c.h / 98, nr = Math.max(15, 22 * k), nx = c.x + 14 + nr;
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(nx, y + c.h / 2, nr, 0, Math.PI * 2); ctx.fill();
+        drawText(String(c.i + 1), nx, y + c.h / 2 + nr * 0.36, Math.max(15, 22 * k), "bold", "#ffffff");
+        const tx = nx + nr + 14, sr = Math.max(18, 26 * k);
+        drawText(c.word.en, tx, y + c.h * 0.47, fitSize(c.word.en, Math.max(24, 36 * k), c.w - (tx - c.x) - sr * 2 - 20), "bold", "#1e2a44", "left");
         const ja = jaOf(c.word);
-        drawText(ja, c.x + 74, y + 80, fitSize(ja, 23, c.w - 150), "bold", "#6b7a99", "left");
+        drawText(ja, tx, y + c.h * 0.84, fitSize(ja, Math.max(16, 23 * k), c.w - (tx - c.x) - sr * 2 - 20), "bold", "#6b7a99", "left");
         // 発音の 丸ボタン
-        const sx = c.x + c.w - 42, sy = y + c.h / 2;
-        ctx.fillStyle = hv ? col : shadeColor(col, 0.4); ctx.beginPath(); ctx.arc(sx, sy, 26, 0, Math.PI * 2); ctx.fill();
-        drawText('🔊', sx, sy + 9, 24, "", "#000");
+        const sx = c.x + c.w - sr - 14, sy = y + c.h / 2;
+        ctx.fillStyle = hv ? col : shadeColor(col, 0.4); ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+        drawText('🔊', sx, sy + sr * 0.35, sr * 0.92, "", "#000");
     });
     drawButton(WL_BACK.x, WL_BACK.y, WL_BACK.w, WL_BACK.h, T('btn_back'), "#cfe0ff", 30, "#000");
     drawButton(WL_OK.x, WL_OK.y, WL_OK.w, WL_OK.h, '▶ ' + T('word_ok'), "#ff8a3d", 36);
@@ -2387,77 +2438,170 @@ function drawRanking() {
 
 function drawResult() {
     const now = performance.now(), t = now - resultT0;
-    const k = easeBack(t / 420);
-    ctx.save(); ctx.translate(800, 150); ctx.scale(k, k);
-    drawOutlined(storyMode ? T('stage_n', { n: currentStage + 1 }) : T('result_title'), 0, 0, 96, '#4f8ef7', '#ffffff', 18, 'center', ['#2d5fc4', 6]);
-    ctx.restore();
+    // 色と 見出し
+    let col, head, sub;
     if (storyMode) {
-        // 王冠が ぽんと 出て、GREAT / GOOD の 字
-        const s = t > 500 ? easeBack((t - 500) / 380) : 0;
-        drawCrown(800, 270, 1.25 * Math.max(0.01, s), s > 0 ? resultCrown : 0);
-        if (t > 900) {
-            const p = easeBack((t - 900) / 380);
-            const lbl = T('crown_' + resultCrown);
-            ctx.save(); ctx.translate(800, 385); ctx.scale(p, p); ctx.rotate(-0.03);
-            drawOutlined(lbl, 0, 0, 64, ['#4682b4', '#8a94a8', '#ff8c00'][resultCrown], '#ffffff', 16, 'center', resultCrown === 2 ? ['#ffd23f', 6] : null);
-            ctx.restore();
-        }
-    } else for (let i = 0; i < 3; i++) {
-        const sx = 800 + (i - 1) * 170, sy = 262 - (i === 1 ? 14 : 0);
-        starPath(sx, sy, 64, 29);
-        ctx.fillStyle = '#e6e9f0'; ctx.fill();
-        ctx.strokeStyle = '#c9cfdb'; ctx.lineWidth = 4; ctx.stroke();
-        const at = 450 + i * 330;
-        if (i < resultStars && t > at) {
-            const s = easeBack((t - at) / 320);
-            ctx.save();
-            ctx.translate(sx, sy); ctx.scale(s, s); ctx.rotate((1 - clamp01((t - at) / 320)) * 0.8);
-            ctx.shadowColor = 'rgba(255,190,0,0.7)'; ctx.shadowBlur = 24;
-            const g = ctx.createLinearGradient(0, -64, 0, 64);
-            g.addColorStop(0, '#fff07a'); g.addColorStop(1, '#ffb703');
-            starPath(0, 0, 64, 29); ctx.fillStyle = g; ctx.fill();
-            ctx.shadowBlur = 0;
-            ctx.strokeStyle = '#e08a00'; ctx.lineWidth = 5; ctx.stroke();
-            ctx.restore();
-        }
+        const stg = storyStages(storyGrade)[currentStage];
+        col = stg.theme ? THEME_META[stg.theme].c : GRADE_META[storyGrade].c;
+        head = T('stage_n', { n: currentStage + 1 });
+        sub = rangeName(storyGrade) + (stg.theme ? '  ' + THEME_META[stg.theme].emo + ' ' + rangeName(stg.theme) + (stg.part ? ' ' + '①②③'[stg.part - 1] : '') : '');
+    } else {
+        const m = rangeMeta(currentRange);
+        col = m.c; head = (m.emo ? m.emo + ' ' : '') + rangeName(currentRange); sub = T('mode_' + currentMode);
     }
-    if (!storyMode && resultStars === 3 && t > 1500) {
-        const p = easeBack((t - 1500) / 400);
-        ctx.save(); ctx.translate(800, 385); ctx.scale(p, p); ctx.rotate(-0.03);
-        drawOutlined(T('result_perfect'), 0, 0, 64, '#ff4d6d', '#ffffff', 16, 'center', ['#ffd23f', 6]);
+    // 見出しの 札(ぽんと 出る)
+    {
+        const k = easeBack(t / 420);
+        ctx.font = `bold 52px 'M PLUS Rounded 1c'`;
+        const hw = ctx.measureText(head).width;
+        ctx.font = `bold 30px 'M PLUS Rounded 1c'`;
+        const sw = ctx.measureText(sub).width;
+        const W = hw + sw + 110;
+        ctx.save(); ctx.translate(800, 100); ctx.scale(k, k);
+        ctx.shadowColor = 'rgba(30,60,140,0.22)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
+        const g = ctx.createLinearGradient(0, -42, 0, 42);
+        g.addColorStop(0, shadeColor(col, 0.2)); g.addColorStop(1, col);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(-W / 2, -42, W, 84, 42); ctx.fill();
+        ctx.shadowColor = 'transparent';
+        drawOutlined(head, -W / 2 + 36, 18, 52, '#ffffff', shadeColor(col, -0.28), 9, 'left');
+        drawText(sub, W / 2 - 36, 12, 30, "bold", "rgba(255,255,255,0.95)", "right");
         ctx.restore();
     }
-    const line = T('result_correct', { c: correctCount, t: TOTAL_QUESTIONS }) + '　　' + T('result_time', { t: totalTime.toFixed(2) });
-    drawText(line, 800, 455, fitSize(line, 48, 1200), "bold", "#33405a");
-
-    if (missed.length) {
-        drawText(T('result_missed'), 800, 518, 28, "bold", "#6b7a99");
-        const cs = 30, chH = 52, gap = 12, maxW = 1280, rowsMax = 2;
-        ctx.font = `bold ${cs}px 'M PLUS Rounded 1c'`;
+    // 左: 星 または 王冠の カード
+    const H = { x: 120, y: 172, w: 560, h: 500 };
+    const good = storyMode ? resultCrown >= 1 : resultStars >= 2;
+    ctx.save();
+    ctx.shadowColor = 'rgba(30,60,140,0.2)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 8;
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(H.x, H.y, H.w, H.h, 40); ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(H.x, H.y, H.w, H.h, 40); ctx.clip();
+    const bg = ctx.createRadialGradient(400, 360, 20, 400, 360, 360);
+    bg.addColorStop(0, good ? '#fff6c8' : '#f7faff'); bg.addColorStop(1, good ? '#ffe08a' : '#dfe9f8');
+    ctx.fillStyle = bg; ctx.fillRect(H.x, H.y, H.w, H.h);
+    if (good) {     // まわる 光
+        ctx.translate(400, 360); ctx.rotate(now / 4000);
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        for (let i = 0; i < 12; i++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-40, -460); ctx.lineTo(40, -460); ctx.closePath(); ctx.fill(); }
+        animUntil = Math.max(animUntil, now + 300);
+    }
+    ctx.restore();
+    ctx.strokeStyle = good ? '#f5c000' : '#bcd0ee'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.roundRect(H.x, H.y, H.w, H.h, 40); ctx.stroke();
+    if (storyMode) {
+        const s = t > 500 ? easeBack((t - 500) / 380) : 0;
+        drawCrown(400, 340, 1.5 * Math.max(0.01, s), s > 0 ? resultCrown : 0);
+        if (t > 900) {
+            const p = easeBack((t - 900) / 380);
+            ctx.save(); ctx.translate(400, 500); ctx.scale(p, p); ctx.rotate(-0.03);
+            drawOutlined(T('crown_' + resultCrown), 0, 0, 68, ['#4682b4', '#8a94a8', '#ff8c00'][resultCrown], '#ffffff', 16, 'center', resultCrown === 2 ? ['#ffd23f', 6] : null);
+            ctx.restore();
+        }
+        // あたらしく ひらいた ステージ
+        if (pendingPawn && t > 1300) {
+            const p = easeBack((t - 1300) / 380), n = storyStages(storyGrade).length;
+            const lbl = pendingPawn.to >= n ? '🏁 GOAL!' : '🔓 ' + T('opened_n', { n: pendingPawn.to + 1 });
+            ctx.font = `bold 30px 'M PLUS Rounded 1c'`;
+            const w = ctx.measureText(lbl).width + 60;
+            ctx.save(); ctx.translate(400, 600); ctx.scale(p, p);
+            ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(-w / 2, -32, w, 64, 32); ctx.fill();
+            drawText(lbl, 0, 11, 30, "bold", "#ffffff");
+            ctx.restore();
+        }
+    } else {
+        for (let i = 0; i < 3; i++) {
+            const sx = 400 + (i - 1) * 160, sy = 360 - (i === 1 ? 30 : 0);
+            starPath(sx, sy, 70, 32);
+            ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fill();
+            ctx.strokeStyle = '#d3d9e4'; ctx.lineWidth = 4; ctx.stroke();
+            const at = 450 + i * 330;
+            if (i < resultStars && t > at) {
+                const s = easeBack((t - at) / 320);
+                ctx.save();
+                ctx.translate(sx, sy); ctx.scale(s, s); ctx.rotate((1 - clamp01((t - at) / 320)) * 0.8);
+                ctx.shadowColor = 'rgba(255,190,0,0.7)'; ctx.shadowBlur = 24;
+                const g = ctx.createLinearGradient(0, -70, 0, 70);
+                g.addColorStop(0, '#fff07a'); g.addColorStop(1, '#ffb703');
+                starPath(0, 0, 70, 32); ctx.fillStyle = g; ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.strokeStyle = '#e08a00'; ctx.lineWidth = 5; ctx.stroke();
+                ctx.restore();
+            }
+        }
+        const at = 450 + resultStars * 330 + 120;
+        if (t > at) {     // 3つ=パーフェクト 2つ=GOOD それより下=もうすこし
+            const p = easeBack((t - at) / 400);
+            ctx.save(); ctx.translate(400, 520); ctx.scale(p, p); ctx.rotate(-0.03);
+            if (resultStars === 3) drawOutlined(T('result_perfect'), 0, 0, 64, '#ff4d6d', '#ffffff', 16, 'center', ['#ffd23f', 6]);
+            else if (resultStars === 2) drawOutlined(T('crown_1'), 0, 0, 64, '#ff8c00', '#ffffff', 16, 'center');
+            else drawOutlined(T('crown_0'), 0, 0, 56, '#4682b4', '#ffffff', 14, 'center');
+            ctx.restore();
+        }
+    }
+    // 右上: 正解 と タイム
+    const tile = (x, w) => {
+        ctx.save();
+        ctx.shadowColor = 'rgba(30,60,140,0.16)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(x, 172, w, 190, 32); ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = '#e3eaf6'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(x, 172, w, 190, 32); ctx.stroke();
+    };
+    tile(720, 400); tile(1140, 340);
+    const ratio = correctCount / Math.max(1, TOTAL_QUESTIONS), pr = ratio * easeOut((t - 200) / 900);
+    const rc = ratio >= 1 ? '#f0a500' : ratio >= 0.8 ? '#5cbf2a' : '#4f8ef7';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#e8edf6'; ctx.lineWidth = 20; ctx.beginPath(); ctx.arc(820, 267, 62, 0, Math.PI * 2); ctx.stroke();
+    if (pr > 0) { ctx.strokeStyle = rc; ctx.beginPath(); ctx.arc(820, 267, 62, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pr); ctx.stroke(); }
+    ctx.lineCap = 'butt';
+    drawText(Math.round(pr * 100) + '%', 820, 278, 30, "bold", rc);
+    drawText(T('stat_correct'), 910, 236, 28, "bold", "#8a97b3", "left");
+    drawText(`${correctCount}`, 910, 320, 76, "bold", "#1e2a44", "left");
+    ctx.font = `bold 76px 'M PLUS Rounded 1c'`;
+    const cw = ctx.measureText(String(correctCount)).width;
+    drawText(`/ ${TOTAL_QUESTIONS}`, 920 + cw, 318, 40, "bold", "#8a97b3", "left");
+    drawText('⏱️', 1196, 288, 56, "", "#000");
+    drawText(T('stat_time'), 1250, 236, 28, "bold", "#8a97b3", "left");
+    const tt = totalTime.toFixed(2);
+    drawText(tt, 1250, 320, fitSize(tt, 64, 170), "bold", "#1e2a44", "left");
+    ctx.font = `bold ${fitSize(tt, 64, 170)}px 'M PLUS Rounded 1c'`;
+    drawText(T('sec_unit'), 1256 + ctx.measureText(tt).width, 318, 28, "bold", "#8a97b3", "left");
+    // 右下: まちがえた 単語
+    const M = { x: 720, y: 384, w: 760, h: 288 };
+    ctx.fillStyle = missed.length ? '#fff5f1' : '#f1fbea'; ctx.beginPath(); ctx.roundRect(M.x, M.y, M.w, M.h, 32); ctx.fill();
+    ctx.strokeStyle = missed.length ? '#ffd2c2' : '#cdeeb0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(M.x, M.y, M.w, M.h, 32); ctx.stroke();
+    if (!missed.length) {
+        drawText('🎉', M.x + M.w / 2, M.y + 150, 80, "", "#000");
+        drawOutlined(T('no_miss'), M.x + M.w / 2, M.y + 236, 44, '#4f9a2a', '#ffffff', 10);
+    } else {
+        drawText(T('result_missed'), M.x + 34, M.y + 50, 28, "bold", "#c4421a", "left");
+        const chH = 70, gap = 12, maxW = M.w - 60, rowsMax = 3;
         const rows = [[]]; let rowW = 0, shown = 0;
         for (let i = 0; i < missed.length; i++) {
-            const w = ctx.measureText(missed[i]).width + 36;
+            const [en, ja] = missed[i].split(' = ');
+            ctx.font = `bold 28px 'M PLUS Rounded 1c'`; const w1 = ctx.measureText(en).width;
+            ctx.font = `bold 19px 'M PLUS Rounded 1c'`; const w2 = ctx.measureText(ja || '').width;
+            const w = Math.min(maxW, Math.max(w1, w2) + 40);
             if (rowW + w > maxW && rows[rows.length - 1].length) {
                 if (rows.length >= rowsMax) break;
                 rows.push([]); rowW = 0;
             }
-            rows[rows.length - 1].push({ t: missed[i], w }); rowW += w + gap; shown++;
+            rows[rows.length - 1].push({ en, ja: ja || '', w }); rowW += w + gap; shown++;
         }
         if (shown < missed.length) {
             const last = rows[rows.length - 1];
-            const more = { t: '+' + (missed.length - shown + (last.length ? 1 : 0)), w: 80 };
             if (last.length) last.pop();
-            last.push(more);
+            last.push({ en: '+' + (missed.length - shown + 1), ja: '', w: 80 });
         }
         rows.forEach((row, ri) => {
-            const tw = row.reduce((s, c) => s + c.w, 0) + gap * (row.length - 1);
-            let cx = 800 - tw / 2;
-            const cy = 534 + ri * (chH + 10);
+            let cx = M.x + 30;
+            const cy = M.y + 72 + ri * (chH + 10);
             row.forEach(c => {
-                ctx.fillStyle = '#fff1ec';
-                ctx.beginPath(); ctx.roundRect(cx, cy, c.w, chH, 23); ctx.fill();
+                ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(cx, cy, c.w, chH, 20); ctx.fill();
                 ctx.strokeStyle = '#ffb59e'; ctx.lineWidth = 3; ctx.stroke();
-                drawText(c.t, cx + c.w / 2, cy + 37, cs, "bold", "#c4421a");
+                if (c.ja) {
+                    drawText(c.en, cx + c.w / 2, cy + 34, fitSize(c.en, 28, c.w - 20), "bold", "#c4421a");
+                    drawText(c.ja, cx + c.w / 2, cy + 58, fitSize(c.ja, 19, c.w - 20), "bold", "#8a6a5e");
+                } else drawText(c.en, cx + c.w / 2, cy + 46, 28, "bold", "#c4421a");
                 cx += c.w + gap;
             });
         });
