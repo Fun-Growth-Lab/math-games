@@ -2550,6 +2550,23 @@ function fruitEffect(type) {
 }
 // 強化の しるし(丸い ふだ)
 function drawFruitBadge(type, cx, cy, muted) {
+    if (type === 'W_UP' || type === 'A_UP') {
+        // 四角い 金の わく + むらさきの 宝石の ような 中身 + すみの びょう
+        const S = 34, x0 = cx - S / 2, y0 = cy - S / 2;
+        ctx.save(); if (muted) ctx.globalAlpha = 0.45;
+        const fg = ctx.createLinearGradient(x0, y0, x0 + S, y0 + S);
+        fg.addColorStop(0, "#fff2b0"); fg.addColorStop(0.45, "#e0a92e"); fg.addColorStop(1, "#8a5a10");
+        ctx.fillStyle = fg; rrPath(x0, y0, S, S, 6); ctx.fill();
+        const ig = ctx.createRadialGradient(cx - 4, cy - 5, 2, cx, cy, S * 0.55);
+        ig.addColorStop(0, "#d9a6ff"); ig.addColorStop(1, "#4a1f78");
+        ctx.fillStyle = ig; rrPath(x0 + 4, y0 + 4, S - 8, S - 8, 4); ctx.fill();
+        ctx.fillStyle = "#fff6cf";
+        [[x0 + 2.5, y0 + 2.5], [x0 + S - 2.5, y0 + 2.5], [x0 + 2.5, y0 + S - 2.5], [x0 + S - 2.5, y0 + S - 2.5]].forEach(([px, py]) => { ctx.beginPath(); ctx.arc(px, py, 2, 0, Math.PI * 2); ctx.fill(); });
+        ctx.restore();
+        drawItemIcon(type === 'W_UP' ? { name: "鉄の剣" } : { name: "騎士の鎧" }, type === 'W_UP' ? 'w' : 'a', cx - 1, cy + 1, 22, muted);
+        drawText("+", cx + 10, cy - 3, 16, "#fff59d", "center");
+        return;
+    }
     ctx.save();
     if (muted) ctx.globalAlpha = 0.45;
     const c = FRUIT_COLOR[type];
@@ -2670,8 +2687,23 @@ function drawShop() {
         }
         const free = (i === 0);
         const canBuy = free || gameState.player.gold >= f.price;
-        drawMcButton(x, y, w, h, "", canBuy ? BTN.row : "#3a302a", "#fff", true);
+        const premium = (f.type === 'W_UP' || f.type === 'A_UP');
+        drawMcButton(x, y, w, h, "", canBuy ? (premium ? "#5b3a7e" : BTN.row) : "#3a302a", "#fff", true);
         if (!canBuy) { ctx.fillStyle = "rgba(0,0,0,0.35)"; rrPath(x, y, w, h, 10); ctx.fill(); }
+        if (premium) {
+            // 1000G の とくべつな 強化: 金の 二重わく + 光が はしる
+            ctx.save();
+            ctx.lineWidth = 2.5; ctx.strokeStyle = canBuy ? "#f2c94c" : "#8a7340"; rrPath(x + 1, y + 1, w - 2, h - 2, 10); ctx.stroke();
+            ctx.lineWidth = 1; ctx.strokeStyle = canBuy ? "rgba(255,240,190,0.7)" : "rgba(160,140,100,0.5)"; rrPath(x + 5, y + 5, w - 10, h - 10, 7); ctx.stroke();
+            if (canBuy) {
+                rrPath(x, y, w, h, 10); ctx.clip();
+                const sx = x - 60 + ((performance.now() / 6 + i * 90) % (w + 240));
+                const sg = ctx.createLinearGradient(sx - 40, 0, sx + 40, 0);
+                sg.addColorStop(0, "rgba(255,255,255,0)"); sg.addColorStop(0.5, "rgba(255,240,200,0.25)"); sg.addColorStop(1, "rgba(255,255,255,0)");
+                ctx.fillStyle = sg; ctx.fillRect(sx - 40, y, 80, h);
+            }
+            ctx.restore();
+        }
         if (free) {
             const a = 0.55 + 0.45 * Math.sin(performance.now() / 260);
             ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = `rgba(125,255,125,${a})`; rrPath(x - 1, y - 1, w + 2, h + 2, 11); ctx.stroke(); ctx.restore();
@@ -2844,7 +2876,7 @@ function drawBattle() {
         twinkle(rx + 40, ry + 4, 22, 0); twinkle(rx + RW - 36, ry + RH - 6, 20, 1.7);
         twinkle(rx + RW - 110, ry - 6, 14, 3.1); twinkle(rx + 120, ry + RH + 2, 14, 4.4);
         const sc = 1 + 0.04 * Math.sin(tNow * 4);
-        ctx.save(); ctx.translate(GW / 2, cy - 10); ctx.scale(sc, sc);
+        ctx.save(); ctx.translate(GW / 2, ry + RH / 2 + 22); ctx.scale(sc, sc);
         drawText("しょうり！", 0, 0, 64, "#ffe36e", "center");
         ctx.restore();
         drawMcButton(GW / 2 - 100, cy + 58, 200, 48, "つぎへ (スペース)", BTN.main, "#fff");
@@ -2861,27 +2893,37 @@ function drawFountain() {
     drawMcButton(GW / 2 - 100, 200, 200, 50, "つぎへ (スペース)", BTN.main, "#fff");
 }
 
+// イベント画面: 下に ステータスを 出すので、背景ごと 上へ ずらして 足を ゆかに あわせる
+const EV = { shift: 80, ground: 560, size: 290, chest: 130, win: [GW / 2 - 450, 72, 900, 156] };
+// えらぶ ボタン(よこ ならび)
+function eventButtons() {
+    const [wx, wy, ww] = EV.win;
+    if (gameState.event.finished) return [{ r: [GW / 2 - 100, wy + 80, 200, 50], text: "つぎへ", col: BTN.main, id: null }];
+    const cs = gameState.event.choices, n = cs.length, gap = 16;
+    const bw = Math.min(270, (ww - 60 - gap * (n - 1)) / n);
+    const x0 = GW / 2 - (bw * n + gap * (n - 1)) / 2;
+    return cs.map((c, i) => ({ r: [x0 + i * (bw + gap), wy + 80, bw, 50], text: c.text, col: c.id === 'no' ? BTN.back : BTN.wood, id: c.id }));
+}
 function drawEvent() {
-    drawFloorBg(0.3);
+    ctx.fillStyle = "#111"; ctx.fillRect(0, 0, GW, GH);
+    if (drawCover(getFloorBg(), 0, -EV.shift, GW, GH, null, 0.6)) { ctx.fillStyle = "rgba(0,0,0,0.3)"; ctx.fillRect(0, 0, GW, GH); }
     drawTopBar("", true);
 
-    // バトルと 同じ 地面・大きさで 立たせる(背景の ゆかに 足が つく)
     const img = monsterImages[gameState.event.type];
-    if (gameState.event.type === 'Takara') drawTrimmed(img, BP.ex, BP.groundY, 200);
-    else drawStanding(img, BP.ex, BP.groundY, BP.pSize, 0);
-    drawStanding(getHeroImg(), BP.px, BP.groundY, BP.pSize, 0);
+    if (gameState.event.type === 'Takara') drawTrimmed(img, BP.ex, EV.ground, EV.chest);
+    else drawStanding(img, BP.ex, EV.ground, EV.size, 0);
+    drawStanding(getHeroImg(), BP.px, EV.ground, EV.size, 0);
 
-    drawMcWindow(GW / 2 - 380, 70, 760, 230, 0.93);
-    if (gameState.event.finished) {
-        drawText(gameState.event.msg, GW / 2, 165, 30, "#fff", "center");
-        drawMcButton(GW / 2 - 100, 220, 200, 50, "つぎへ", BTN.main);
-    } else {
-        drawText(gameState.event.msg, GW / 2, 118, 30, GOLD, "center");
-        const startY = 140;
-        gameState.event.choices.forEach((c, i) => {
-            drawMcButton(GW / 2 - 200, startY + i * 50, 400, 40, c.text, c.id === 'no' ? BTN.back : BTN.wood);
-        });
-    }
+    drawStatusBar();
+
+    const [wx, wy, ww, wh] = EV.win;
+    drawMcWindow(wx, wy, ww, wh, 0.93);
+    drawText(gameState.event.msg, GW / 2, wy + 52, 30, gameState.event.finished ? "#fff" : GOLD, "center");
+    eventButtons().forEach(b => {
+        const fs = textWidth(b.text, 20) > b.r[2] - 24 ? 17 : 20;
+        drawMcButton(...b.r, "", b.col);
+        drawText(b.text, b.r[0] + b.r[2] / 2, b.r[1] + b.r[3] / 2 + 7, fs, "#fff", "center");
+    });
 }
 
 function drawResult() {
@@ -3317,7 +3359,7 @@ function handleResultClick(x, y) {
 
 function handleEventClick(x, y) {
     if (gameState.event.finished) {
-        if (x > GW / 2 - 100 && x < GW / 2 + 100 && y > 220 && y < 270) {
+        if (inR(x, y, eventButtons()[0].r)) {
             // ゲームオーバー時はRESULT画面へ、それ以外は次の階層へ
             if (gameState.player.hp <= 0) {
                 gameState.scene = SCENES.RESULT;
@@ -3330,15 +3372,8 @@ function handleEventClick(x, y) {
         return;
     }
 
-    const choices = gameState.event.choices;
-    const startY = 140;
-    
-    choices.forEach((c, i) => {
-        const btnY = startY + i * 50;
-        if (x > GW / 2 - 200 && x < GW / 2 + 200 && y > btnY && y < btnY + 40) {
-            processEventChoice(c.id);
-        }
-    });
+    const hit = eventButtons().find(b => inR(x, y, b.r));
+    if (hit) processEventChoice(hit.id);
 }
 
 function processEventChoice(id) {
@@ -3346,9 +3381,9 @@ function processEventChoice(id) {
     if (id !== 'no' && id !== 'open') {
         // かじや=火花 / ようせい=ひかりの つぶ
         const smith = gameState.event.type === 'Kajiya';
-        fxBurst(BP.ex, BP.groundY - 190, smith ? { n: 34, colors: ["#fff3b0", "#ffb74d", "#ff7043"], speed: 11, size: 4, life: 30, g: 0.3 }
+        fxBurst(BP.ex, EV.ground - 170, smith ? { n: 34, colors: ["#fff3b0", "#ffb74d", "#ff7043"], speed: 11, size: 4, life: 30, g: 0.3 }
                                   : { n: 26, type: 'star', colors: ["#ffffff", "#b9f6ff", "#f8bbd0"], speed: 6, size: 8, life: 50, g: -0.04 });
-        fxRing(BP.px, BP.groundY - 170, smith ? "#ffb74d" : "#b9f6ff", 20, 160, 28, 8);
+        fxRing(BP.px, EV.ground - 150, smith ? "#ffb74d" : "#b9f6ff", 20, 160, 28, 8);
     }
     
     if (id === 'no') {
@@ -3395,7 +3430,7 @@ function processEventChoice(id) {
             const money = gameState.currentFloor * 300;
             gameState.player.gold += money;
             gameState.event.msg = `${money} G てにいれた！`;
-            fxCoins(BP.ex, BP.groundY - 110, 16); fxBurst(BP.ex, BP.groundY - 110, { n: 20, type: 'star', colors: ["#fff3b0", "#ffd54f"], speed: 8, size: 8, life: 34, g: 0.06 });
+            fxCoins(BP.ex, EV.ground - 70, 16); fxBurst(BP.ex, EV.ground - 70, { n: 20, type: 'star', colors: ["#fff3b0", "#ffd54f"], speed: 8, size: 8, life: 34, g: 0.06 });
         } else {
             const dmg = Math.floor(gameState.player.maxHp / 2);
             gameState.player.hp -= dmg;
