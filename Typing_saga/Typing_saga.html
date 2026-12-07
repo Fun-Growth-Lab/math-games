@@ -288,6 +288,15 @@ while(adventurerList.length < 5) {
     adventurerList.push(null);
 }
 let currentAdventurer = null; // { name: "...", imgId: 1 }
+// えらんだ 冒険者を おぼえておく(ページを 更新しても そのまま)
+{
+    const ci = parseInt(localStorage.getItem('ts_cur_adv'), 10);
+    if (ci >= 0 && adventurerList[ci]) currentAdventurer = adventurerList[ci];
+}
+function rememberAdventurer() {
+    const i = currentAdventurer ? adventurerList.indexOf(currentAdventurer) : -1;
+    if (i >= 0) localStorage.setItem('ts_cur_adv', String(i)); else localStorage.removeItem('ts_cur_adv');
+}
 
 // コレクションのロード
 const savedCollection = JSON.parse(localStorage.getItem('ts_collection') || '{"weapons":[], "armors":[]}');
@@ -352,6 +361,85 @@ let gameState = {
         scrollY: 0
     }
 };
+
+// ===== とちゅうの セーブ(キャラごと) =====
+// 冒険者の わく ごと(えらんでいないときは ななしさん 用)に 1つ。
+// 場面・階・おかね・HP・てきのHP・買ったもの などが かわるたびに 自動で 保存するので、
+// タイピング・お買い物・バトルを やりなおす ことは できない。
+function runKey(adv) {
+    const a = adv === undefined ? currentAdventurer : adv;
+    const i = a ? adventurerList.indexOf(a) : -1;
+    return i >= 0 ? 'ts_run_' + i : 'ts_run_nanashi';
+}
+function loadRunData(adv) { try { return JSON.parse(localStorage.getItem(runKey(adv)) || 'null'); } catch (e) { return null; } }
+function hasRun() { return !!loadRunData(); }
+function deleteRun(adv) { localStorage.removeItem(runKey(adv)); _runSig = ''; }
+const RUN_SCENES = [SCENES.TYPING, SCENES.SHOP, SCENES.BATTLE, SCENES.EVENT, SCENES.FOUNTAIN];
+let _runSig = '';
+function runSignature() {
+    const g = gameState, p = g.player, e = g.enemy;
+    return [g.scene, g.currentFloor, g.maxFloors, p.gold, p.hp, p.maxHp, p.atk, p.def, p.weapon.name, p.weapon.plus, p.armor.name, p.armor.plus,
+        e ? e.hp : '-', g.battle.phase, g.event.type, g.event.finished, g.typing.isWaitingForStart, g.typingScore,
+        (g.shop.weapons || []).map(i => i.sold ? 1 : 0).join(''), (g.shop.armors || []).map(i => i.sold ? 1 : 0).join(''), (g.shop.fruits || []).map(i => i.sold ? 1 : 0).join('')].join('|');
+}
+function autoSaveRun() {
+    if (typeof FGLTutorial !== 'undefined' && FGLTutorial.isActive && FGLTutorial.isActive()) return;
+    if (gameState.scene === SCENES.RESULT) { if (_runSig !== 'result') { deleteRun(); _runSig = 'result'; } return; }
+    if (!RUN_SCENES.includes(gameState.scene)) return;
+    const sig = runSignature();
+    if (sig === _runSig) return;
+    _runSig = sig;
+    const g = gameState;
+    const data = {
+        v: 1, savedAt: Date.now(), scene: g.scene,
+        difficulty: g.difficulty, maxFloors: g.maxFloors, currentFloor: g.currentFloor, typingScore: g.typingScore,
+        player: g.player, enemy: g.enemy, shop: g.shop, event: g.event,
+        battlePhase: g.battle.phase, battleSpeed: battleSpeed(),
+        typingStarted: !g.typing.isWaitingForStart, nextMonsterIdx: g.nextMonsterIdx
+    };
+    try { localStorage.setItem(runKey(), JSON.stringify(data)); } catch (e) { }
+}
+// つづきから
+function continueRun() {
+    const d = loadRunData();
+    if (!d) return false;
+    const g = gameState;
+    g.difficulty = d.difficulty; g.maxFloors = d.maxFloors; g.currentFloor = d.currentFloor; g.typingScore = d.typingScore;
+    g.player = d.player;
+    if (currentAdventurer) { g.player.name = currentAdventurer.name; g.player.imgId = currentAdventurer.imgId; }
+    g.enemy = d.enemy; g.shop = d.shop; g.event = d.event;
+    g.nextMonsterIdx = d.nextMonsterIdx;
+    g.typing.isPaused = false; g.typing.showTable = false;
+    const b = g.battle;
+    Object.assign(b, { timer: 0, floatingTexts: [], shake: 0, flash: 0, pLunge: 0, eLunge: 0, pHit: 0, eHit: 0, enemyDie: 0, speed: d.battleSpeed || 0 });
+    b.isFastForward = b.speed > 0;
+    if (d.scene === SCENES.TYPING) {
+        typingEngine.refillDeck();
+        if (d.typingStarted) {
+            // とちゅうで やめた タイピングは そこで おわり(やりなおし なし)
+            g.scene = SCENES.TYPING;
+            g.typing.timeLeft = 0;
+            finishTyping();
+        } else {
+            g.scene = SCENES.TYPING;
+            typingEngine.reset();
+            if (d.nextMonsterIdx !== undefined && d.nextMonsterIdx !== null) g.nextMonsterIdx = d.nextMonsterIdx;
+        }
+    } else if (d.scene === SCENES.BATTLE) {
+        g.scene = SCENES.BATTLE;
+        if (d.battlePhase === 'lose' || g.player.hp <= 0) {
+            g.scene = SCENES.RESULT; g.resultPhase = 0; saveScore();
+        } else if (d.battlePhase === 'win' || d.battlePhase === 'winWait' || (g.enemy && g.enemy.hp <= 0)) {
+            b.phase = 'winWait'; b.enemyDie = 60;
+        } else {
+            b.phase = d.battlePhase === 'enemyTurn' ? 'enemyTurn' : 'playerTurn';
+        }
+    } else {
+        g.scene = d.scene;
+    }
+    _runSig = runSignature();
+    return true;
+}
 
 // ★修正: 消えていた startGame 関数をここに復活させました
 function startGame(diff) {
@@ -666,6 +754,7 @@ function update() {
             break;
     }
     
+    autoSaveRun();
     gameState.battle.floatingTexts = gameState.battle.floatingTexts.filter(t => t.life > 0);
     gameState.battle.floatingTexts.forEach(t => {
         t.y -= 1; 
@@ -1374,7 +1463,7 @@ function drawTopBar(centerText, withHp) {
     ctx.fillStyle = "#c9a24a"; ctx.fillRect(0, 58, GW, 2);
     ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.fillRect(0, 60, GW, 4);
 
-    drawMcButton(10, 10, 120, 40, "タイトルへ", BTN.back, "#fff");
+    if (gameState.scene !== SCENES.TYPING) drawMcButton(10, 10, 120, 40, "タイトルへ", BTN.back, "#fff");
 
     const fl = `${gameState.currentFloor}F`;
     const bw = textWidth(fl, 26) + textWidth(getDiffText(), 16) + 40;
@@ -2157,7 +2246,12 @@ function drawTitleContent() {
     if (gameState.titleState === 0) {
         // 6だん: 高さ46・間かく54(y=278〜)
         const ty = i => TITLE_MENU_Y + TITLE_MENU_GAP * i;
-        drawMcButton(330, ty(0), 300, 46, "冒険に出る", BTN.main, btnTxt);
+        if (hasRun()) {
+            drawMcButton(330, ty(0), 145, 46, "つづきから", BTN.main, btnTxt);
+            drawMcButton(485, ty(0), 145, 46, "はじめから", BTN.wood, "#fff");
+        } else {
+            drawMcButton(330, ty(0), 300, 46, "冒険に出る", BTN.main, btnTxt);
+        }
         drawMcButton(330, ty(1), 300, 46, "🔰 チュートリアル", BTN.gold, "#fff");
         drawMcButton(330, ty(2), 300, 46, "冒険者を選ぶ", BTN.wood, "#fff");
         drawMcButton(330, ty(3), 145, 46, "ランキング", BTN.wood, "#fff");
@@ -2170,6 +2264,16 @@ function drawTitleContent() {
             drawMcWindowTransparent(280, 160, 400, 80);
             drawText(gameState.warningMsg, 480, 210, 24, "#ff7777", "center");
         }
+
+    } else if (gameState.titleState === 5) {
+        // はじめから の かくにん
+        const d = loadRunData();
+        drawMcWindow(240, 190, 480, 250);
+        drawText("つづきの データが きえます", 480, 252, 26, "#fff", "center");
+        if (d) drawText(`${d.currentFloor}F  ${["しょきゅう", "ちゅうきゅう", "じょうきゅう"][d.difficulty] || ""}`, 480, 296, 22, GOLD, "center");
+        drawText("はじめから で いいですか？", 480, 338, 22, "#fff", "center");
+        drawMcButton(290, 366, 180, 50, "はじめから", BTN.main, "#fff");
+        drawMcButton(490, 366, 180, 50, "やめる", BTN.back, "#fff");
 
     } else if (gameState.titleState === 4) {
         // 設定: BGM と 効果音(ほかの ゲームと 同じ パネルを 開く)
@@ -3077,7 +3181,10 @@ canvas.addEventListener('mousedown', e => {
         if (gameState.titleState === 0) {
             const ty = i => TITLE_MENU_Y + TITLE_MENU_GAP * i;
             const hit = (bx, i, bw) => x > bx && x < bx + bw && y > ty(i) && y < ty(i) + 46;
-            if (hit(330, 0, 300)) gameState.titleState = 1;          // 冒険に出る
+            if (hasRun()) {
+                if (hit(330, 0, 145)) { continueRun(); return; }       // つづきから
+                if (hit(485, 0, 145)) { gameState.titleState = 5; return; } // はじめから(かくにん)
+            } else if (hit(330, 0, 300)) gameState.titleState = 1;   // 冒険に出る
             if (hit(330, 1, 300)) startTutorial();                     // チュートリアル
             if (hit(330, 2, 300)) gameState.titleState = 2;           // 冒険者を選ぶ
             if (hit(330, 3, 145)) {                                    // ランキング
@@ -3094,6 +3201,11 @@ canvas.addEventListener('mousedown', e => {
             if (hit(330, 4, 145)) openTyHowto();                       // あそびかた
             if (hit(485, 4, 145)) gameState.titleState = 4;           // ⚙ 設定
             if (hit(330, 5, 300)) location.href = '../index.html';    // ホームへ
+        } else if (gameState.titleState === 5) {
+            if (y > 366 && y < 416) {
+                if (x > 290 && x < 470) gameState.titleState = 1;
+                else if (x > 490 && x < 670) gameState.titleState = 0;
+            }
         } else if (gameState.titleState === 4) {
             if (x > 290 && x < 670 && y > 290 && y < 346) { FGLBgm.openPanel(BGM, { sfx: SFX }); return; }
             if (x > 290 && x < 670 && y > 362 && y < 418) { FGLBgm.openPanel(BGM, { sfx: SFX, mode: 'sfx' }); return; }
@@ -3116,8 +3228,10 @@ canvas.addEventListener('mousedown', e => {
                 if (y > 340 && y < 390) {
                     if (x > 300 && x < 470) {
                         const i = gameState.confirmDel;
+                        deleteRun(adventurerList[i]);
                         if (currentAdventurer === adventurerList[i]) currentAdventurer = null;
                         adventurerList[i] = null;
+                        rememberAdventurer();
                         saveAdventurers();
                         SFX.play('back');
                         gameState.confirmDel = null;
@@ -3135,6 +3249,7 @@ canvas.addEventListener('mousedown', e => {
                 if (x > 240 && x < 530 && y > btnY && y < btnY + 50) {
                     if (adventurerList[i]) {
                         currentAdventurer = adventurerList[i];
+                        rememberAdventurer();
                         gameState.titleState = 0;
                     } else {
                         gameState.regTemp = { name: "", imgId: 1, slot: i };
@@ -3180,12 +3295,14 @@ canvas.addEventListener('mousedown', e => {
                 const nv = FGLName.validate(gameState.regTemp.name);     // 文字と数字なら何語でもOK・12文字まで(共通の fgl-name.js)
                 if (nv.ok) {
                     gameState.regTemp.name = nv.name;
+                    if (!adventurerList[gameState.regTemp.slot]) localStorage.removeItem('ts_run_' + gameState.regTemp.slot);
                     adventurerList[gameState.regTemp.slot] = {
                         name: gameState.regTemp.name,
                         imgId: gameState.regTemp.imgId
                     };
                     saveAdventurers();
                     currentAdventurer = adventurerList[gameState.regTemp.slot];
+                    rememberAdventurer();
                     gameState.titleState = 2; 
                 } else {
                     gameState.warningMsg = (nv.reason === 'empty') ? "なまえを にゅうりょくしてください" : FGLName.message(nv.reason);
@@ -3263,10 +3380,6 @@ canvas.addEventListener('mousedown', e => {
                 gameState.typing.tablePage = (gameState.typing.tablePage === 0) ? 1 : 0;
             }
         }
-        if (x>10 && x<130 && y>10 && y<50) {
-            gameState.scene = SCENES.TITLE;
-            gameState.titleState = 0;
-        }
     }
     else if (gameState.scene === SCENES.SHOP) {
         handleShopClick(x, y);
@@ -3289,6 +3402,7 @@ canvas.addEventListener('mousedown', e => {
         if (x > GW / 2 - 100 && x < GW / 2 + 100 && y > 200 && y < 250) exitFountain();
     }
     else if (gameState.scene === SCENES.EVENT) {
+        if (x > 10 && x < 130 && y > 10 && y < 50) { gameState.scene = SCENES.TITLE; gameState.titleState = 0; return; }
         handleEventClick(x, y);
     }
     else if (gameState.scene === SCENES.RESULT) {
