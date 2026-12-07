@@ -590,17 +590,14 @@ class TypingEngine {
             gameState.typingScore += gainedGold;
             gameState.typing.roundGold = (gameState.typing.roundGold || 0) + gainedGold;
             if (gainedGold > 0) (gameState.typing.pops = gameState.typing.pops || []).push({ text: `+${gainedGold} G`, t0: performance.now() });
-            // エフェクトは 文字に かぶらないよう、まどの 左右の はしから 外へ 出す
+            // エフェクトは 文字に かぶらないよう、まどの 右下から 出て 右上の おかねへ とんでいく
             {
                 const [wx, wy, ww, wh] = typingLayout().w;
-                const sy = wy + wh / 2;
-                const opt = { n: 18, type: 'star', colors: ["#fff3b0", "#ffd54f", "#ffffff"], speed: 10, size: 11, life: 34, g: 0.06, jy: wh * 0.3, spread: 0.9 };
-                fxBurst(wx + 14, sy, { ...opt, dir: Math.PI });
-                fxBurst(wx + ww - 14, sy, { ...opt, dir: 0 });
-                fxRing(wx + 14, sy, "#ffe36e", 16, 110, 20, 6);
-                fxRing(wx + ww - 14, sy, "#ffe36e", 16, 110, 20, 6);
+                const ox = wx + ww - 24, oy = wy + wh - 18;
+                fxBurst(ox, oy, { n: 14, type: 'spark', colors: ["#fff3b0", "#ffd54f", "#ffffff"], speed: 8, size: 3, life: 18, g: 0.1, dir: -Math.PI / 4, spread: 1.1 });
+                fxHome(ox, oy, 6, 'star');
                 gameState.typing.winGlow = 1;
-                if (gainedGold > 0) fxCoins(wx + ww - 40, wy + 10, Math.min(10, 2 + Math.floor(n / 2)));
+                if (gainedGold > 0) fxHome(ox, oy, Math.min(10, 2 + Math.floor(n / 2)), 'coin');
             }
             this.nextWord();
         }
@@ -1477,6 +1474,32 @@ function drawGroundShadow(cx, groundY, w) {
     ctx.restore();
 }
 // 絵(500x500の正方形・足もとが下)を 地面に立たせる。flash>0 で 白く光る
+// 絵の まわりの すきま(とうめい)を けずって、中身の 高さを h に して 地面に おく
+const _trimBox = new Map();
+function trimBox(img) {
+    if (_trimBox.has(img)) return _trimBox.get(img);
+    const w = img.naturalWidth, h = img.naturalHeight;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+    let box = [0, 0, w, h];
+    try {
+        const d = g.getImageData(0, 0, w, h).data;
+        let x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
+            if (d[(y * w + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        }
+        if (x1 > x0) box = [x0, y0, x1 - x0 + 2, y1 - y0 + 2];
+    } catch (e) { }
+    _trimBox.set(img, box);
+    return box;
+}
+function drawTrimmed(img, cx, groundY, h) {
+    if (!img || !img.complete || img.error || !img.naturalWidth) return;
+    const [sx, sy, sw, sh] = trimBox(img);
+    const w = sw * h / sh;
+    drawGroundShadow(cx, groundY + 4, w * 0.9);
+    ctx.drawImage(img, sx, sy, sw, sh, cx - w / 2, groundY - h, w, h);
+}
 function drawStanding(img, cx, groundY, size, flash) {
     if (!img || !img.complete || img.error) return;
     drawGroundShadow(cx, groundY, size * 0.6);
@@ -1704,10 +1727,18 @@ function fxCoins(x, y, n) {
         FX.parts.push({ type: 'coin', x, y, vx: Math.cos(a) * rnd(2, 6), vy: Math.sin(a) * rnd(3, 7), life: 999, max: 999, age: -i * 2, size: rnd(7, 9), g: 0.25, tx: GW - 150, ty: 31 });
     }
 }
+// まどの 右下から ぱっと 右へ はじけて、右上の おかねへ すいこまれる
+function fxHome(x, y, n, type) {
+    for (let i = 0; i < n; i++) {
+        const a = rnd(-Math.PI * 0.55, -Math.PI * 0.05);
+        FX.parts.push({ type, home: true, x, y, vx: Math.cos(a) * rnd(3, 7), vy: Math.sin(a) * rnd(3, 6), life: 999, max: 999, age: -i * 2,
+            size: type === 'coin' ? rnd(7, 9) : rnd(8, 11), col: ["#fff3b0", "#ffd54f", "#ffffff"][i % 3], rot: rnd(0, 6), vr: 0.2, g: 0.12, tx: GW - 150, ty: 31 });
+    }
+}
 function updateFx() {
     FX.parts = FX.parts.filter(p => {
-        if (p.type === 'coin') {
-            p.age++;
+        if (p.type === 'coin' || p.home) {
+            p.age++; if (p.rot !== undefined) p.rot += p.vr || 0;
             if (p.age < 0) return true;
             if (p.age < 16) { p.x += p.vx; p.y += p.vy; p.vy += p.g; return true; }
             const k = Math.min(1, (p.age - 16) / 22);
@@ -1724,6 +1755,7 @@ function updateFx() {
     if (FX.goldPulse > 0) FX.goldPulse--;
     // かったときの 紙ふぶき / いずみの ひかりの つぶ
     if (gameState.scene === SCENES.BATTLE && gameState.battle.phase === 'winWait' && FX.parts.length < 160) {
+        if (Math.random() < 0.5) { const [hx] = heroCenter(); fxBurst(hx + rnd(-110, 110), BP.groundY - rnd(0, 30), { n: 1, type: 'dot', colors: ["#fff3b0", "#ffd54f"], speed: 1.6, dir: -Math.PI / 2, spread: 0.2, g: -0.03, life: 80, size: 4, drag: 0.99 }); }
         fxBurst(rnd(0, GW), -10, { n: 1, type: 'confetti', colors: ["#ffd54f", "#ff7043", "#66bb6a", "#42a5f5", "#ab47bc", "#fff"], speed: 2, dir: Math.PI / 2, spread: 0.6, g: 0.05, life: 160, size: 6, drag: 0.99 });
     }
     if (gameState.scene === SCENES.FOUNTAIN && Math.random() < 0.5) {
@@ -1763,7 +1795,8 @@ function drawFx() {
             ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 2, 0, Math.PI * 2); ctx.fill();
         } else if (p.type === 'star') {
             ctx.globalAlpha = Math.min(1, k * 1.5); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
-            const r = p.size * (0.6 + 0.4 * Math.sin(p.life * 0.5));
+            if (p.home && p.age < 0) { ctx.restore(); return; }
+            const r = p.size * (0.6 + 0.4 * Math.sin((p.home ? p.age : p.life) * 0.5));
             ctx.fillStyle = p.col; ctx.beginPath();
             for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.3 : r; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
             ctx.closePath(); ctx.fill();
@@ -2524,7 +2557,20 @@ function drawFruitBadge(type, cx, cy, muted) {
         ctx.fillStyle = "#fff"; ctx.beginPath();
         ctx.moveTo(cx, cy + 8); ctx.bezierCurveTo(cx - 12, cy - 1, cx - 7, cy - 11, cx, cy - 4); ctx.bezierCurveTo(cx + 7, cy - 11, cx + 12, cy - 1, cx, cy + 8);
         ctx.fill(); ctx.restore();
-    } else if (type === 'ATK') drawItemIcon({ name: "鋼鉄の剣" }, 'w', cx, cy, 24, muted);
+    } else if (type === 'ATK') {
+        // 白い 剣(はばの ひろい 刃) + 赤い 上むき 矢じるし(ぼうぎょアップと 同じ 形)
+        ctx.save(); if (muted) ctx.globalAlpha = 0.45;
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 12); ctx.lineTo(cx + 6, cy - 6); ctx.lineTo(cx + 6, cy + 4); ctx.lineTo(cx - 6, cy + 4); ctx.lineTo(cx - 6, cy - 6); ctx.closePath(); ctx.fill();
+        ctx.fillRect(cx - 9, cy + 4, 18, 3);
+        ctx.fillRect(cx - 2, cy + 7, 4, 5);
+        ctx.beginPath(); ctx.arc(cx, cy + 12.5, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = shadeColor(FRUIT_COLOR.ATK, -0.2);
+        ctx.beginPath(); ctx.moveTo(cx, cy - 8); ctx.lineTo(cx + 4, cy - 3); ctx.lineTo(cx + 1.6, cy - 3); ctx.lineTo(cx + 1.6, cy + 2);
+        ctx.lineTo(cx - 1.6, cy + 2); ctx.lineTo(cx - 1.6, cy - 3); ctx.lineTo(cx - 4, cy - 3); ctx.closePath(); ctx.fill();
+        ctx.restore();
+    }
     else if (type === 'DEF') {
         // 白い 盾 + 青い 上むき 矢じるし
         ctx.save(); if (muted) ctx.globalAlpha = 0.45;
@@ -2746,26 +2792,56 @@ function drawBattle() {
     });
 
     if (b.phase === 'winWait') {
-        // しょうり: 光の すじが まわる + 帯
+        // しょうり: 勇者に 天から 光の はしら + リボンの 帯(光が はしる) + きらきら
         const cy = 330;
-        ctx.save();
-        ctx.translate(GW / 2, cy); ctx.rotate(tNow * 0.4);
-        ctx.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < 14; i++) {
-            ctx.rotate(Math.PI * 2 / 14);
-            ctx.fillStyle = "rgba(255,220,120,0.10)";
-            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(700, -60); ctx.lineTo(700, 60); ctx.closePath(); ctx.fill();
+        {
+            const [hx] = heroCenter();
+            const pw = 150 + 12 * Math.sin(tNow * 3);
+            ctx.save(); ctx.globalCompositeOperation = 'lighter';
+            const pg = ctx.createLinearGradient(hx - pw, 0, hx + pw, 0);
+            pg.addColorStop(0, "rgba(255,220,120,0)"); pg.addColorStop(0.5, "rgba(255,230,150,0.28)"); pg.addColorStop(1, "rgba(255,220,120,0)");
+            ctx.fillStyle = pg; ctx.fillRect(hx - pw, 0, pw * 2, BP.groundY);
+            const fg = ctx.createRadialGradient(hx, BP.groundY - 6, 0, hx, BP.groundY - 6, 190);
+            fg.addColorStop(0, "rgba(255,225,140,0.45)"); fg.addColorStop(1, "rgba(255,225,140,0)");
+            ctx.fillStyle = fg; ctx.save(); ctx.translate(hx, BP.groundY - 6); ctx.scale(1, 0.25); ctx.beginPath(); ctx.arc(0, 0, 190, 0, Math.PI * 2); ctx.restore(); ctx.fill();
+            ctx.restore();
         }
+        // リボン
+        const RW = 640, RH = 120, rx = GW / 2 - RW / 2, ry = cy - 78;
+        const ribbon = (x0, x1, notch) => {
+            ctx.beginPath(); ctx.moveTo(x0, ry + 14); ctx.lineTo(x1, ry + 14); ctx.lineTo(x1 + notch, ry + 14 + RH / 2 - 14); ctx.lineTo(x1, ry + RH - 14); ctx.lineTo(x0, ry + RH - 14); ctx.closePath();
+        };
+        ctx.save();
+        ctx.fillStyle = "#7a2418"; ribbon(rx - 10, rx - 70, 26); ctx.fill(); ribbon(rx + RW + 10, rx + RW + 70, -26); ctx.fill();
+        const rg = ctx.createLinearGradient(0, ry, 0, ry + RH);
+        rg.addColorStop(0, "#d2452f"); rg.addColorStop(0.5, "#a8301f"); rg.addColorStop(1, "#7f2216");
+        ctx.shadowColor = "rgba(0,0,0,0.5)"; ctx.shadowBlur = 14; ctx.shadowOffsetY = 6;
+        ctx.fillStyle = rg; rrPath(rx, ry, RW, RH, 16); ctx.fill();
+        ctx.shadowColor = "transparent";
+        ctx.lineWidth = 4; ctx.strokeStyle = "#f2c94c"; rrPath(rx + 6, ry + 6, RW - 12, RH - 12, 12); ctx.stroke();
+        // 光が 左から 右へ はしる
+        ctx.save(); rrPath(rx, ry, RW, RH, 16); ctx.clip();
+        const sx = rx - 200 + ((tNow * 420) % (RW + 600));
+        const sg = ctx.createLinearGradient(sx - 80, 0, sx + 80, 0);
+        sg.addColorStop(0, "rgba(255,255,255,0)"); sg.addColorStop(0.5, "rgba(255,255,255,0.28)"); sg.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = sg; ctx.fillRect(sx - 80, ry, 160, RH);
         ctx.restore();
-        const g = ctx.createLinearGradient(0, cy - 90, 0, cy + 90);
-        g.addColorStop(0, "rgba(60,40,10,0)"); g.addColorStop(0.2, "rgba(60,40,10,0.85)");
-        g.addColorStop(0.8, "rgba(60,40,10,0.85)"); g.addColorStop(1, "rgba(60,40,10,0)");
-        ctx.fillStyle = g; ctx.fillRect(0, cy - 90, GW, 180);
+        ctx.restore();
+        // きらきら(4本の 光)
+        const twinkle = (x, y, r, ph) => {
+            const s2 = Math.max(0, Math.sin(tNow * 3 + ph)); if (s2 <= 0.05) return;
+            ctx.save(); ctx.translate(x, y); ctx.globalAlpha = s2; ctx.fillStyle = "#fff6c8";
+            ctx.beginPath(); const rr = r * s2;
+            for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, d = i % 2 ? rr * 0.22 : rr; ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d); }
+            ctx.closePath(); ctx.fill(); ctx.restore();
+        };
+        twinkle(rx + 40, ry + 4, 22, 0); twinkle(rx + RW - 36, ry + RH - 6, 20, 1.7);
+        twinkle(rx + RW - 110, ry - 6, 14, 3.1); twinkle(rx + 120, ry + RH + 2, 14, 4.4);
         const sc = 1 + 0.04 * Math.sin(tNow * 4);
         ctx.save(); ctx.translate(GW / 2, cy - 10); ctx.scale(sc, sc);
-        drawText("しょうり！", 0, 0, 68, "#ffe36e", "center");
+        drawText("しょうり！", 0, 0, 64, "#ffe36e", "center");
         ctx.restore();
-        drawMcButton(GW / 2 - 100, cy + 18, 200, 48, "つぎへ (スペース)", BTN.main, "#fff");
+        drawMcButton(GW / 2 - 100, cy + 58, 200, 48, "つぎへ (スペース)", BTN.main, "#fff");
     }
 }
 
@@ -2783,13 +2859,13 @@ function drawEvent() {
     drawFloorBg(0.3);
     drawTopBar("", true);
 
+    // バトルと 同じ 地面・大きさで 立たせる(背景の ゆかに 足が つく)
     const img = monsterImages[gameState.event.type];
-    drawStanding(img, BP.ex, 600, 300, 0);
-    drawStanding(getHeroImg(), BP.px, 600, 300, 0);
+    if (gameState.event.type === 'Takara') drawTrimmed(img, BP.ex, BP.groundY, 200);
+    else drawStanding(img, BP.ex, BP.groundY, BP.pSize, 0);
+    drawStanding(getHeroImg(), BP.px, BP.groundY, BP.pSize, 0);
 
-    drawStatusBar();
-
-    drawMcWindow(GW / 2 - 380, 70, 760, 260, 0.93);
+    drawMcWindow(GW / 2 - 380, 70, 760, 230, 0.93);
     if (gameState.event.finished) {
         drawText(gameState.event.msg, GW / 2, 165, 30, "#fff", "center");
         drawMcButton(GW / 2 - 100, 220, 200, 50, "つぎへ", BTN.main);
@@ -3156,7 +3232,7 @@ canvas.addEventListener('mousedown', e => {
         if (x > GW / 2 - 70 && x < GW / 2 + 70 && y > 88 && y < 128) {
             gameState.battle.isFastForward = !gameState.battle.isFastForward;
         }
-        if (gameState.battle.phase === 'winWait' && x > GW / 2 - 100 && x < GW / 2 + 100 && y > 348 && y < 396) {
+        if (gameState.battle.phase === 'winWait' && x > GW / 2 - 100 && x < GW / 2 + 100 && y > 388 && y < 436) {
             checkEventTrigger();
         }
     }
@@ -3263,9 +3339,9 @@ function processEventChoice(id) {
     if (id !== 'no' && id !== 'open') {
         // かじや=火花 / ようせい=ひかりの つぶ
         const smith = gameState.event.type === 'Kajiya';
-        fxBurst(BP.ex, 470, smith ? { n: 34, colors: ["#fff3b0", "#ffb74d", "#ff7043"], speed: 11, size: 4, life: 30, g: 0.3 }
+        fxBurst(BP.ex, BP.groundY - 190, smith ? { n: 34, colors: ["#fff3b0", "#ffb74d", "#ff7043"], speed: 11, size: 4, life: 30, g: 0.3 }
                                   : { n: 26, type: 'star', colors: ["#ffffff", "#b9f6ff", "#f8bbd0"], speed: 6, size: 8, life: 50, g: -0.04 });
-        fxRing(BP.px, 450, smith ? "#ffb74d" : "#b9f6ff", 20, 160, 28, 8);
+        fxRing(BP.px, BP.groundY - 170, smith ? "#ffb74d" : "#b9f6ff", 20, 160, 28, 8);
     }
     
     if (id === 'no') {
@@ -3312,7 +3388,7 @@ function processEventChoice(id) {
             const money = gameState.currentFloor * 300;
             gameState.player.gold += money;
             gameState.event.msg = `${money} G てにいれた！`;
-            fxCoins(BP.ex, 470, 16); fxBurst(BP.ex, 470, { n: 20, type: 'star', colors: ["#fff3b0", "#ffd54f"], speed: 8, size: 8, life: 34, g: 0.06 });
+            fxCoins(BP.ex, BP.groundY - 110, 16); fxBurst(BP.ex, BP.groundY - 110, { n: 20, type: 'star', colors: ["#fff3b0", "#ffd54f"], speed: 8, size: 8, life: 34, g: 0.06 });
         } else {
             const dmg = Math.floor(gameState.player.maxHp / 2);
             gameState.player.hp -= dmg;
