@@ -591,14 +591,13 @@ class TypingEngine {
             gameState.typingScore += gainedGold;
             gameState.typing.roundGold = (gameState.typing.roundGold || 0) + gainedGold;
             if (gainedGold > 0) (gameState.typing.pops = gameState.typing.pops || []).push({ text: `+${gainedGold} G`, t0: performance.now() });
-            // エフェクトは 文字に かぶらないよう、まどの 右下から 出て 右上の おかねへ とんでいく
+            // エフェクトは 文字より 上(まどの 上の ふち)から 出す。星は 上むきに はじけ、コインは 右上の おかねへ
             {
-                const [wx, wy, ww, wh] = typingLayout().w;
-                const ox = wx + ww - 24, oy = wy + wh - 18;
-                fxBurst(ox, oy, { n: 14, type: 'spark', colors: ["#fff3b0", "#ffd54f", "#ffffff"], speed: 8, size: 3, life: 18, g: 0.1, dir: -Math.PI / 4, spread: 1.1 });
-                fxHome(ox, oy, 6, 'star');
-                gameState.typing.winGlow = 1;
-                if (gainedGold > 0) fxHome(ox, oy, Math.min(10, 2 + Math.floor(n / 2)), 'coin');
+                const [wx, wy, ww] = typingLayout().w;
+                const ox = wx + ww / 2, oy = wy + 6;
+                fxBurst(ox, oy, { n: 22, type: 'star', colors: ["#fff3b0", "#ffd54f", "#ffffff"], speed: 8, size: 8, life: 34, g: -0.02, jx: 160, dir: -Math.PI / 2, spread: 1.2 });
+                fxRing(ox, oy, "#ffe36e", 16, 70, 22, 7);
+                if (gainedGold > 0) fxCoins(ox, oy, Math.min(10, 2 + Math.floor(n / 2)));
             }
             this.nextWord();
         }
@@ -792,6 +791,12 @@ function refreshShop() {
     }
 }
 
+// バトルの はやさ: 0=ふつう 1=はやい 2=ばくそく(前の 版の isFastForward も 読む)
+function battleSpeed() {
+    const b = gameState.battle;
+    if (b.speed === undefined) b.speed = b.isFastForward ? 1 : 0;
+    return b.speed;
+}
 function setupEnemy() {
     const n = gameState.currentFloor;
     const isBoss = (n % 10 === 0);
@@ -855,9 +860,9 @@ function updateBattle() {
 
     gameState.battle.timer++;
     
-    const isFast = gameState.battle.isFastForward;
-    const turnWait = isFast ? 20 : 90;
-    const resultWait = isFast ? 30 : 120;
+    const isFast = battleSpeed() > 0;
+    const turnWait = [90, 20, 8][battleSpeed()];
+    const resultWait = [120, 30, 12][battleSpeed()];
 
     const px = BP.px;
     const ex = BP.ex;
@@ -2769,8 +2774,8 @@ function drawBattle() {
     hpPanel(20, gameState.player.name || "勇者", gameState.player.hp, gameState.player.maxHp, "#9be37f", "#3f9a35", 'left', true);
     if (e) hpPanel(GW - 360, e.name, e.hp, e.maxHp, "#ffd54f", "#e08a00", 'right', false);
 
-    const spdText = b.isFastForward ? ">> はやい" : "> ふつう";
-    drawMcButton(GW / 2 - 70, 88, 140, 40, spdText, b.isFastForward ? BTN.gold : BTN.wood);
+    const sp = battleSpeed();
+    drawMcButton(GW / 2 - 70, 88, 140, 40, ["> ふつう", ">> はやい", ">>> ばくそく"][sp], [BTN.wood, BTN.gold, BTN.main][sp]);
 
     // ダメージの 数字: 出たときに ぽんと 大きくなって 上へ
     b.floatingTexts.forEach(t => {
@@ -3231,7 +3236,8 @@ canvas.addEventListener('mousedown', e => {
             return;
         }
         if (x > GW / 2 - 70 && x < GW / 2 + 70 && y > 88 && y < 128) {
-            gameState.battle.isFastForward = !gameState.battle.isFastForward;
+            gameState.battle.speed = (battleSpeed() + 1) % 3;
+            gameState.battle.isFastForward = gameState.battle.speed > 0;
         }
         if (gameState.battle.phase === 'winWait' && x > GW / 2 - 100 && x < GW / 2 + 100 && y > 388 && y < 436) {
             checkEventTrigger();
