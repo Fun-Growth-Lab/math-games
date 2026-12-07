@@ -590,9 +590,9 @@ class TypingEngine {
             gameState.typingScore += gainedGold;
             gameState.typing.roundGold = (gameState.typing.roundGold || 0) + gainedGold;
             if (gainedGold > 0) (gameState.typing.pops = gameState.typing.pops || []).push({ text: `+${gainedGold} G`, t0: performance.now() });
-            fxBurst(GW / 2, 255, { n: 22, type: 'star', colors: ["#fff3b0", "#ffd54f", "#ffffff"], speed: 8, size: 8, life: 34, g: 0.08, jx: 120 });
-            fxRing(GW / 2, 255, "#ffe36e", 30, 260, 22, 8);
-            if (gainedGold > 0) fxCoins(GW / 2, 255, Math.min(10, 2 + Math.floor(n / 2)));
+            fxBurst(GW / 2, typingLayout().kanaY - 20, { n: 22, type: 'star', colors: ["#fff3b0", "#ffd54f", "#ffffff"], speed: 8, size: 8, life: 34, g: 0.08, jx: 120 });
+            fxRing(GW / 2, typingLayout().kanaY - 20, "#ffe36e", 30, 260, 22, 8);
+            if (gainedGold > 0) fxCoins(GW / 2, typingLayout().kanaY - 20, Math.min(10, 2 + Math.floor(n / 2)));
             this.nextWord();
         }
     }
@@ -2293,6 +2293,19 @@ function useSpell() {
     SFX.play('click');
 }
 
+// タイピング画面の 配置(ローマ字表を 開くと 上に つめる)
+function typingLayout() {
+    if (gameState.typing && gameState.typing.showTable) {
+        return { w: [200, 86, 880, 224], big: false, kanaY: 186, kanaSpY: 174, spY: 222, typY: 276, kana: 64, typ: 42,
+            btn: [[300, 324, 200, 46], [520, 324, 220, 46], [760, 324, 200, 46]],
+            gold: [980, 324, 200, 46], table: [110, 388, 1060, 316] };
+    }
+    return { w: [150, 116, 980, 324], big: true, kanaY: 262, kanaSpY: 244, spY: 300, typY: 380, kana: 84, typ: 52,
+        btn: [[310, 470, 200, 58], [530, 470, 220, 58], [770, 470, 200, 58]],
+        gold: [520, 560, 240, 96], table: null };
+}
+function inR(x, y, r) { return x > r[0] && x < r[0] + r[2] && y > r[1] && y < r[1] + r[3]; }
+
 function drawTyping() {
     // タイピング中は 絵を 出さない(黒い 画面)
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, GW, GH);
@@ -2317,52 +2330,63 @@ function drawTyping() {
 
     // ことばの まど(まちがえると 少し ゆれる)
     const sh = gameState.typing.shake || 0;
-    const WX = 220 + Math.sin(sh * 2.2) * sh * 0.9, WY = 150, WW = 840, WH = 220;
+    const L = typingLayout();
+    const WX = L.w[0] + Math.sin(sh * 2.2) * sh * 0.9, WY = L.w[1], WW = L.w[2], WH = L.w[3];
+    const midY = WY + WH / 2;
     drawMcWindow(WX, WY, WW, WH);
     const mx = WX + WW / 2;
 
     if (gameState.typing.isWaitingForStart) {
         const a = 0.65 + 0.35 * Math.sin(performance.now() / 300);
         ctx.save(); ctx.globalAlpha = a;
-        drawText("スペースキーで スタート", mx, 272, 40, "#7dff7d", "center");
+        drawText("スペースキーで スタート", mx, midY + 16, L.big ? 48 : 40, "#7dff7d", "center");
         ctx.restore();
     } else if (gameState.typing.isPaused) {
-        drawText("ていし中", mx, 272, 40, "#ffb74d", "center");
+        drawText("ていし中", mx, midY + 16, L.big ? 48 : 40, "#ffb74d", "center");
     } else {
         const target = typingEngine.targetKana;
         const sp = gameState.typing.spellShown;
-        drawText(target, mx, sp ? 238 : 250, 64, "#fff", "center", "sans-serif");
+        drawText(target, mx, sp ? L.kanaSpY : L.kanaY, L.kana, "#fff", "center", "sans-serif");
         if (sp) {
-            ctx.font = "bold 30px sans-serif"; ctx.textAlign = "center";
+            ctx.font = `bold ${L.big ? 36 : 30}px sans-serif`; ctx.textAlign = "center";
             ctx.fillStyle = "#8fd3ff";
-            ctx.fillText(wordSpelling(target), mx, 286);
+            ctx.fillText(wordSpelling(target), mx, L.spY);
         }
         const typedLog = gameState.typing.typedLog;
         const buffer = gameState.typing.inputBuffer;
-        ctx.font = "bold 42px sans-serif";
+        ctx.font = `bold ${L.typ}px sans-serif`;
         const totalW = ctx.measureText(typedLog + buffer).width;
         const startX = mx - (totalW / 2);
         ctx.textAlign = "left";
         ctx.fillStyle = "#a89a88";
-        ctx.fillText(typedLog, startX, 342);
+        ctx.fillText(typedLog, startX, L.typY);
         ctx.fillStyle = "#ffe36e";
-        ctx.fillText(buffer, startX + ctx.measureText(typedLog).width, 342);
+        ctx.fillText(buffer, startX + ctx.measureText(typedLog).width, L.typY);
     }
 
     const paused = gameState.typing.isPaused;
-    drawMcButton(380, 395, 160, 42, paused ? "スタート" : "ストップ", paused ? BTN.main : BTN.wood);
-    drawMcButton(550, 395, 180, 42, gameState.typing.showTable ? "表を閉じる" : "ローマ字表", BTN.wood);
-    drawMcButton(740, 395, 160, 42, "スペル -5秒", BTN.teal, "#fff", canUseSpell());
+    const [b1, b2, b3] = L.btn;
+    drawMcButton(...b1, paused ? "スタート" : "ストップ", paused ? BTN.main : BTN.wood);
+    drawMcButton(...b2, gameState.typing.showTable ? "表を閉じる" : "ローマ字表", BTN.wood);
+    drawMcButton(...b3, "スペル -5秒", BTN.teal, "#fff", canUseSpell());
 
     // このタイピングで かせいだ おかね
     const rg = gameState.typing.roundGold || 0;
     ctx.save();
-    ctx.fillStyle = "rgba(20,13,7,0.75)"; rrPath(540, 462, 200, 64, 14); ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = "rgba(232,193,90,0.7)"; rrPath(540, 462, 200, 64, 14); ctx.stroke();
+    const [gx, gy, gw, gh] = L.gold;
+    ctx.fillStyle = "rgba(20,13,7,0.75)"; rrPath(gx, gy, gw, gh, 14); ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = "rgba(232,193,90,0.7)"; rrPath(gx, gy, gw, gh, 14); ctx.stroke();
     ctx.restore();
-    drawText("こんかい", GW / 2, 486, 16, "#e8dcc6", "center");
-    drawCoin(GW / 2 - textWidth(`${rg} G`, 28) / 2 - 16, 506, 10);
-    drawText(`${rg} G`, GW / 2 + 6, 516, 28, "#ffe36e", "center");
+    const gcx = gx + gw / 2;
+    if (L.big) {
+        drawText("こんかい", gcx, gy + 30, 20, "#e8dcc6", "center");
+        drawCoin(gcx - textWidth(`${rg} G`, 38) / 2 - 20, gy + 64, 13);
+        drawText(`${rg} G`, gcx + 8, gy + 78, 38, "#ffe36e", "center");
+    } else {
+        drawText("こんかい", gx + 16, gy + gh / 2 + 6, 15, "#e8dcc6", "left");
+        drawCoin(gx + gw - 26 - textWidth(`${rg} G`, 24), gy + gh / 2 - 2, 9);
+        drawText(`${rg} G`, gx + gw - 14, gy + gh / 2 + 8, 24, "#ffe36e", "right");
+    }
 
     // 「+40 G」が 所持金の 下から ふわっと 出る
     const now = performance.now();
@@ -2375,7 +2399,8 @@ function drawTyping() {
     });
 
     if (gameState.typing.showTable) {
-        drawMcWindow(110, 460, 1060, 246);
+        const [tx, ty, tw, th] = L.table;
+        drawMcWindow(tx, ty, tw, th);
         const leftColX = 400;
         const rightColX = 880;
         let col1, col2;
@@ -2410,11 +2435,11 @@ function drawTyping() {
                 "っ (子音2回 kka/ssa...) じぇ je"
             ];
         }
-        col1.forEach((row, i) => drawText(row, leftColX, 512 + i * 32, 21, "#fff", "center"));
-        col2.forEach((row, i) => drawText(row, rightColX, 512 + i * 32, 21, "#fff", "center"));
-        drawText(`${gameState.typing.tablePage + 1} / 2`, GW / 2, 690, 16, "#cdbfae", "center");
-        drawMcButton(126, 486, 48, 196, "<", BTN.row, "#fff");
-        drawMcButton(1106, 486, 48, 196, ">", BTN.row, "#fff");
+        col1.forEach((row, i) => drawText(row, leftColX, ty + 62 + i * 44, 24, "#fff", "center"));
+        col2.forEach((row, i) => drawText(row, rightColX, ty + 62 + i * 44, 24, "#fff", "center"));
+        drawText(`${gameState.typing.tablePage + 1} / 2`, GW / 2, ty + th - 16, 16, "#cdbfae", "center");
+        drawMcButton(tx + 16, ty + 26, 48, th - 64, "<", BTN.row, "#fff");
+        drawMcButton(tx + tw - 64, ty + 26, 48, th - 64, ">", BTN.row, "#fff");
     }
 
     if (!gameState.typing.isPaused && urgent) {
@@ -3022,17 +3047,18 @@ canvas.addEventListener('mousedown', e => {
         startCollectionInput(x, y);
     }
     else if (gameState.scene === SCENES.TYPING) {
-        if (gameState.typing.isWaitingForStart && x > 220 && x < 1060 && y > 150 && y < 370) {
+        const TLy = typingLayout();
+        if (gameState.typing.isWaitingForStart && inR(x, y, TLy.w)) {
             typingEngine.start();
             return;
         }
-        if (x > 380 && x < 540 && y > 395 && y < 437) {
+        if (inR(x, y, TLy.btn[0])) {
             gameState.typing.isPaused = !gameState.typing.isPaused;
         }
-        if (x > 550 && x < 730 && y > 395 && y < 437) {
+        if (inR(x, y, TLy.btn[1])) {
             gameState.typing.showTable = !gameState.typing.showTable;
         }
-        if (x > 740 && x < 900 && y > 395 && y < 437) useSpell();
+        if (inR(x, y, TLy.btn[2])) useSpell();
         
         if (x > 630 && x < 790 && y > 340 && y < 380) {
             // ★重要: ユーザー自身のメールアドレスに書き換えてください
@@ -3047,10 +3073,11 @@ canvas.addEventListener('mousedown', e => {
         }
 
         if (gameState.typing.showTable) {
-            if (x > 126 && x < 174 && y > 486 && y < 682) {
+            const T = TLy.table;
+            if (T && x > T[0] + 16 && x < T[0] + 64 && y > T[1] + 26 && y < T[1] + T[3] - 38) {
                 gameState.typing.tablePage = (gameState.typing.tablePage === 1) ? 0 : 1;
             }
-            if (x > 1106 && x < 1154 && y > 486 && y < 682) {  
+            if (T && x > T[0] + T[2] - 64 && x < T[0] + T[2] - 16 && y > T[1] + 26 && y < T[1] + T[3] - 38) {  
                 gameState.typing.tablePage = (gameState.typing.tablePage === 0) ? 1 : 0;
             }
         }
@@ -3368,9 +3395,9 @@ function startTutorial() {
     checkEventTrigger = function () {};
     const cv = (x, y, w, h) => ({ sel: '#gameCanvas', rect: [x, y, w, h], of: [GW, GH], pad: 6 });
     const barR = () => cv(0, 0, GW, 60);
-    const wordR = () => cv(220, 150, 840, 220);
+    const wordR = () => cv(...typingLayout().w);
     const goldR = () => cv(GW - 220, 8, 210, 44);
-    const btnsR = () => cv(380, 395, 520, 42);
+    const btnsR = () => { const b = typingLayout().btn; return cv(b[0][0], b[0][1], b[2][0] + b[2][2] - b[0][0], b[0][3]); };
     const weaponsR = () => cv(SHOP_ITEM_X, SHOP_W_Y - 14, SHOP_ITEM_W, 4 * SHOP_ITEM_GAP + 4);
     const armorsR = () => cv(SHOP_ITEM_X, SHOP_A_Y - 14, SHOP_ITEM_W, 4 * SHOP_ITEM_GAP + 4);
     const freeR = () => cv(SHOP_COL_X, SHOP_W_Y, SHOP_COL_W, 42);
