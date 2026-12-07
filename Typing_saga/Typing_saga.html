@@ -49,8 +49,8 @@
             position: absolute;
             top: 0;
             left: 0;
-            width: 960px;
-            height: 640px;
+            width: 1280px;
+            height: 720px;
             box-shadow: 0 0 0 4px #555, 0 10px 20px rgba(0,0,0,0.5);
             background-color: #111;
             transform-origin: center center;
@@ -140,10 +140,10 @@
 </script>
 
 <div id="game-container">
-    <canvas id="gameCanvas" width="960" height="640"></canvas>
+    <canvas id="gameCanvas" width="1280" height="720"></canvas>
     
     <input type="text" id="name-text-input" maxlength="12" autocomplete="off"
-        style="display:none; position:absolute; left:330px; top:100px; width:300px; height:50px;
+        style="display:none; position:absolute; left:490px; top:140px; width:300px; height:50px;
         font-size:24px; text-align:center; z-index:50; font-family:'M PLUS Rounded 1c', sans-serif; font-weight:800;
         background:#2a1d12; color:#fff3d6; border:3px solid #c9a24a; border-radius:10px; box-sizing:border-box; outline:none;">
 </div>
@@ -162,7 +162,7 @@ let auth = null;
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 // ゲームの座標は いつも 960x640。キャンバスの中身は 画面の大きさ×dpr で 細かく描く(絵のふちが ギザギザにならない)
-const GW = 960, GH = 640;
+const GW = 1280, GH = 720;
 let RES = 1;
 function setCanvasRes(k) {
     k = Math.max(1, Math.min(2, Math.round(k * 4) / 4));
@@ -246,6 +246,7 @@ const titleBgImage = createImage("images/title.webp");
 const typingBgImage = createImage("images/tiping.webp");
 const shopBgImage = createImage("images/shop.webp");
 const rankingBgImage = createImage("images/ranking.webp"); 
+const frameImage = createImage("images/frame.webp");   // ルーンの 枠(まん中は すきとおり) 
 
 // キャラクター画像(主人公の姿。Hero_1〜Hero_N.webp)
 const HERO_COUNT = 8;
@@ -589,6 +590,9 @@ class TypingEngine {
             gameState.typingScore += gainedGold;
             gameState.typing.roundGold = (gameState.typing.roundGold || 0) + gainedGold;
             if (gainedGold > 0) (gameState.typing.pops = gameState.typing.pops || []).push({ text: `+${gainedGold} G`, t0: performance.now() });
+            fxBurst(GW / 2, 255, { n: 22, type: 'star', colors: ["#fff3b0", "#ffd54f", "#ffffff"], speed: 8, size: 8, life: 34, g: 0.08, jx: 120 });
+            fxRing(GW / 2, 255, "#ffe36e", 30, 260, 22, 8);
+            if (gainedGold > 0) fxCoins(GW / 2, 255, Math.min(10, 2 + Math.floor(n / 2)));
             this.nextWord();
         }
     }
@@ -603,7 +607,7 @@ class TypingEngine {
         if (!live || key.length !== 1) return;
         if (w !== this.targetKana) SFX.play('correct');
         else if (this.typedKana !== t || gameState.typing.inputBuffer !== b) SFX.play('select');
-        else SFX.play('miss');
+        else { SFX.play('miss'); gameState.typing.shake = 10; }
     };
 }
 const typingEngine = new TypingEngine();
@@ -618,6 +622,7 @@ function update() {
             if (sn) SFX.play(sn);
         }
         _sfxScene = gameState.scene; _sfxTitleState = gameState.titleState;
+        FX.parts = FX.parts.filter(q => q.type === 'coin'); FX.rings = []; FX.slashes = [];
     } else if (gameState.scene === SCENES.TITLE && gameState.titleState !== _sfxTitleState) {
         SFX.play(gameState.titleState === 0 ? 'back' : 'click');
         _sfxTitleState = gameState.titleState;
@@ -633,6 +638,9 @@ function update() {
     if (gameState.battle.shake < 0.5) gameState.battle.shake = 0;
     if (gameState.battle.flash > 0) gameState.battle.flash -= 0.1;
     ['pLunge', 'eLunge', 'pHit', 'eHit'].forEach(k => { if (gameState.battle[k] > 0) gameState.battle[k]--; });
+    if (gameState.battle.enemyDie > 0 && gameState.battle.enemyDie < 60) gameState.battle.enemyDie++;
+    if (gameState.typing.shake > 0) gameState.typing.shake--;
+    updateFx();
 
     switch (gameState.scene) {
         case SCENES.TYPING:
@@ -832,6 +840,7 @@ function setupEnemy() {
     // 演出用(とびだす・ゆれる)のカウンタ
     gameState.battle.pLunge = 0; gameState.battle.eLunge = 0;
     gameState.battle.pHit = 0; gameState.battle.eHit = 0;
+    gameState.battle.enemyDie = 0;
 }
 
 function updateBattle() {
@@ -843,11 +852,11 @@ function updateBattle() {
     const turnWait = isFast ? 20 : 90;
     const resultWait = isFast ? 30 : 120;
 
-    const px = 200; 
-    const ex = 760; 
-    const groundY = 580; 
-    const pSize = 300; 
-    let eSize = 300 * (gameState.enemy ? gameState.enemy.scale : 1.0);
+    const px = BP.px;
+    const ex = BP.ex;
+    const groundY = BP.groundY;
+    const pSize = BP.pSize;
+    let eSize = Math.min(BP.pSize * (gameState.enemy ? gameState.enemy.scale : 1.0), 680);
 
     if (gameState.battle.phase === 'start') {
         if (gameState.battle.timer >= 30) {
@@ -872,7 +881,7 @@ function updateBattle() {
             gameState.battle.pLunge = 14;
 
             if (!isHit) {
-                spawnFloatingText("MISS", ex, groundY - eSize/1.5, "#aaa", false); SFX.play('miss');
+                spawnFloatingText("MISS", ex, groundY - eSize/1.5, "#aaa", false); SFX.play('miss'); fxMiss();
             } else {
                 const totalAtk = p.atk * wAtkVal;
                 const enemyDef = gameState.enemy.def;
@@ -889,10 +898,12 @@ function updateBattle() {
                 if (isCrit) spawnFloatingText("かいしん！", ex, groundY - eSize/1.5 - 70, "#ffd54f", false, 70);
                 gameState.battle.shake = isCrit ? 18 : 10;
                 gameState.battle.eHit = 14;
+                fxHitEnemy(isCrit);
             }
             
             if (gameState.enemy.hp <= 0) {
                 gameState.battle.phase = 'win'; setTimeout(() => SFX.play('clearstage'), 300);
+                gameState.battle.enemyDie = 1; fxEnemyDefeat();
                 
                 if (gameState.enemy.isBoss) {
                     const f = gameState.currentFloor;
@@ -901,7 +912,8 @@ function updateBattle() {
                     if (!((d === 0 && f === 10) || (d === 1 && f === 20))) {
                         const bonus = f * 200;
                         gameState.player.gold += bonus;
-                        spawnFloatingText(`${bonus}Gてにいれた`, 480, 320, "#ffeb3b", true, 120);
+                        spawnFloatingText(`${bonus}Gてにいれた`, GW / 2, 330, "#ffeb3b", true, 120);
+                        { const [cx, cy] = enemyCenter(); fxCoins(cx, cy, 14); }
                     }
                 }
             } else {
@@ -941,10 +953,11 @@ function updateBattle() {
                 spawnFloatingText(dmg, px, groundY - pSize/1.2, "#ff5555", true);
                 gameState.battle.flash = 0.5;
                 gameState.battle.pHit = 14;
+                fxHitPlayer(isHalfGuard);
             }
 
             if (isFullGuard) {
-                spawnFloatingText("PERFECT!", px, groundY - pSize/1.2, "#ffff55", true); SFX.play('guard');
+                spawnFloatingText("PERFECT!", px, groundY - pSize/1.2, "#ffff55", true); SFX.play('guard'); fxPerfect();
             }
             
             if (p.hp <= 0) {
@@ -1205,6 +1218,7 @@ function saveAdventurers() {
 // --- Drawing Helpers ---
 // 見た目の共通部品(木と金のファンタジー調)。ボタン・窓・文字・上のバーは ぜんぶ ここを通す
 const GOLD = "#e8c15a";
+const BTN = { main: "#c4502f", wood: "#6d5644", back: "#4e4038", gold: "#b8862a", teal: "#2b8a8f", row: "#5a4636" };
 function rrPath(x, y, w, h, r) {
     r = Math.max(0, Math.min(r, w / 2, h / 2));
     ctx.beginPath();
@@ -1228,7 +1242,15 @@ function shadeColor(c, amt) {
 // マウスの位置(ゲーム画面の座標)。タッチのときは type='touch' になり、ホバーの見た目は出さない
 const pointer = { x: -1, y: -1, type: 'mouse' };
 function isHover(x, y, w, h) {
-    return pointer.type === 'mouse' && pointer.x >= x && pointer.x <= x + w && pointer.y >= y && pointer.y <= y + h;
+    const px = pointer.x - _ox, py = pointer.y - _oy;
+    return pointer.type === 'mouse' && px >= x && px <= x + w && py >= y && py <= y + h;
+}
+// 960x640 の ころに 作った まどは、まん中に ずらして かく(CX, CY)。ずらしている あいだは _ox/_oy に ためる
+const CX = 160, CY = 40;
+let _ox = 0, _oy = 0;
+function withOffset(ox, oy, fn) {
+    ctx.save(); ctx.translate(ox, oy); _ox += ox; _oy += oy;
+    try { fn(); } finally { _ox -= ox; _oy -= oy; ctx.restore(); }
 }
 
 function drawRect(x, y, w, h, color, borderColor = null) {
@@ -1336,11 +1358,11 @@ function getDiffText() {
 function drawTopBar(centerText, withHp) {
     const g = ctx.createLinearGradient(0, 0, 0, 60);
     g.addColorStop(0, "#3d2b1c"); g.addColorStop(1, "#22170e");
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 960, 60);
-    ctx.fillStyle = "#c9a24a"; ctx.fillRect(0, 58, 960, 2);
-    ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.fillRect(0, 60, 960, 4);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, GW, 60);
+    ctx.fillStyle = "#c9a24a"; ctx.fillRect(0, 58, GW, 2);
+    ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.fillRect(0, 60, GW, 4);
 
-    drawMcButton(10, 10, 120, 40, "タイトルへ", "#6d5644", "#fff");
+    drawMcButton(10, 10, 120, 40, "タイトルへ", BTN.back, "#fff");
 
     const fl = `${gameState.currentFloor}F`;
     const bw = textWidth(fl, 26) + textWidth(getDiffText(), 16) + 40;
@@ -1351,7 +1373,7 @@ function drawTopBar(centerText, withHp) {
     drawText(fl, 158, 40, 26, GOLD, "left");
     drawText(getDiffText(), 166 + textWidth(fl, 26), 38, 16, "#e8dcc6", "left");
 
-    if (centerText) drawText(centerText, 480, 42, 30, "#fff3d6", "center");
+    if (centerText) drawText(centerText, GW / 2, 42, 30, "#fff3d6", "center");
     if (withHp) {
         const p = gameState.player;
         const hx = 162 + bw;
@@ -1371,22 +1393,19 @@ function drawTopBar(centerText, withHp) {
     }
 
     const gs = `${gameState.player.gold}`;
-    drawText("G", 940, 40, 20, "#ffe36e", "right");
-    drawText(gs, 920, 41, 26, "#ffe36e", "right");
-    drawCoin(920 - textWidth(gs, 26) - 18, 31, 11);
+    // おかねが ふえた/へった ときは 少し 大きく
+    const gk = 1 + Math.max(0, FX.goldPulse) * 0.025;
+    ctx.save(); ctx.translate(GW - 40, 31); ctx.scale(gk, gk); ctx.translate(-(GW - 40), -31);
+    drawText("G", GW - 20, 40, 20, "#ffe36e", "right");
+    drawText(gs, GW - 40, 41, 26, "#ffe36e", "right");
+    drawCoin(GW - 40 - textWidth(gs, 26) - 18, 31, 11);
+    ctx.restore();
 }
 
-function getHitStars(val) {
-    if (val >= 100) return "☆☆☆";
-    if (val >= 85) return "☆☆";
-    if (val >= 70) return "☆";
-    return ""; 
-}
-function getRateStars(val) {
-    if (val >= 30) return "☆☆☆";
-    if (val >= 20) return "☆☆";
-    if (val >= 10) return "☆";
-    return "ー";
+// 会・半・完: 10/20/30% → 1/2/3マス。命: 70/85/100% → 1/2/3マス
+function statLevel(key, v) {
+    if (key === '命') return v >= 100 ? 3 : v >= 85 ? 2 : v >= 70 ? 1 : 0;
+    return v >= 30 ? 3 : v >= 20 ? 2 : v >= 10 ? 1 : 0;
 }
 
 // その階の 背景(バトル・イベント・タイピングで共通)
@@ -1397,12 +1416,43 @@ function getFloorBg() {
     if (f >= 11 && f <= 19) return bgImages[2];
     return bgImages[3];
 }
+// 絵を すきまなく しきつめる(はみ出す 上下/左右は 切る)。src=[sx,sy,sw,sh] で 絵の 一部だけ 使える
+function drawCover(img, x, y, w, h, src, focusY = 0.5) {
+    if (!img || !img.complete || img.error || !img.naturalWidth) return false;
+    let [sx, sy, sw, sh] = src || [0, 0, img.naturalWidth, img.naturalHeight];
+    const k = Math.max(w / sw, h / sh), cw = w / k, ch = h / k;
+    sx += (sw - cw) / 2; sy += (sh - ch) * focusY;
+    ctx.drawImage(img, sx, sy, cw, ch, x, y, w, h);
+    return true;
+}
+// ルーンの 枠を 16:9 に 合わせる(すみは そのまま、へりだけ のばす)。いちど 作って とっておく
+let _frameCv = null;
+function drawFrame() {
+    if (!frameImage.complete || frameImage.error || !frameImage.naturalWidth) return;
+    if (!_frameCv) {
+        const c = document.createElement('canvas'); c.width = GW * 2; c.height = GH * 2;
+        const g = c.getContext('2d'); g.scale(2, 2); g.imageSmoothingQuality = 'high';
+        const W = frameImage.naturalWidth, H = frameImage.naturalHeight, C = 120;
+        const sx = [0, C, W - C, W], sy = [0, C, H - C, H], dx = [0, C, GW - C, GW], dy = [0, C, GH - C, GH];
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+            if (i === 1 && j === 1) continue;
+            g.drawImage(frameImage, sx[i], sy[j], sx[i + 1] - sx[i], sy[j + 1] - sy[j], dx[i], dy[j], dx[i + 1] - dx[i], dy[j + 1] - dy[j]);
+        }
+        _frameCv = c;
+    }
+    ctx.drawImage(_frameCv, 0, 0, GW, GH);
+}
+// ショップ・ランキング・コレクションの 背景(くらい 木の色 + 枠)
+function drawPanelBg() {
+    const g = ctx.createRadialGradient(GW / 2, GH * 0.45, 60, GW / 2, GH / 2, GW * 0.7);
+    g.addColorStop(0, "#3b2919"); g.addColorStop(1, "#110a05");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, GW, GH);
+    drawFrame();
+}
 function drawFloorBg(dark) {
     ctx.fillStyle = "#111";
     ctx.fillRect(0, 0, GW, GH);
-    const bg = getFloorBg();
-    if (bg && bg.complete && !bg.error) {
-        ctx.drawImage(bg, 0, 0, GW, GH);
+    if (drawCover(getFloorBg(), 0, 0, GW, GH, null, 0.6)) {
         ctx.fillStyle = `rgba(0, 0, 0, ${dark})`;
         ctx.fillRect(0, 0, GW, GH);
     }
@@ -1502,14 +1552,32 @@ function drawStatIcon(key, cx, cy, r, muted) {
     ctx.restore();
 }
 // 絵 + ☆。tip の ばしょも 登録する。返り値は 右はし
-function drawStat(key, stars, x, baseY, color, muted) {
+// 絵 + 3マスの メーター(アイコンと 同じ色)。説明には くわしい % も 出す
+const METER_COL = { '会': ["#ffb38a", "#e8481f"], '命': ["#ffa3ae", "#d42a3e"], '半': ["#b9f59c", "#2f9a3a"], '完': ["#fff1a0", "#d49a10"] };
+function drawStat(key, val, x, baseY, muted) {
+    const lv = statLevel(key, val);
     drawStatIcon(key, x + 11, baseY - 7, 12, muted);
-    drawText(stars, x + 27, baseY, 16, muted ? "#8a7d70" : color);
-    addTip(key, x - 4, baseY - 24, 84, 32);
+    ctx.save();
+    if (muted) ctx.globalAlpha = 0.45;
+    for (let j = 0; j < 3; j++) {
+        const cx = x + 28 + j * 15, cy = baseY - 13;
+        rrPath(cx, cy, 12, 12, 3);
+        if (j < lv) {
+            const g = ctx.createLinearGradient(0, cy, 0, cy + 12);
+            g.addColorStop(0, METER_COL[key][0]); g.addColorStop(1, METER_COL[key][1]);
+            ctx.fillStyle = g; ctx.fill();
+            ctx.lineWidth = 1; ctx.strokeStyle = "rgba(0,0,0,0.6)"; ctx.stroke();
+        } else {
+            ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fill();
+            ctx.lineWidth = 1; ctx.strokeStyle = "rgba(255,255,255,0.22)"; ctx.stroke();
+        }
+    }
+    ctx.restore();
+    addTip(key, x - 4, baseY - 24, 80, 32, `${TIP_TEXT[key]}  ${val}%`);
 }
 let tipZones = [];
 let pinnedTip = null;
-function addTip(key, x, y, w, h) { tipZones.push({ key, x, y, w, h }); }
+function addTip(key, x, y, w, h, text) { tipZones.push({ key, x: x + _ox, y: y + _oy, w, h, text }); }
 function tipAt(x, y) { return tipZones.find(z => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) || null; }
 function drawTips() {
     let z = null;
@@ -1518,10 +1586,10 @@ function drawTips() {
         pinnedTip = null;
         if (pointer.type === 'mouse') z = tipAt(pointer.x, pointer.y);
     }
-    if (!z || !TIP_TEXT[z.key]) return;
-    const txt = TIP_TEXT[z.key];
+    if (!z || !(z.text || TIP_TEXT[z.key])) return;
+    const txt = z.text || TIP_TEXT[z.key];
     const w = textWidth(txt, 18) + 28, h = 38;
-    let x = Math.max(8, Math.min(952 - w, z.x + z.w / 2 - w / 2));
+    let x = Math.max(8, Math.min(GW - 8 - w, z.x + z.w / 2 - w / 2));
     let y = z.y - h - 8;
     if (y < 66) y = z.y + z.h + 8;
     ctx.save();
@@ -1532,13 +1600,13 @@ function drawTips() {
     drawText(txt, x + 14, y + 26, 18, "#3e2723", "left", "DotGothic16", false);
 }
 
-function starOr(s) { return s ? s : "ー"; }
 
 // 下の じょうほうバー(ショップ・イベント)
 // 下の じょうほうバー(ショップ・イベント)。ぶき/ぼうぐの 行は ショップの 行と 同じ 並び(なまえ・攻/防・会命/半完)、右に 式
+// 下の じょうほうバー(ショップ・イベント)。ぶき/ぼうぐの 行は ショップの 行と 同じ x(絵・なまえ・攻/防・メーター)、右に 式
 function drawStatusBar() {
     const p = gameState.player, w = p.weapon, a = p.armor;
-    const stX = 20, stY = 558, stW = 920, stH = 76;
+    const stX = 20, stY = 620, stW = 1240, stH = 88;
     ctx.save();
     ctx.fillStyle = "rgba(0,0,0,0.45)"; rrPath(stX + 3, stY + 5, stW, stH, 12); ctx.fill();
     const g = ctx.createLinearGradient(0, stY, 0, stY + stH);
@@ -1546,111 +1614,386 @@ function drawStatusBar() {
     ctx.fillStyle = g; rrPath(stX, stY, stW, stH, 12); ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = "#c9a24a"; rrPath(stX + 1, stY + 1, stW - 2, stH - 2, 11); ctx.stroke();
     ctx.restore();
+    const DIV = 790;
     ctx.fillStyle = "rgba(201,162,74,0.3)"; ctx.fillRect(stX + 14, stY + stH / 2, stW - 28, 1);
-    ctx.fillRect(616, stY + 10, 2, stH - 20);
+    ctx.fillRect(DIV, stY + 10, 2, stH - 20);
 
+    const X0 = SHOP_ITEM_X;   // ショップの 行と 同じ x に そろえる
     const rows = [
         { kind: 'w', item: w, val: Math.floor(w.atk * getPlusMultiplier(w.plus)), base: p.atk, k1: '攻',
-          s: [['会', getRateStars(w.crit)], ['命', starOr(getHitStars(w.hit))]], label: "こうげき", tag: "ぶき", col: "#ffb199", y: stY + 28 },
+          s: [['会', w.crit], ['命', w.hit]], label: "こうげき", tag: "ぶき", col: "#ffb199", y: stY + 32 },
         { kind: 'a', item: a, val: Math.floor(a.def * getPlusMultiplier(a.plus)), base: p.def, k1: '防',
-          s: [['半', getRateStars(a.guardHalf)], ['完', getRateStars(a.guardFull)]], label: "ぼうぎょ", tag: "ぼうぐ", col: "#8fe3f0", y: stY + 64 }
+          s: [['半', a.guardHalf], ['完', a.guardFull]], label: "ぼうぎょ", tag: "ぼうぐ", col: "#8fe3f0", y: stY + 74 }
     ];
     rows.forEach(r => {
-        // ショップの 行と 同じ x: なまえ 66 / 攻 300 / 会・命 435・530
-        drawText(r.item.name, 66, r.y, 19, "#fff");
-        if (r.item.plus > 0) drawText(`+${r.item.plus}`, 68 + textWidth(r.item.name, 19), r.y, 19, "#ffd700");
-        drawText(`${r.k1}${r.val}`, 300, r.y, 19, r.col);
-        addTip(r.k1, 296, r.y - 24, 66, 32);
-        drawStat(r.s[0][0], r.s[0][1], 435, r.y, r.col, false);
-        drawStat(r.s[1][0], r.s[1][1], 530, r.y, r.col, false);
-
+        drawItemIcon(r.item, r.kind, X0 + SC.icon, r.y - 7, 32);
+        drawText(r.item.name, X0 + SC.name, r.y, 19, "#fff");
+        if (r.item.plus > 0) drawText(`+${r.item.plus}`, X0 + SC.name + 2 + textWidth(r.item.name, 19), r.y, 19, "#ffd700");
+        drawText(`${r.k1}${r.val}`, X0 + SC.val, r.y, 19, r.col);
+        addTip(r.k1, X0 + SC.val - 4, r.y - 24, 66, 32);
+        drawStat(r.s[0][0], r.s[0][1], X0 + SC.m1, r.y, false);
+        drawStat(r.s[1][0], r.s[1][1], X0 + SC.m2, r.y, false);
     });
 
     // 式: [じぶん 12] × [ぶき 19] ＝ こうげき 228
-    // 式は 左から、＝は 2行で 同じ x、答えは 右はし(928)に 右そろえ。入りきらないときは 文字を 小さくする
-    const L = 632, R = 928;
+    // 式は 左から、＝は 2行で 同じ x、答えは 右はしに 右そろえ。入りきらないときは 文字を 小さくする
+    const L = DIV + 18, R = stX + stW - 16;
     let k = 1;
     const sz = n => Math.round(n * k);
-    const chipW = (lab, num) => textWidth(lab, sz(13)) + textWidth(`${num}`, sz(18)) + 16;
-    const lhsW = r => chipW("じぶん", r.base) + textWidth("×", sz(18)) + 8 + chipW(r.tag, r.val);
-    const rhsW = r => textWidth(r.label, sz(14)) + 8 + textWidth(`${r.base * r.val}`, sz(24));
-    const eqW = () => textWidth("＝", sz(18)) + 12;
+    const chipW = (lab, num) => textWidth(lab, sz(14)) + textWidth(`${num}`, sz(20)) + 18;
+    const lhsW = r => chipW("じぶん", r.base) + textWidth("×", sz(20)) + 10 + chipW(r.tag, r.val);
+    const rhsW = r => textWidth(r.label, sz(15)) + 8 + textWidth(`${r.base * r.val}`, sz(26));
+    const eqW = () => textWidth("＝", sz(20)) + 14;
     const need = () => Math.max(...rows.map(lhsW)) + eqW() + Math.max(...rows.map(rhsW));
     while (need() > R - L && k > 0.6) k -= 0.05;
-    const eqX = L + Math.max(...rows.map(lhsW)) + 6;
+    const eqX = L + Math.max(...rows.map(lhsW)) + 8;
     rows.forEach(r => {
         let x = L;
         const chip = (lab, num) => {
             const tw = chipW(lab, num);
-            ctx.save(); ctx.fillStyle = "rgba(255,255,255,0.1)"; rrPath(x, r.y - 20, tw, 26, 7); ctx.fill(); ctx.restore();
-            drawText(lab, x + 6, r.y - 2, sz(13), "#cdbfae");
-            drawText(`${num}`, x + tw - 6, r.y, sz(18), "#fff", "right");
+            ctx.save(); ctx.fillStyle = "rgba(255,255,255,0.1)"; rrPath(x, r.y - 22, tw, 29, 7); ctx.fill(); ctx.restore();
+            drawText(lab, x + 7, r.y - 2, sz(14), "#cdbfae");
+            drawText(`${num}`, x + tw - 7, r.y, sz(20), "#fff", "right");
             x += tw;
         };
         chip("じぶん", r.base);
-        drawText("×", x + 4, r.y, sz(18), "#cdbfae"); x += textWidth("×", sz(18)) + 8;
+        drawText("×", x + 5, r.y, sz(20), "#cdbfae"); x += textWidth("×", sz(20)) + 10;
         chip(r.tag, r.val);
-        drawText("＝", eqX, r.y, sz(18), "#cdbfae");
+        drawText("＝", eqX, r.y, sz(20), "#cdbfae");
         const total = `${r.base * r.val}`;
-        drawText(total, R, r.y + 1, sz(24), r.col, "right");
-        drawText(r.label, R - textWidth(total, sz(24)) - 8, r.y - 1, sz(14), "#e8dcc6", "right");
+        drawText(total, R, r.y + 1, sz(26), r.col, "right");
+        drawText(r.label, R - textWidth(total, sz(26)) - 8, r.y - 1, sz(15), "#e8dcc6", "right");
     });
-    // 左はしに ぶき/ぼうぐ の しるし
-    drawSwordIcon(42, stY + 21);
-    drawArmorIcon(42, stY + 57);
-}
-// ぶきの しるし: 立体の 剣(はの まん中に すじ・金の つば・にぎり・つかがしら)
-function drawSwordIcon(cx, cy) {
-    ctx.save();
-    ctx.translate(cx, cy + 1); ctx.rotate(-Math.PI / 4);
-    ctx.lineJoin = 'round';
-    // は
-    ctx.beginPath();
-    ctx.moveTo(-3.6, 3); ctx.lineTo(-3.6, -12); ctx.lineTo(0, -18); ctx.lineTo(3.6, -12); ctx.lineTo(3.6, 3); ctx.closePath();
-    const bg = ctx.createLinearGradient(-3.6, 0, 3.6, 0);
-    bg.addColorStop(0, "#ffffff"); bg.addColorStop(0.5, "#c9d4de"); bg.addColorStop(0.51, "#8d9cab"); bg.addColorStop(1, "#5d6b78");
-    ctx.fillStyle = bg; ctx.fill();
-    ctx.lineWidth = 1.3; ctx.strokeStyle = "#26323d"; ctx.stroke();
-    ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(-0.6, 1); ctx.lineTo(-0.6, -13); ctx.stroke();
-    // つば
-    const gg = ctx.createLinearGradient(0, 3, 0, 7);
-    gg.addColorStop(0, "#ffe58a"); gg.addColorStop(1, "#b07a12");
-    ctx.fillStyle = gg; rrPath(-9, 3, 18, 4.5, 2); ctx.fill();
-    ctx.lineWidth = 1.2; ctx.strokeStyle = "#5e3b00"; rrPath(-9, 3, 18, 4.5, 2); ctx.stroke();
-    // にぎり
-    ctx.fillStyle = "#6b3f1f"; ctx.fillRect(-2.2, 7.5, 4.4, 7);
-    ctx.strokeStyle = "#3a1f0c"; ctx.lineWidth = 1; ctx.strokeRect(-2.2, 7.5, 4.4, 7);
-    ctx.strokeStyle = "rgba(255,210,150,0.5)";
-    for (let y = 9.5; y < 14; y += 2.2) { ctx.beginPath(); ctx.moveTo(-2.2, y); ctx.lineTo(2.2, y - 1); ctx.stroke(); }
-    // つかがしら
-    ctx.fillStyle = "#f2c230"; ctx.beginPath(); ctx.arc(0, 16.3, 2.6, 0, Math.PI * 2); ctx.fill();
-    ctx.lineWidth = 1.1; ctx.strokeStyle = "#5e3b00"; ctx.stroke();
-    ctx.restore();
-}
-// ぼうぐの しるし: 銀の ふちの 赤い たて(金の十字)
-function drawArmorIcon(cx, cy) {
-    const r = 14;
-    ctx.save();
-    ctx.lineJoin = 'round';
-    shieldPath(cx, cy + 1, r);
-    const rim = ctx.createLinearGradient(cx - r, 0, cx + r, 0);
-    rim.addColorStop(0, "#f4f7fa"); rim.addColorStop(1, "#7f8c98");
-    ctx.fillStyle = rim; ctx.fill();
-    ctx.lineWidth = 1.5; ctx.strokeStyle = "#1f2a33"; ctx.stroke();
-    shieldPath(cx, cy + 1.4, r - 3);
-    const fg = ctx.createLinearGradient(0, cy - r, 0, cy + r);
-    fg.addColorStop(0, "#e0453a"); fg.addColorStop(1, "#8e1a14");
-    ctx.fillStyle = fg; ctx.fill();
-    ctx.fillStyle = "#f2c230";
-    ctx.fillRect(cx - 1.6, cy - 8, 3.2, 16);
-    ctx.fillRect(cx - 6.5, cy - 2.5, 13, 3.2);
-    ctx.fillStyle = "rgba(255,255,255,0.35)";
-    ctx.beginPath(); ctx.ellipse(cx - 5, cy - 6, 2.2, 4, -0.4, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
 }
 
 const TITLE_MENU_Y = 278, TITLE_MENU_GAP = 54;
+
+// ---- エフェクト ----
+const FX = { parts: [], rings: [], slashes: [], flash: null, goldPulse: 0 };
+function rnd(a, b) { return a + Math.random() * (b - a); }
+function fxBurst(x, y, o) {
+    const n = o.n || 16;
+    for (let i = 0; i < n; i++) {
+        const a = o.dir !== undefined ? o.dir + rnd(-o.spread, o.spread) : Math.random() * Math.PI * 2;
+        const sp = (o.speed || 6) * rnd(0.35, 1.1), life = Math.round((o.life || 30) * rnd(0.7, 1.2));
+        FX.parts.push({ type: o.type || 'spark', x: x + rnd(-(o.jx || 0), o.jx || 0), y: y + rnd(-(o.jy || 0), o.jy || 0),
+            vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - (o.up || 0), life, max: life,
+            col: o.colors[i % o.colors.length], size: (o.size || 4) * rnd(0.6, 1.3), g: o.g !== undefined ? o.g : 0.15, rot: rnd(0, 6), vr: rnd(-0.3, 0.3), drag: o.drag || 0.94 });
+    }
+}
+function fxRing(x, y, col, r0, r1, life, w) { FX.rings.push({ x, y, col, r0, r1, life, max: life, w: w || 6 }); }
+function fxSlash(x, y, r, a0, a1, col, life, w) { FX.slashes.push({ x, y, r, a0, a1, col, life, max: life, w }); }
+function fxFlash(rgb, a) { FX.flash = { rgb, a }; }
+// コインが はじけて 右上の おかねへ とんでいく
+function fxCoins(x, y, n) {
+    for (let i = 0; i < n; i++) {
+        const a = rnd(-Math.PI, 0);
+        FX.parts.push({ type: 'coin', x, y, vx: Math.cos(a) * rnd(2, 6), vy: Math.sin(a) * rnd(3, 7), life: 999, max: 999, age: -i * 2, size: rnd(7, 9), g: 0.25, tx: GW - 150, ty: 31 });
+    }
+}
+function updateFx() {
+    FX.parts = FX.parts.filter(p => {
+        if (p.type === 'coin') {
+            p.age++;
+            if (p.age < 0) return true;
+            if (p.age < 16) { p.x += p.vx; p.y += p.vy; p.vy += p.g; return true; }
+            const k = Math.min(1, (p.age - 16) / 22);
+            p.x += (p.tx - p.x) * (0.08 + k * 0.25); p.y += (p.ty - p.y) * (0.08 + k * 0.25);
+            if (Math.hypot(p.tx - p.x, p.ty - p.y) < 10) { FX.goldPulse = 8; return false; }
+            return true;
+        }
+        p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vx *= p.drag; p.vy *= p.drag; p.rot += p.vr;
+        return --p.life > 0;
+    });
+    FX.rings = FX.rings.filter(r => --r.life > 0);
+    FX.slashes = FX.slashes.filter(r => --r.life > 0);
+    if (FX.flash) { FX.flash.a -= 0.05; if (FX.flash.a <= 0) FX.flash = null; }
+    if (FX.goldPulse > 0) FX.goldPulse--;
+    // かったときの 紙ふぶき / いずみの ひかりの つぶ
+    if (gameState.scene === SCENES.BATTLE && gameState.battle.phase === 'winWait' && FX.parts.length < 160) {
+        fxBurst(rnd(0, GW), -10, { n: 1, type: 'confetti', colors: ["#ffd54f", "#ff7043", "#66bb6a", "#42a5f5", "#ab47bc", "#fff"], speed: 2, dir: Math.PI / 2, spread: 0.6, g: 0.05, life: 160, size: 6, drag: 0.99 });
+    }
+    if (gameState.scene === SCENES.FOUNTAIN && Math.random() < 0.5) {
+        fxBurst(rnd(GW / 2 - 260, GW / 2 + 260), rnd(520, 640), { n: 1, type: 'dot', colors: ["#9fe8ff", "#e0faff", "#6fd0ff"], speed: 1.2, dir: -Math.PI / 2, spread: 0.3, g: -0.02, life: 90, size: 5, drag: 0.99 });
+    }
+}
+function drawFx() {
+    FX.slashes.forEach(s => {
+        const k = s.life / s.max, t = Math.min(1, (1 - k) * 3);
+        const a1 = s.a0 + (s.a1 - s.a0) * t;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+        ctx.globalAlpha = Math.min(1, k * 1.6);
+        ctx.strokeStyle = s.col; ctx.lineWidth = s.w * k + 2;
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, s.a0 + (a1 - s.a0) * Math.max(0, 1 - k * 1.4), a1); ctx.stroke();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1, s.w * k * 0.35);
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, s.a0 + (a1 - s.a0) * Math.max(0, 1 - k * 1.4), a1); ctx.stroke();
+        ctx.restore();
+    });
+    FX.rings.forEach(r => {
+        const k = r.life / r.max;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = k; ctx.strokeStyle = r.col; ctx.lineWidth = r.w * k + 1;
+        ctx.beginPath(); ctx.arc(r.x, r.y, r.r0 + (r.r1 - r.r0) * (1 - k * k), 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    });
+    FX.parts.forEach(p => {
+        const k = p.life / p.max;
+        ctx.save();
+        if (p.type === 'spark') {
+            ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, k * 1.5);
+            ctx.strokeStyle = p.col; ctx.lineWidth = p.size * k + 0.6; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 2.4, p.y - p.vy * 2.4); ctx.stroke();
+        } else if (p.type === 'dot') {
+            ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, k * 1.5);
+            const gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 2);
+            gr.addColorStop(0, p.col); gr.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 2, 0, Math.PI * 2); ctx.fill();
+        } else if (p.type === 'star') {
+            ctx.globalAlpha = Math.min(1, k * 1.5); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+            const r = p.size * (0.6 + 0.4 * Math.sin(p.life * 0.5));
+            ctx.fillStyle = p.col; ctx.beginPath();
+            for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.3 : r; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+            ctx.closePath(); ctx.fill();
+        } else if (p.type === 'confetti') {
+            ctx.globalAlpha = Math.min(1, k * 3); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+            ctx.fillStyle = p.col; ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2 * (0.4 + Math.abs(Math.sin(p.rot * 2))));
+        } else if (p.type === 'puff') {
+            ctx.globalAlpha = k * 0.6; ctx.fillStyle = p.col;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (2 - k), 0, Math.PI * 2); ctx.fill();
+        } else if (p.type === 'coin') {
+            if (p.age >= 0) drawCoin(p.x, p.y, p.size);
+        }
+        ctx.restore();
+    });
+    if (FX.flash) { ctx.fillStyle = `rgba(${FX.flash.rgb},${Math.max(0, FX.flash.a)})`; ctx.fillRect(-20, -20, GW + 40, GH + 40); }
+}
+// --- バトル用 ---
+const BP = { px: 330, ex: 950, groundY: 640, pSize: 330 };
+function enemyCenter() { const e = gameState.enemy; const es = Math.min(BP.pSize * (e ? e.scale : 1), 680); return [BP.ex, BP.groundY - es * 0.45]; }
+function heroCenter() { return [BP.px, BP.groundY - BP.pSize * 0.5]; }
+function fxHitEnemy(isCrit) {
+    const [x, y] = enemyCenter();
+    const col = isCrit ? "#ffcf3f" : "#bfe8ff";
+    fxSlash(x, y, isCrit ? 120 : 90, -2.4, 0.4, col, 18, isCrit ? 26 : 16);
+    if (isCrit) fxSlash(x, y + 10, 100, 2.6, 4.9, "#ff7043", 20, 20);
+    fxBurst(x, y, { n: isCrit ? 40 : 18, colors: isCrit ? ["#fff3b0", "#ffcf3f", "#ff7043"] : ["#ffffff", "#bfe8ff", "#ffe9a0"], speed: isCrit ? 13 : 8, size: isCrit ? 5 : 3.5, life: 26, g: 0.2 });
+    fxRing(x, y, isCrit ? "#ffcf3f" : "#ffffff", 10, isCrit ? 150 : 90, 20, isCrit ? 10 : 6);
+    if (isCrit) { fxFlash("255,240,200", 0.55); fxBurst(x, y, { n: 12, type: 'star', colors: ["#fff3b0", "#ffd54f"], speed: 7, size: 9, life: 40, g: 0.05 }); }
+}
+function fxMiss() { const [x, y] = enemyCenter(); fxBurst(x - 60, y, { n: 10, type: 'puff', colors: ["rgba(220,220,220,0.8)"], speed: 2.5, size: 8, life: 26, g: -0.03 }); }
+function fxHitPlayer(guard) {
+    const [x, y] = heroCenter();
+    // 3本の ひっかき
+    for (let i = -1; i <= 1; i++) fxSlash(x + i * 26 + 60, y - 120, 160, 1.9, 2.7, "#ff4d4d", 16, 10);
+    fxBurst(x, y, { n: 16, colors: ["#ff6b6b", "#ffb3b3", "#ffffff"], speed: 8, size: 3.5, life: 24, g: 0.2 });
+    if (guard) { fxRing(x, y, "#6ff0ff", 30, 130, 24, 10); fxBurst(x, y, { n: 14, type: 'star', colors: ["#c9fbff", "#6ff0ff"], speed: 6, size: 7, life: 30, g: 0.02 }); }
+}
+function fxPerfect() {
+    const [x, y] = heroCenter();
+    fxRing(x, y, "#ffe36e", 40, 190, 32, 14); fxRing(x, y, "#ffffff", 20, 140, 26, 6);
+    fxBurst(x, y, { n: 26, type: 'star', colors: ["#fff3b0", "#ffd54f", "#ffffff"], speed: 9, size: 9, life: 40, g: 0.02 });
+    fxFlash("255,240,170", 0.35);
+}
+function fxEnemyDefeat() {
+    const [x, y] = enemyCenter();
+    fxFlash("255,255,255", 0.6);
+    fxRing(x, y, "#ffffff", 20, 260, 34, 16); fxRing(x, y, "#ffd54f", 10, 200, 40, 10);
+    fxBurst(x, y, { n: 60, colors: ["#ffffff", "#ffe9a0", "#ff9d5c", "#b388ff"], speed: 15, size: 5, life: 40, g: 0.12, jx: 40, jy: 60 });
+    fxBurst(x, y, { n: 20, type: 'star', colors: ["#fff3b0", "#ffffff"], speed: 9, size: 10, life: 50, g: 0.04 });
+}
+
+// ---- 武器・防具の 絵 ----
+function itemCat(name, kind) {
+    const n = (name || "").replace("★", "");
+    if (kind === 'w') {
+        if (/弓|クロスボウ/.test(n)) return 'bow';
+        if (/銃|砲/.test(n)) return 'gun';
+        if (/鎌/.test(n)) return 'scythe';
+        if (/斧/.test(n)) return 'axe';
+        if (/こん棒|槌|メイス|ハンマー|モーニングスター|ミョルニル/.test(n)) return 'hammer';
+        if (/杖|えだ|金箍棒|棒/.test(n)) return 'staff';
+        if (/槍|ランス|スピア|ハルバード|パルチザン|トライデント|グングニル|ゲイボルグ|ロンギヌス|矛|戟|蜻蛉切|日本号|御手杵|偃月刀/.test(n)) return 'spear';
+        if (/ナイフ|短剣|ダガー|棘/.test(n)) return 'dagger';
+        if (/刀|村雨|村正|雷切|斬鉄|三日月|安綱|天羽々斬/.test(n)) return 'katana';
+        return 'sword';
+    }
+    if (/盾|防壁/.test(n)) return 'shield';
+    if (/小手/.test(n)) return 'glove';
+    if (/冠/.test(n)) return 'crown';
+    if (/帽|笠/.test(n)) return 'hat';
+    if (/兜/.test(n)) return 'helm';
+    if (/マント|外套|羽衣/.test(n)) return 'cape';
+    if (/服|衣|ローブ|法衣|装束|布|スーツ|ベスト|コート|着|ふだんぎ/.test(n)) return 'robe';
+    return 'mail';
+}
+function itemIndex(it, kind) {
+    if (it.originalId !== undefined) return it.originalId;
+    const list = kind === 'w' ? WEAPON_TYPES : ARMOR_TYPES;
+    const i = list.findIndex(t => t.name === it.name);
+    return i < 0 ? 0 : i;
+}
+// 金属の色(4だんかい): 鉄 → はがね → 金 → すいしょう
+const METAL = [["#f4f6f8", "#a3adb6", "#5b6670"], ["#f2f8ff", "#9cc2e6", "#46688f"], ["#fff6c8", "#f2c230", "#9a6400"], ["#ffffff", "#a8ecff", "#4a74d6"]];
+const CLOTH = [["#c9a27a", "#8a5f3a"], ["#7fbf6a", "#3f7f35"], ["#7fa8e8", "#3a5fa8"], ["#fff3d0", "#c9a24a"]];
+const _iconCache = {};
+function drawItemIcon(it, kind, cx, cy, size, dim, sil) {
+    const idx = itemIndex(it, kind);
+    const cat = itemCat(it.name, kind);
+    const tier = Math.min(3, Math.floor(idx / 25));
+    const rare = (it.name || "").includes("★");
+    const key = [kind, cat, tier, rare ? 1 : 0, sil ? 1 : 0].join('/');
+    let c = _iconCache[key];
+    if (!c) {
+        c = document.createElement('canvas'); c.width = c.height = 128;
+        const g = c.getContext('2d');
+        g.scale(2, 2); g.translate(32, 32);
+        g.lineJoin = 'round'; g.lineCap = 'round';
+        if (rare && !sil) {
+            const rg = g.createRadialGradient(0, 0, 4, 0, 0, 31);
+            rg.addColorStop(0, "rgba(230,170,255,0.75)"); rg.addColorStop(1, "rgba(160,80,255,0)");
+            g.fillStyle = rg; g.beginPath(); g.arc(0, 0, 31, 0, Math.PI * 2); g.fill();
+        }
+        paintItem(g, cat, tier, rare);
+        if (sil) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = "#1b130d"; g.fillRect(0, 0, 128, 128); }
+        _iconCache[key] = c;
+    }
+    ctx.save();
+    if (dim) ctx.globalAlpha *= 0.5;
+    ctx.drawImage(c, cx - size / 2, cy - size / 2, size, size);
+    ctx.restore();
+}
+// 64x64 の まん中が (0,0)。線は 黒っぽい ふちで くっきり
+function paintItem(g, cat, tier, rare) {
+    const M = METAL[tier], CL = CLOTH[tier];
+    const OUT = "#1c1410";
+    const metal = (x0, x1) => { const gr = g.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, M[0]); gr.addColorStop(0.5, M[1]); gr.addColorStop(1, M[2]); return gr; };
+    const wood = (x0, x1) => { const gr = g.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, "#c08a55"); gr.addColorStop(1, "#6b3f1f"); return gr; };
+    const goldG = (y0, y1) => { const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, "#ffe9a0"); gr.addColorStop(1, "#b07a12"); return gr; };
+    const fillStroke = (f, w = 2) => { g.fillStyle = f; g.fill(); g.lineWidth = w; g.strokeStyle = OUT; g.stroke(); };
+    const gem = (x, y, r) => {
+        const cols = [["#9fe0ff", "#1f6fd0"], ["#ff9d9d", "#c0182c"], ["#b8ff9d", "#2c9a2c"], ["#f0b8ff", "#8a2cd0"]][tier];
+        const gr = g.createRadialGradient(x - r / 3, y - r / 3, 1, x, y, r); gr.addColorStop(0, cols[0]); gr.addColorStop(1, cols[1]);
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); fillStroke(gr, 1.5);
+        g.fillStyle = "rgba(255,255,255,0.8)"; g.beginPath(); g.arc(x - r / 3, y - r / 3, r / 3.5, 0, Math.PI * 2); g.fill();
+    };
+    g.save();
+    if (cat === 'sword' || cat === 'dagger' || cat === 'katana') {
+        // ふとめで 大きく(小さく 出しても 形が わかる)
+        g.rotate(Math.PI / 4); g.scale(1.12, 1.12);
+        const L = cat === 'dagger' ? 15 : 26;
+        if (cat === 'katana') {
+            g.beginPath(); g.moveTo(-4.5, 8); g.lineTo(-5, -L + 7); g.quadraticCurveTo(-4.5, -L, 2, -L - 3); g.quadraticCurveTo(5, -L + 8, 4, 8); g.closePath();
+            fillStroke(metal(-5, 5), 2.4);
+            g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-2.2, 6); g.lineTo(-2.8, -L + 7); g.stroke();
+            g.beginPath(); g.ellipse(0, 10, 9.5, 3.6, 0, 0, Math.PI * 2); fillStroke(goldG(6, 14), 2);
+            g.beginPath(); g.rect(-3.8, 13, 7.6, 14); fillStroke("#2a2340", 2);
+            g.strokeStyle = "#e8d8b0"; g.lineWidth = 1.4;
+            for (let y = 15; y < 26; y += 3.5) { g.beginPath(); g.moveTo(-3.6, y); g.lineTo(3.6, y + 2); g.moveTo(3.6, y); g.lineTo(-3.6, y + 2); g.stroke(); }
+        } else {
+            const w = cat === 'dagger' ? 7.5 : 6.5;
+            g.beginPath(); g.moveTo(-w, 7); g.lineTo(-w, -L + 9); g.lineTo(0, -L); g.lineTo(w, -L + 9); g.lineTo(w, 7); g.closePath();
+            fillStroke(metal(-w, w), 2.4);
+            g.fillStyle = "rgba(0,0,0,0.18)"; g.fillRect(0.6, -L + 9, w - 1.2, L + 0);
+            g.strokeStyle = "rgba(255,255,255,0.9)"; g.lineWidth = 1.8; g.beginPath(); g.moveTo(-1.6, 4); g.lineTo(-1.6, -L + 9); g.stroke();
+            g.beginPath(); g.moveTo(-15, 6); g.quadraticCurveTo(0, 3, 15, 6); g.lineTo(15, 12); g.quadraticCurveTo(0, 9, -15, 12); g.closePath(); fillStroke(goldG(3, 12), 2);
+            const gl = cat === 'dagger' ? 9 : 12;
+            g.beginPath(); g.rect(-4, 12, 8, gl); fillStroke(wood(-4, 4), 2);
+            g.beginPath(); g.arc(0, 12 + gl + 3.5, 5, 0, Math.PI * 2); fillStroke(goldG(10 + gl, 18 + gl), 2);
+            if (tier >= 2 || rare) gem(0, 9, 3.4);
+        }
+    } else if (cat === 'axe' || cat === 'hammer' || cat === 'staff' || cat === 'spear' || cat === 'scythe') {
+        g.rotate(Math.PI / 4); g.translate(0, 4);
+        const shaftTop = cat === 'spear' ? -16 : -22;
+        g.beginPath(); rrPathG(g, -3.6, shaftTop, 7.2, 52 - (shaftTop + 22), 3); fillStroke(cat === 'staff' && tier >= 2 ? goldG(-20, 28) : wood(-4, 4), 2);
+        if (cat === 'axe') {
+            g.beginPath(); g.moveTo(3, -23); g.quadraticCurveTo(25, -30, 24, -10); g.quadraticCurveTo(23, 6, 3, -2); g.closePath(); fillStroke(metal(3, 25), 2.4);
+            g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(20, -23); g.quadraticCurveTo(23, -12, 19, -2); g.stroke();
+            g.beginPath(); g.moveTo(-3, -20); g.lineTo(-12, -16); g.lineTo(-12, -8); g.lineTo(-3, -5); g.closePath(); fillStroke(metal(-12, -3), 2);
+        } else if (cat === 'hammer') {
+            g.beginPath(); rrPathG(g, -16, -30, 32, 19, 4); fillStroke(metal(-16, 16), 2.4);
+            g.fillStyle = "rgba(0,0,0,0.25)"; g.fillRect(-7, -30, 3, 19); g.fillRect(4, -30, 3, 19);
+            g.fillStyle = "rgba(255,255,255,0.4)"; g.fillRect(-14, -28, 28, 3);
+            if (tier >= 2 || rare) gem(0, -20.5, 4);
+        } else if (cat === 'staff') {
+            g.beginPath(); g.arc(0, -24, 9, Math.PI * 0.9, Math.PI * 2.6); g.lineWidth = 6.5; g.strokeStyle = OUT; g.stroke(); g.lineWidth = 4; g.strokeStyle = tier >= 2 ? "#f2c230" : "#c08a55"; g.stroke();
+            gem(0, -24, 6.5);
+        } else if (cat === 'spear') {
+            g.beginPath(); g.moveTo(0, -33); g.quadraticCurveTo(10, -23, 0, -13); g.quadraticCurveTo(-10, -23, 0, -33); g.closePath(); fillStroke(metal(-9, 9), 2.4);
+            g.strokeStyle = "rgba(255,255,255,0.85)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-1.5, -30); g.lineTo(-1.5, -16); g.stroke();
+            g.beginPath(); g.rect(-6.5, -15, 13, 4.5); fillStroke(goldG(-15, -10), 1.8);
+            g.fillStyle = "#d0392b"; g.beginPath(); g.moveTo(-4, -10); g.lineTo(-9, 0); g.lineTo(0, -5); g.lineTo(9, 0); g.lineTo(4, -10); g.closePath(); g.fill();
+        } else {
+            g.beginPath(); g.moveTo(-2, -24); g.quadraticCurveTo(28, -29, 30, 0); g.quadraticCurveTo(20, -16, -2, -14); g.closePath(); fillStroke(metal(0, 30), 2.4);
+        }
+    } else if (cat === 'bow') {
+        g.rotate(-Math.PI / 4); g.scale(1.08, 1.08);
+        g.beginPath(); g.moveTo(-8, -27); g.quadraticCurveTo(18, 0, -8, 27); g.lineWidth = 9; g.strokeStyle = OUT; g.stroke(); g.lineWidth = 5.6; g.strokeStyle = tier >= 2 ? "#f2c230" : "#b07a42"; g.stroke();
+        g.beginPath(); g.moveTo(-8, -27); g.lineTo(-8, 27); g.lineWidth = 1.8; g.strokeStyle = "#f4eee0"; g.stroke();
+        g.beginPath(); g.moveTo(-14, 0); g.lineTo(20, 0); g.lineWidth = 4.5; g.strokeStyle = OUT; g.stroke(); g.lineWidth = 2.5; g.strokeStyle = "#c08a55"; g.stroke();
+        g.beginPath(); g.moveTo(28, 0); g.lineTo(18, -6); g.lineTo(18, 6); g.closePath(); fillStroke(metal(17, 28), 1.8);
+        g.beginPath(); g.moveTo(-14, 0); g.lineTo(-19, -5); g.lineTo(-17, 0); g.lineTo(-19, 5); g.closePath(); fillStroke("#e0453a", 1.4);
+    } else if (cat === 'gun') {
+        g.rotate(-0.25); g.scale(1.1, 1.1);
+        g.beginPath(); rrPathG(g, -24, -11, 44, 15, 4); fillStroke(metal(-24, 20), 2.4);
+        g.beginPath(); rrPathG(g, -18, 2, 12, 18, 3); fillStroke("#3a3f48", 2);
+        g.fillStyle = "#6ff0ff"; g.fillRect(-8, -7, 20, 4);
+        g.beginPath(); g.arc(22, -3.5, 4, 0, Math.PI * 2); fillStroke("#6ff0ff", 1.6);
+    } else if (cat === 'shield') {
+        g.beginPath(); g.moveTo(0, -26); g.quadraticCurveTo(15, -20, 23, -22); g.quadraticCurveTo(24, 10, 0, 28); g.quadraticCurveTo(-24, 10, -23, -22); g.quadraticCurveTo(-15, -20, 0, -26); g.closePath();
+        fillStroke(metal(-23, 23), 2.2);
+        g.beginPath(); g.moveTo(0, -19); g.quadraticCurveTo(10, -15, 16, -16); g.quadraticCurveTo(16, 6, 0, 20); g.quadraticCurveTo(-16, 6, -16, -16); g.quadraticCurveTo(-10, -15, 0, -19); g.closePath();
+        const sg = g.createLinearGradient(0, -20, 0, 20); sg.addColorStop(0, ["#e0453a", "#3f7fd6", "#7a3fd0", "#2fb0a0"][tier]); sg.addColorStop(1, ["#8e1a14", "#1c3f86", "#3c1a80", "#0f6058"][tier]);
+        g.fillStyle = sg; g.fill();
+        gem(0, -1, 5);
+    } else if (cat === 'glove') {
+        // ゆびの ある こて
+        g.beginPath(); g.moveTo(-13, 27); g.lineTo(-14, 6); g.lineTo(-22, -2); g.quadraticCurveTo(-24, -8, -18, -8); g.lineTo(-12, -3);
+        g.lineTo(-12, -20); g.quadraticCurveTo(-12, -26, -6, -26); g.lineTo(10, -26); g.quadraticCurveTo(16, -26, 16, -20); g.lineTo(15, 6); g.lineTo(13, 27); g.closePath();
+        fillStroke(metal(-22, 16), 2.4);
+        g.strokeStyle = "rgba(0,0,0,0.4)"; g.lineWidth = 1.6;
+        for (const x of [-6, 0, 6, 12]) { g.beginPath(); g.moveTo(x - 1, -25); g.lineTo(x - 1, -10); g.stroke(); }
+        g.beginPath(); g.moveTo(-12, -9); g.quadraticCurveTo(2, -5, 15, -9); g.stroke();
+        g.beginPath(); g.rect(-15, 15, 30, 8); fillStroke(goldG(15, 23), 1.8);
+    } else if (cat === 'crown') {
+        g.beginPath(); g.moveTo(-22, 14); g.lineTo(-24, -12); g.lineTo(-12, 0); g.lineTo(0, -18); g.lineTo(12, 0); g.lineTo(24, -12); g.lineTo(22, 14); g.closePath(); fillStroke(goldG(-18, 14));
+        g.beginPath(); g.rect(-22, 10, 44, 7); fillStroke(goldG(10, 17), 1.6);
+        gem(0, 3, 4); gem(-14, 6, 2.5); gem(14, 6, 2.5);
+    } else if (cat === 'hat') {
+        g.beginPath(); g.moveTo(-26, 16); g.quadraticCurveTo(0, 6, 26, 16); g.quadraticCurveTo(0, 26, -26, 16); g.closePath(); fillStroke(CL[1]);
+        g.beginPath(); g.moveTo(-14, 14); g.quadraticCurveTo(-6, -8, 6, -26); g.quadraticCurveTo(4, -6, 14, 14); g.closePath();
+        const hg = g.createLinearGradient(-14, 0, 14, 0); hg.addColorStop(0, CL[0]); hg.addColorStop(1, CL[1]); fillStroke(hg);
+        g.beginPath(); g.moveTo(-14, 10); g.quadraticCurveTo(0, 6, 14, 10); g.lineTo(14, 14); g.quadraticCurveTo(0, 10, -14, 14); g.closePath(); fillStroke(goldG(8, 14), 1.2);
+    } else if (cat === 'helm') {
+        // まるい かぶと + T字の すきま + 赤い かざり
+        g.beginPath(); g.moveTo(0, -30); g.quadraticCurveTo(16, -36, 24, -26); g.quadraticCurveTo(12, -28, 4, -20); g.closePath(); fillStroke("#d0392b", 1.6);
+        g.beginPath(); g.moveTo(-20, 18); g.lineTo(-21, -2); g.quadraticCurveTo(-21, -25, 0, -25); g.quadraticCurveTo(21, -25, 21, -2); g.lineTo(20, 18); g.quadraticCurveTo(0, 24, -20, 18); g.closePath();
+        fillStroke(metal(-21, 21), 2.4);
+        g.fillStyle = "#1c1410"; g.fillRect(-15, -6, 30, 5.5); g.fillRect(-3, -6, 6, 20);
+        g.fillStyle = "rgba(255,255,255,0.45)"; g.beginPath(); g.ellipse(-10, -16, 4, 6, -0.5, 0, Math.PI * 2); g.fill();
+    } else if (cat === 'cape') {
+        g.beginPath(); g.moveTo(-10, -22); g.quadraticCurveTo(0, -18, 10, -22); g.quadraticCurveTo(22, 2, 24, 26); g.quadraticCurveTo(0, 20, -24, 26); g.quadraticCurveTo(-22, 2, -10, -22); g.closePath();
+        const cg = g.createLinearGradient(-24, 0, 24, 0); cg.addColorStop(0, CL[1]); cg.addColorStop(0.5, CL[0]); cg.addColorStop(1, CL[1]); fillStroke(cg);
+        g.beginPath(); g.arc(0, -20, 4, 0, Math.PI * 2); fillStroke(goldG(-24, -16), 1.4);
+    } else if (cat === 'robe') {
+        g.beginPath(); g.moveTo(-9, -24); g.lineTo(-22, -16); g.lineTo(-24, -2); g.lineTo(-16, 0); g.lineTo(-18, 26); g.lineTo(18, 26); g.lineTo(16, 0); g.lineTo(24, -2); g.lineTo(22, -16); g.lineTo(9, -24); g.quadraticCurveTo(0, -16, -9, -24); g.closePath();
+        const rg = g.createLinearGradient(-24, 0, 24, 0); rg.addColorStop(0, CL[0]); rg.addColorStop(1, CL[1]); fillStroke(rg);
+        g.beginPath(); g.moveTo(-9, -24); g.lineTo(0, -8); g.lineTo(9, -24); g.lineWidth = 2; g.strokeStyle = OUT; g.stroke();
+        g.beginPath(); g.rect(-17, 4, 34, 5); fillStroke(goldG(4, 9), 1.4);
+        g.fillStyle = "rgba(255,255,255,0.25)"; g.fillRect(-1, -8, 2, 12);
+    } else { // mail(よろい)
+        g.beginPath(); g.moveTo(-10, -22); g.lineTo(-16, -18); g.lineTo(-16, 18); g.quadraticCurveTo(0, 28, 16, 18); g.lineTo(16, -18); g.lineTo(10, -22); g.quadraticCurveTo(0, -12, -10, -22); g.closePath();
+        fillStroke(metal(-16, 16), 2.2);
+        g.beginPath(); g.ellipse(-19, -14, 9, 7, -0.3, 0, Math.PI * 2); fillStroke(metal(-28, -10), 1.8);
+        g.beginPath(); g.ellipse(19, -14, 9, 7, 0.3, 0, Math.PI * 2); fillStroke(metal(10, 28), 1.8);
+        g.strokeStyle = "rgba(0,0,0,0.35)"; g.lineWidth = 1.4;
+        g.beginPath(); g.moveTo(0, -12); g.lineTo(0, 22); g.moveTo(-14, 4); g.quadraticCurveTo(0, 10, 14, 4); g.stroke();
+        if (tier >= 1 || rare) gem(0, -4, 3.5);
+    }
+    g.restore();
+}
+function rrPathG(g, x, y, w, h, r) {
+    g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
 
 // --- Scene Drawings ---
 
@@ -1680,6 +2023,7 @@ function draw() {
         case SCENES.RANKING: drawRanking(); break;
         case SCENES.COLLECTION: drawCollection(); break; // コレクション画面追加
     }
+    drawFx();
 
     if (gameState.battle.flash > 0) {
         ctx.fillStyle = `rgba(255, 0, 0, ${gameState.battle.flash})`;
@@ -1691,23 +2035,17 @@ function draw() {
 }
 
 function drawTitle() {
-    if (!titleBgImage.complete && !titleBgImage.error) {
-        ctx.fillStyle = "#000";
-        ctx.fillRect(0,0, GW, GH);
-        return;
-    }
-
     ctx.fillStyle = "#3a2510";
-    ctx.fillRect(0,0, GW, GH);
-
-    if (titleBgImage.complete && !titleBgImage.error) {
-        ctx.drawImage(titleBgImage, 0, 0, GW, GH);
-    }
-
+    ctx.fillRect(0, 0, GW, GH);
+    // 絵の まん中(枠の 内がわ)を 16:9 に 切って しきつめ、枠は 9つに 切って のばす
+    if (drawCover(titleBgImage, 0, 0, GW, GH, [40, 40, 1168, 752])) drawFrame();
+    withOffset(CX, CY, drawTitleContent);
+}
+function drawTitleContent() {
     // 冒険者えらび・登録のときは ロゴを出さず、背景を 暗くする(窓の後ろに 文字が すけない)
     if (gameState.titleState >= 2) {
         ctx.fillStyle = "rgba(12, 7, 3, 0.6)";
-        ctx.fillRect(0, 0, GW, GH);
+        ctx.fillRect(-CX, -CY, GW, GH);
     } else {
         ctx.save();
         ctx.font = "110px 'Pinyon Script', cursive";
@@ -1745,14 +2083,14 @@ function drawTitle() {
     if (gameState.titleState === 0) {
         // 6だん: 高さ46・間かく54(y=278〜)
         const ty = i => TITLE_MENU_Y + TITLE_MENU_GAP * i;
-        drawMcButton(330, ty(0), 300, 46, "冒険に出る", btnBg, btnTxt);
-        drawMcButton(330, ty(1), 300, 46, "🔰 チュートリアル", "#f9a825", "#3e2723", true, false);
-        drawMcButton(330, ty(2), 300, 46, "冒険者を選ぶ", "#4caf50", "#fff");
-        drawMcButton(330, ty(3), 145, 46, "ランキング", "#039be5", "#fff");
-        drawMcButton(485, ty(3), 145, 46, "コレクション", "#795548", "#fff");
-        drawMcButton(330, ty(4), 145, 46, "あそびかた", "#8e24aa", "#fff");
-        drawMcButton(485, ty(4), 145, 46, "⚙ 設定", "#5d6d7e", "#fff");
-        drawMcButton(330, ty(5), 300, 46, "ホームへ", "#607d8b", "#fff");
+        drawMcButton(330, ty(0), 300, 46, "冒険に出る", BTN.main, btnTxt);
+        drawMcButton(330, ty(1), 300, 46, "🔰 チュートリアル", BTN.gold, "#fff");
+        drawMcButton(330, ty(2), 300, 46, "冒険者を選ぶ", BTN.wood, "#fff");
+        drawMcButton(330, ty(3), 145, 46, "ランキング", BTN.wood, "#fff");
+        drawMcButton(485, ty(3), 145, 46, "コレクション", BTN.wood, "#fff");
+        drawMcButton(330, ty(4), 145, 46, "あそびかた", BTN.wood, "#fff");
+        drawMcButton(485, ty(4), 145, 46, "⚙ 設定", BTN.wood, "#fff");
+        drawMcButton(330, ty(5), 300, 46, "ホームへ", BTN.back, "#fff");
 
         if (gameState.warningMsg) {
             drawMcWindowTransparent(280, 160, 400, 80);
@@ -1763,18 +2101,18 @@ function drawTitle() {
         // 設定: BGM と 効果音(ほかの ゲームと 同じ パネルを 開く)
         drawMcWindow(250, 200, 460, 340);
         drawText("⚙ 設定", 480, 252, 30, GOLD, "center");
-        drawMcButton(290, 290, 380, 56, "🎵 BGMのせってい", "#7e57c2", "#fff");
-        drawMcButton(290, 362, 380, 56, "🔊 効果音のせってい", "#43a047", "#fff");
-        drawMcButton(380, 460, 200, 46, "もどる", "#5c5148", "#fff");
+        drawMcButton(290, 290, 380, 56, "🎵 BGMのせってい", BTN.wood, "#fff");
+        drawMcButton(290, 362, 380, 56, "🔊 効果音のせってい", BTN.wood, "#fff");
+        drawMcButton(380, 460, 200, 46, "もどる", BTN.back, "#fff");
 
     } else if (gameState.titleState === 1) {
         drawText("なんいど を えらんで ください", 480, 320, 20, "#3e2723", "center", "DotGothic16", false);
         const diffBtnStart = 350;
         const diffBtnGap = 60;
-        drawMcButton(330, diffBtnStart, 300, 50, "しょきゅう (10F)", "#8d6e63", btnTxt);
-        drawMcButton(330, diffBtnStart + diffBtnGap, 300, 50, "ちゅうきゅう (20F)", "#5fa463", btnTxt);
-        drawMcButton(330, diffBtnStart + diffBtnGap*2, 300, 50, "じょうきゅう (30F)", "#d05a5a", btnTxt);
-        drawMcButton(330, diffBtnStart + diffBtnGap*3 + 10, 300, 50, "もどる", "#5c5148", "#fff");
+        drawMcButton(330, diffBtnStart, 300, 50, "しょきゅう (10F)", "#5f8f4e", btnTxt);
+        drawMcButton(330, diffBtnStart + diffBtnGap, 300, 50, "ちゅうきゅう (20F)", BTN.gold, btnTxt);
+        drawMcButton(330, diffBtnStart + diffBtnGap*2, 300, 50, "じょうきゅう (30F)", BTN.main, btnTxt);
+        drawMcButton(330, diffBtnStart + diffBtnGap*3 + 10, 300, 50, "もどる", BTN.back, "#fff");
 
     } else if (gameState.titleState === 2) {
         // 冒険者えらび: 1人ずつ 顔と 名前の カード
@@ -1799,20 +2137,20 @@ function drawTitle() {
                 drawMcButton(240, y, 290, 50, "＋ 新規登録", "#3e352e", "#cdbfae");
             }
             const canEdit = (adv !== null);
-            drawMcButton(540, y, 80, 50, "変更", "#7b1fa2", "#fff", canEdit);
-            drawMcButton(630, y, 80, 50, "削除", "#c62828", "#fff", canEdit);
+            drawMcButton(540, y, 80, 50, "変更", BTN.wood, "#fff", canEdit);
+            drawMcButton(630, y, 80, 50, "削除", "#7a3328", "#fff", canEdit);
         }
-        drawMcButton(380, 530, 200, 50, "もどる", "#5c5148", "#fff");
+        drawMcButton(380, 530, 200, 50, "もどる", BTN.back, "#fff");
 
         // 削除の かくにん
         if (gameState.confirmDel !== null && gameState.confirmDel !== undefined && adventurerList[gameState.confirmDel]) {
             ctx.fillStyle = "rgba(0,0,0,0.55)";
-            ctx.fillRect(0, 0, GW, GH);
+            ctx.fillRect(-CX, -CY, GW, GH);
             drawMcWindow(260, 210, 440, 210);
             drawText(`「${adventurerList[gameState.confirmDel].name}」を`, 480, 268, 24, "#fff", "center");
             drawText("けしますか？", 480, 304, 24, "#fff", "center");
-            drawMcButton(300, 340, 170, 50, "けす", "#c62828", "#fff");
-            drawMcButton(490, 340, 170, 50, "やめる", "#5c5148", "#fff");
+            drawMcButton(300, 340, 170, 50, "けす", BTN.main, "#fff");
+            drawMcButton(490, 340, 170, 50, "やめる", BTN.back, "#fff");
         }
 
     } else if (gameState.titleState === 3) {
@@ -1847,8 +2185,8 @@ function drawTitle() {
             ctx.fill();
         }
 
-        drawMcButton(330, 510, 300, 40, "登録する", "#d84a3a", "#fff");
-        drawMcButton(330, 560, 300, 40, "やめる", "#5c5148", "#fff");
+        drawMcButton(330, 510, 300, 40, "登録する", BTN.main, "#fff");
+        drawMcButton(330, 560, 300, 40, "やめる", BTN.back, "#fff");
     }
 }
 
@@ -1873,20 +2211,18 @@ function drawFace(img, x, y, size) {
 }
 
 function drawRanking() {
-    if (rankingBgImage.complete && !rankingBgImage.error) {
-        ctx.drawImage(rankingBgImage, 0, 0, GW, GH);
-    } else {
-        ctx.fillStyle = "#222";
-        ctx.fillRect(0,0, GW, GH);
-    }
+    drawPanelBg();
+    withOffset(CX, CY, drawRankingContent);
+}
+function drawRankingContent() {
     drawMcWindow(25, 20, 910, 604);
     drawText("ランキング", 480, 64, 36, GOLD, "center");
 
     ["初級", "中級", "上級"].forEach((d, i) => {
-        drawMcButton(80 + i * 150, 90, 140, 38, d, rankingState.difficulty === i ? "#c98a1e" : "#4a3c31", "#fff");
+        drawMcButton(80 + i * 150, 90, 140, 38, d, rankingState.difficulty === i ? BTN.gold : "#4a3c31", "#fff");
     });
-    drawMcButton(650, 90, 100, 38, "せかい", rankingState.mode === 'world' ? "#b5446e" : "#4a3c31", "#fff");
-    drawMcButton(760, 90, 100, 38, "じぶん", rankingState.mode === 'local' ? "#2f86b5" : "#4a3c31", "#fff");
+    drawMcButton(650, 90, 100, 38, "せかい", rankingState.mode === 'world' ? BTN.gold : "#4a3c31", "#fff");
+    drawMcButton(760, 90, 100, 38, "じぶん", rankingState.mode === 'local' ? BTN.gold : "#4a3c31", "#fff");
 
     drawText("順位", 120, 162, 18, "#cdbfae", "center");
     drawText("名前", 200, 162, 18, "#cdbfae");
@@ -1917,10 +2253,10 @@ function drawRanking() {
         });
     }
 
-    drawMcButton(380, 578, 200, 34, "戻る", "#5c5148", "#fff");
+    drawMcButton(380, 578, 200, 34, "戻る", BTN.back, "#fff");
     if (rankingState.data.length > RANK_PER_PAGE) {
         for (let p = 0; p * RANK_PER_PAGE < rankingState.data.length && p < 3; p++) {
-            drawMcButton(620 + p * 100, 578, 90, 34, `${p * RANK_PER_PAGE + 1}-${Math.min(30, (p + 1) * RANK_PER_PAGE)}`, rankingState.page === p ? "#c98a1e" : "#4a3c31", "#fff");
+            drawMcButton(620 + p * 100, 578, 90, 34, `${p * RANK_PER_PAGE + 1}-${Math.min(30, (p + 1) * RANK_PER_PAGE)}`, rankingState.page === p ? BTN.gold : "#4a3c31", "#fff");
         }
     }
 }
@@ -1965,69 +2301,68 @@ function drawTyping() {
     // のこり時間(まん中の 数字 + 下の バー)
     const t = Math.max(0, gameState.typing.timeLeft);
     const urgent = t <= 5 && t > 0;
-    drawText(`${Math.ceil(t)}`, 474, 46, 40, urgent ? "#ff7b7b" : "#fff", "right");
-    drawText("びょう", 480, 44, 18, "#e8dcc6", "left");
+    drawText(`${Math.ceil(t)}`, GW / 2 - 6, 46, 40, urgent ? "#ff7b7b" : "#fff", "right");
+    drawText("びょう", GW / 2, 44, 18, "#e8dcc6", "left");
     const rate = t / 30;
-    ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(0, 64, 960, 10);
-    ctx.fillStyle = rate > 0.5 ? "#7ed957" : (rate > 0.2 ? "#ffd54f" : "#ff6b6b");
-    ctx.fillRect(0, 64, 960 * rate, 10);
-
-    drawMcWindow(100, 120, 760, 200);
-
-    if (gameState.typing.isWaitingForStart) {
-        drawText("スペースキーで スタート", 480, 232, 40, "#7dff7d", "center");
-        return;
+    ctx.fillStyle = "rgba(255,255,255,0.08)"; ctx.fillRect(0, 64, GW, 10);
+    const bg = ctx.createLinearGradient(0, 64, 0, 74);
+    const bc = rate > 0.5 ? ["#b6f59c", "#4caf50"] : (rate > 0.2 ? ["#ffe58a", "#f0a500"] : ["#ffaaaa", "#e53935"]);
+    bg.addColorStop(0, bc[0]); bg.addColorStop(1, bc[1]);
+    ctx.fillStyle = bg; ctx.fillRect(0, 64, GW * rate, 10);
+    // 「-5」(スペル)が 時間の 数字の 横に 出る
+    if (gameState.typing.spellPop) {
+        const k = (performance.now() - gameState.typing.spellPop) / 900;
+        if (k < 1) { ctx.save(); ctx.globalAlpha = 1 - k; drawText("-5", GW / 2 + 60, 44 - k * 14, 24, "#ff7b7b", "left"); ctx.restore(); }
     }
 
-    if (gameState.typing.isPaused) {
-        drawText("ていし中", 480, 232, 40, "#ffb74d", "center");
+    // ことばの まど(まちがえると 少し ゆれる)
+    const sh = gameState.typing.shake || 0;
+    const WX = 220 + Math.sin(sh * 2.2) * sh * 0.9, WY = 150, WW = 840, WH = 220;
+    drawMcWindow(WX, WY, WW, WH);
+    const mx = WX + WW / 2;
+
+    if (gameState.typing.isWaitingForStart) {
+        const a = 0.65 + 0.35 * Math.sin(performance.now() / 300);
+        ctx.save(); ctx.globalAlpha = a;
+        drawText("スペースキーで スタート", mx, 272, 40, "#7dff7d", "center");
+        ctx.restore();
+    } else if (gameState.typing.isPaused) {
+        drawText("ていし中", mx, 272, 40, "#ffb74d", "center");
     } else {
         const target = typingEngine.targetKana;
         const sp = gameState.typing.spellShown;
-        drawText(target, 480, sp ? 192 : 205, 60, "#fff", "center", "sans-serif");
+        drawText(target, mx, sp ? 238 : 250, 64, "#fff", "center", "sans-serif");
         if (sp) {
-            // スペル(うすい 水色)
-            ctx.font = "bold 28px sans-serif"; ctx.textAlign = "center";
+            ctx.font = "bold 30px sans-serif"; ctx.textAlign = "center";
             ctx.fillStyle = "#8fd3ff";
-            ctx.fillText(wordSpelling(target), 480, 238);
+            ctx.fillText(wordSpelling(target), mx, 286);
         }
-
         const typedLog = gameState.typing.typedLog;
         const buffer = gameState.typing.inputBuffer;
-        ctx.font = "bold 40px sans-serif";
+        ctx.font = "bold 42px sans-serif";
         const totalW = ctx.measureText(typedLog + buffer).width;
-        const startX = 480 - (totalW / 2);
+        const startX = mx - (totalW / 2);
         ctx.textAlign = "left";
         ctx.fillStyle = "#a89a88";
-        ctx.fillText(typedLog, startX, 282);
+        ctx.fillText(typedLog, startX, 342);
         ctx.fillStyle = "#ffe36e";
-        ctx.fillText(buffer, startX + ctx.measureText(typedLog).width, 282);
+        ctx.fillText(buffer, startX + ctx.measureText(typedLog).width, 342);
     }
 
-    const pauseText = gameState.typing.isPaused ? "スタート" : "ストップ";
-    const pauseColor = gameState.typing.isPaused ? "#4caf50" : "#e08a1e";
-    drawMcButton(180, 340, 160, 40, pauseText, pauseColor);
-    drawMcButton(350, 340, 260, 40, gameState.typing.showTable ? "表を閉じる" : "ローマ字表", "#3f51b5");
-    drawMcButton(620, 340, 160, 40, "スペル -5秒", "#0e8f9e", "#fff", canUseSpell());
-    // 「-5秒」が 時間の 数字の 横に 出る
-    if (gameState.typing.spellPop) {
-        const k = (performance.now() - gameState.typing.spellPop) / 900;
-        if (k < 1) {
-            ctx.save(); ctx.globalAlpha = 1 - k;
-            drawText("-5", 540, 44 - k * 14, 24, "#ff7b7b", "left");
-            ctx.restore();
-        }
-    }
+    const paused = gameState.typing.isPaused;
+    drawMcButton(380, 395, 160, 42, paused ? "スタート" : "ストップ", paused ? BTN.main : BTN.wood);
+    drawMcButton(550, 395, 180, 42, gameState.typing.showTable ? "表を閉じる" : "ローマ字表", BTN.wood);
+    drawMcButton(740, 395, 160, 42, "スペル -5秒", BTN.teal, "#fff", canUseSpell());
 
     // このタイピングで かせいだ おかね
     const rg = gameState.typing.roundGold || 0;
     ctx.save();
-    ctx.fillStyle = "rgba(20,13,7,0.75)"; rrPath(380, 404, 200, 64, 14); ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = "rgba(232,193,90,0.7)"; rrPath(380, 404, 200, 64, 14); ctx.stroke();
+    ctx.fillStyle = "rgba(20,13,7,0.75)"; rrPath(540, 462, 200, 64, 14); ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = "rgba(232,193,90,0.7)"; rrPath(540, 462, 200, 64, 14); ctx.stroke();
     ctx.restore();
-    drawText("こんかい", 480, 428, 16, "#e8dcc6", "center");
-    drawCoin(480 - textWidth(`${rg} G`, 28) / 2 - 16, 448, 10);
-    drawText(`${rg} G`, 480 + 6, 458, 28, "#ffe36e", "center");
+    drawText("こんかい", GW / 2, 486, 16, "#e8dcc6", "center");
+    drawCoin(GW / 2 - textWidth(`${rg} G`, 28) / 2 - 16, 506, 10);
+    drawText(`${rg} G`, GW / 2 + 6, 516, 28, "#ffe36e", "center");
 
     // 「+40 G」が 所持金の 下から ふわっと 出る
     const now = performance.now();
@@ -2035,14 +2370,14 @@ function drawTyping() {
     gameState.typing.pops.forEach(pp => {
         const k = (now - pp.t0) / 900;
         ctx.save(); ctx.globalAlpha = 1 - k;
-        drawText(pp.text, 930, 100 - k * 26, 26, "#ffe36e", "right");
+        drawText(pp.text, GW - 30, 100 - k * 26, 26, "#ffe36e", "right");
         ctx.restore();
     });
 
     if (gameState.typing.showTable) {
-        drawMcWindow(50, 400, 860, 220);
-        const leftColX = 280;
-        const rightColX = 680;
+        drawMcWindow(110, 460, 1060, 246);
+        const leftColX = 400;
+        const rightColX = 880;
         let col1, col2;
         if (gameState.typing.tablePage === 0) {
             col1 = [
@@ -2075,11 +2410,11 @@ function drawTyping() {
                 "っ (子音2回 kka/ssa...) じぇ je"
             ];
         }
-        col1.forEach((row, i) => drawText(row, leftColX, 450 + i * 30, 20, "#fff", "center"));
-        col2.forEach((row, i) => drawText(row, rightColX, 450 + i * 30, 20, "#fff", "center"));
-        drawText(`${gameState.typing.tablePage + 1} / 2`, 480, 604, 16, "#cdbfae", "center");
-        drawMcButton(20, 420, 50, 180, "<", "#5a4636", "#fff");
-        drawMcButton(890, 420, 50, 180, ">", "#5a4636", "#fff");
+        col1.forEach((row, i) => drawText(row, leftColX, 512 + i * 32, 21, "#fff", "center"));
+        col2.forEach((row, i) => drawText(row, rightColX, 512 + i * 32, 21, "#fff", "center"));
+        drawText(`${gameState.typing.tablePage + 1} / 2`, GW / 2, 690, 16, "#cdbfae", "center");
+        drawMcButton(126, 486, 48, 196, "<", BTN.row, "#fff");
+        drawMcButton(1106, 486, 48, 196, ">", BTN.row, "#fff");
     }
 
     if (!gameState.typing.isPaused && urgent) {
@@ -2089,9 +2424,12 @@ function drawTyping() {
     }
 }
 
-// ショップの 右の「強化」: 8こ ぜんぶ 1こずつ ならべる
-const SHOP_COL_X = 720, SHOP_COL_W = 220, SHOP_ROW_H = 48, SHOP_BATTLE_Y = 482;
-const FRUIT_COLOR = { HP: "#4f9a4a", ATK: "#c0504a", DEF: "#3f7fb5", W_UP: "#8e4fb0", A_UP: "#6a55b5" };
+// ショップ: 左に ぶき・ぼうぐ(はば 850)、右に 強化 8こ
+const SHOP_ITEM_X = 50, SHOP_ITEM_W = 850, SHOP_W_Y = 92, SHOP_A_Y = 352, SHOP_ITEM_GAP = 56, SHOP_ITEM_H = 46;
+// 行の 中の x(行の 左はしから): 絵 30 / なまえ 56 / 攻 330 / ▲ 400 / 会・命 490・620
+const SC = { icon: 30, name: 56, val: 330, diff: 400, m1: 490, m2: 620 };
+const SHOP_COL_X = 920, SHOP_COL_W = 330, SHOP_ROW_H = 50, SHOP_BATTLE_Y = 498;
+const FRUIT_COLOR = { HP: "#4fb04a", ATK: "#e0503a", DEF: "#3f8fd5", W_UP: "#b05fd0", A_UP: "#7a65d5" };
 function fruitEffect(type) {
     const tier = Math.floor((gameState.currentFloor - 1) / 10) + 1;
     if (type === 'HP') return ["HP", `+${tier * 50 * (gameState.player.hpUpCount + 1)}`];
@@ -2100,9 +2438,31 @@ function fruitEffect(type) {
     if (type === 'W_UP') return ["ぶき", "+1"];
     return ["ぼうぐ", "+1"];
 }
+// 強化の しるし(丸い ふだ)
+function drawFruitBadge(type, cx, cy, muted) {
+    ctx.save();
+    if (muted) ctx.globalAlpha = 0.45;
+    const c = FRUIT_COLOR[type];
+    const g = ctx.createRadialGradient(cx - 4, cy - 5, 2, cx, cy, 15);
+    g.addColorStop(0, shadeColor(c, 0.45)); g.addColorStop(1, shadeColor(c, -0.25));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,240,200,0.8)"; ctx.stroke();
+    ctx.restore();
+    if (type === 'HP') {
+        ctx.save(); if (muted) ctx.globalAlpha = 0.45;
+        ctx.fillStyle = "#fff"; ctx.beginPath();
+        ctx.moveTo(cx, cy + 8); ctx.bezierCurveTo(cx - 12, cy - 1, cx - 7, cy - 11, cx, cy - 4); ctx.bezierCurveTo(cx + 7, cy - 11, cx + 12, cy - 1, cx, cy + 8);
+        ctx.fill(); ctx.restore();
+    } else if (type === 'ATK') drawItemIcon({ name: "鋼鉄の剣" }, 'w', cx, cy, 24, muted);
+    else if (type === 'DEF') drawItemIcon({ name: "至高の盾" }, 'a', cx, cy, 24, muted);
+    else {
+        drawItemIcon(type === 'W_UP' ? { name: "鉄の剣" } : { name: "騎士の鎧" }, type === 'W_UP' ? 'w' : 'a', cx - 2, cy + 1, 22, muted);
+        drawText("+", cx + 9, cy - 1, 16, "#fff59d", "center");
+    }
+}
 
 function drawShopItem(it, x, y, kind) {
-    const W = 650, H = 45;
+    const W = SHOP_ITEM_W, H = SHOP_ITEM_H;
     const p = gameState.player;
     if (it.sold) {
         drawMcButton(x, y, W, H, "うりきれ", "#2e2621", "#7d7268", false);
@@ -2115,9 +2475,10 @@ function drawShopItem(it, x, y, kind) {
     if (!canBuy) { ctx.fillStyle = "rgba(0,0,0,0.35)"; rrPath(x, y, W, H, 10); ctx.fill(); }
 
     const mute = "#8a7d70";
-    const ty = y + 30;
-    drawText(it.name, x + 16, ty, 20, canBuy ? (isRare ? "#e6b3ff" : "#fff") : mute);
-    if (it.plus > 0) drawText(`+${it.plus}`, x + 18 + textWidth(it.name, 20), ty, 20, canBuy ? "#ffd700" : mute);
+    const ty = y + 31;
+    drawItemIcon(it, kind, x + SC.icon, y + H / 2, 36, !canBuy);
+    drawText(it.name, x + SC.name, ty, 20, canBuy ? (isRare ? "#e6b3ff" : "#fff") : mute);
+    if (it.plus > 0) drawText(`+${it.plus}`, x + SC.name + 2 + textWidth(it.name, 20), ty, 20, canBuy ? "#ffd700" : mute);
 
     const cur = kind === 'w' ? p.weapon : p.armor;
     const base = kind === 'w' ? 'atk' : 'def';
@@ -2125,135 +2486,161 @@ function drawShopItem(it, x, y, kind) {
     const curVal = Math.floor(cur[base] * getPlusMultiplier(cur.plus));
     const col = kind === 'w' ? "#ffb199" : "#8fe3f0";
     const k1 = kind === 'w' ? '攻' : '防';
-    drawText(`${k1}${val}`, x + 250, ty, 20, canBuy ? col : mute);
-    addTip(k1, x + 246, y + 6, 66, 34);
+    drawText(`${k1}${val}`, x + SC.val, ty, 20, canBuy ? col : mute);
+    addTip(k1, x + SC.val - 4, y + 6, 66, 34);
     // いまの そうびと くらべて
     const d = val - curVal;
     const dTxt = d > 0 ? `▲${d}` : (d < 0 ? `▼${-d}` : "±0");
     const dCol = d > 0 ? "#8ef08e" : (d < 0 ? "#ff8a80" : "#b8aa98");
-    drawText(dTxt, x + 315, ty, 17, canBuy ? dCol : mute);
+    drawText(dTxt, x + SC.diff, ty, 17, canBuy ? dCol : mute);
 
-    const st = kind === 'w'
-        ? [['会', getRateStars(it.crit)], ['命', starOr(getHitStars(it.hit))]]
-        : [['半', getRateStars(it.guardHalf)], ['完', getRateStars(it.guardFull)]];
-    drawStat(st[0][0], st[0][1], x + 385, ty, col, !canBuy);
-    drawStat(st[1][0], st[1][1], x + 480, ty, col, !canBuy);
+    const st = kind === 'w' ? [['会', it.crit], ['命', it.hit]] : [['半', it.guardHalf], ['完', it.guardFull]];
+    drawStat(st[0][0], st[0][1], x + SC.m1, ty, !canBuy);
+    drawStat(st[1][0], st[1][1], x + SC.m2, ty, !canBuy);
 
-    drawText(`${it.price} G`, x + 636, ty, 20, canBuy ? "#ffe36e" : "#c76a5f", "right");
+    drawText(`${it.price} G`, x + W - 16, ty, 20, canBuy ? "#ffe36e" : "#c76a5f", "right");
 
     const owned = gameState.collection && (kind === 'w' ? gameState.collection.weapons : gameState.collection.armors).some(id => id == it.id);
     if (!owned) {
         ctx.save();
-        ctx.fillStyle = "#ff8f1f"; rrPath(x + W - 30, y - 7, 44, 20, 10); ctx.fill();
-        ctx.lineWidth = 1.5; ctx.strokeStyle = "#fff3d6"; rrPath(x + W - 30, y - 7, 44, 20, 10); ctx.stroke();
+        ctx.fillStyle = "#ff8f1f"; rrPath(x + W - 30, y - 8, 46, 20, 10); ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = "#fff3d6"; rrPath(x + W - 30, y - 8, 46, 20, 10); ctx.stroke();
         ctx.restore();
-        drawText("NEW", x + W - 8, y + 8, 14, "#fff", "center");
+        drawText("NEW", x + W - 7, y + 7, 14, "#fff", "center");
     }
 }
 
 function drawShop() {
-    ctx.fillStyle = "#222";
-    ctx.fillRect(0, 0, GW, GH);
-    if (shopBgImage.complete && !shopBgImage.error) {
-        ctx.drawImage(shopBgImage, 0, 0, GW, GH);
-        ctx.fillStyle = "rgba(0,0,0,0.35)";
-        ctx.fillRect(0, 0, GW, GH);
-    }
+    drawPanelBg();
     drawTopBar("", true);
 
-    const head = (t, x, y) => {
+    const head = (t, x, y, w) => {
         drawText(t, x, y, 20, GOLD);
         ctx.fillStyle = "rgba(232,193,90,0.45)";
-        ctx.fillRect(x + textWidth(t, 20) + 10, y - 7, 600 - textWidth(t, 20), 2);
+        ctx.fillRect(x + textWidth(t, 20) + 10, y - 7, w - textWidth(t, 20) - 10, 2);
     };
-    head("ぶき", 50, 82);
-    gameState.shop.weapons.forEach((w, i) => drawShopItem(w, 50, 90 + i * 55, 'w'));
-    head("ぼうぐ", 50, 330);
-    gameState.shop.armors.forEach((a, i) => drawShopItem(a, 50, 340 + i * 55, 'a'));
+    head("ぶき", SHOP_ITEM_X, SHOP_W_Y - 8, SHOP_ITEM_W);
+    gameState.shop.weapons.forEach((w, i) => drawShopItem(w, SHOP_ITEM_X, SHOP_W_Y + i * SHOP_ITEM_GAP, 'w'));
+    head("ぼうぐ", SHOP_ITEM_X, SHOP_A_Y - 8, SHOP_ITEM_W);
+    gameState.shop.armors.forEach((a, i) => drawShopItem(a, SHOP_ITEM_X, SHOP_A_Y + i * SHOP_ITEM_GAP, 'a'));
 
-    // 強化(8こ)
+    // 強化(8こ)。行は 木の色、しるしだけ 色
     const x = SHOP_COL_X, w = SHOP_COL_W;
-    drawText("きょうか", x, 82, 20, GOLD);
+    head("きょうか", x, SHOP_W_Y - 8, w);
     gameState.shop.fruits.forEach((f, i) => {
-        const y = 90 + i * SHOP_ROW_H, h = 40;
+        const y = SHOP_W_Y + i * SHOP_ROW_H, h = 42;
         if (f.sold) {
             drawMcButton(x, y, w, h, "うりきれ", "#2e2621", "#7d7268", false);
             return;
         }
         const free = (i === 0);
         const canBuy = free || gameState.player.gold >= f.price;
-        drawMcButton(x, y, w, h, "", canBuy ? FRUIT_COLOR[f.type] : "#3a302a", "#fff", true);
+        drawMcButton(x, y, w, h, "", canBuy ? BTN.row : "#3a302a", "#fff", true);
         if (!canBuy) { ctx.fillStyle = "rgba(0,0,0,0.35)"; rrPath(x, y, w, h, 10); ctx.fill(); }
+        if (free) {
+            const a = 0.55 + 0.45 * Math.sin(performance.now() / 260);
+            ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = `rgba(125,255,125,${a})`; rrPath(x - 1, y - 1, w + 2, h + 2, 11); ctx.stroke(); ctx.restore();
+        }
+        drawFruitBadge(f.type, x + 26, y + h / 2, !canBuy);
         const [lb, val] = fruitEffect(f.type);
-        drawText(lb, x + 12, y + 27, 18, canBuy ? "#fff" : "#8a7d70");
-        drawText(val, x + 16 + textWidth(lb, 18), y + 27, 18, canBuy ? "#fff59d" : "#8a7d70");
-        drawText(free ? "むりょう" : `${f.price} G`, x + w - 12, y + 27, 18, free ? "#7dff7d" : (canBuy ? "#ffe36e" : "#c76a5f"), "right");
+        drawText(lb, x + 50, y + 28, 19, canBuy ? "#fff" : "#8a7d70");
+        drawText(val, x + 56 + textWidth(lb, 19), y + 28, 19, canBuy ? "#fff59d" : "#8a7d70");
+        drawText(free ? "むりょう" : `${f.price} G`, x + w - 14, y + 28, 19, free ? "#7dff7d" : (canBuy ? "#ffe36e" : "#c76a5f"), "right");
     });
 
-    drawMcButton(SHOP_COL_X, SHOP_BATTLE_Y, SHOP_COL_W, 60, "バトルへ！", "#d84a3a");
+    drawMcButton(SHOP_COL_X, SHOP_BATTLE_Y, SHOP_COL_W, 66, "", BTN.main);
+    drawText("バトルへ！", SHOP_COL_X + SHOP_COL_W / 2, SHOP_BATTLE_Y + 44, 28, "#fff", "center");
 
     drawStatusBar();
 }
 
 function drawBattle() {
-    drawFloorBg(0.3);
+    drawFloorBg(0.32);
     drawTopBar("");
 
-    const b = gameState.battle;
-    const px = 200, ex = 760, groundY = 580;
-    const pSize = 300;
-    const eSize = 300 * (gameState.enemy ? gameState.enemy.scale : 1.0);
+    const b = gameState.battle, e = gameState.enemy;
+    const tNow = performance.now() / 1000;
+    const groundY = BP.groundY, pSize = BP.pSize;
+    const eSize = Math.min(BP.pSize * (e ? e.scale : 1.0), 680);
 
-    // とびだし(こうげき)・ゆれ(うけた)
-    const lunge = v => v > 0 ? Math.sin((14 - v) / 14 * Math.PI) * 46 : 0;
+    // とびだし(こうげき)・ゆれ(うけた)・いきづかい(上下に すこし)
+    const lunge = v => v > 0 ? Math.sin((14 - v) / 14 * Math.PI) * 60 : 0;
     const wob = v => v > 0 ? Math.sin(v * 1.9) * v * 0.9 : 0;
-    const pX = px + lunge(b.pLunge) + wob(b.pHit);
-    const eX = ex - lunge(b.eLunge) + wob(b.eHit);
+    const pX = BP.px + lunge(b.pLunge) + wob(b.pHit);
+    const eX = BP.ex - lunge(b.eLunge) + wob(b.eHit);
+    const pBob = Math.sin(tNow * 2.4) * 2.5, eBob = Math.sin(tNow * 1.9 + 1) * 4;
 
-    drawStanding(getHeroImg(), pX, groundY, pSize, b.pHit);
+    // ゆかの スポットライト(キャラが 背景に とけない)
+    const spot = (x, w, col) => {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createRadialGradient(x, groundY - 20, 10, x, groundY - 20, w);
+        g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, groundY - 20, w, w * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+    };
+    spot(BP.px, 230, "rgba(255,225,160,0.32)");
+    spot(BP.ex, e && e.isBoss ? 340 : 250, e && e.isBoss ? "rgba(255,80,60,0.35)" : "rgba(200,225,255,0.32)");
 
-    if (gameState.enemy.isBoss) {
-        const grd = ctx.createRadialGradient(ex, groundY - eSize/2, eSize/4, ex, groundY - eSize/2, eSize/1.2);
-        grd.addColorStop(0, "rgba(255, 0, 0, 0.5)");
+    drawStanding(getHeroImg(), pX, groundY + pBob, pSize, b.pHit);
+
+    if (e && e.isBoss) {
+        const grd = ctx.createRadialGradient(BP.ex, groundY - eSize / 2, eSize / 4, BP.ex, groundY - eSize / 2, eSize / 1.2);
+        grd.addColorStop(0, "rgba(255, 0, 0, 0.45)");
         grd.addColorStop(1, "rgba(0, 0, 0, 0)");
         ctx.fillStyle = grd;
-        ctx.fillRect(ex - eSize, groundY - eSize*1.5, eSize*2, eSize*2);
+        ctx.fillRect(BP.ex - eSize, groundY - eSize * 1.5, eSize * 2, eSize * 2);
     }
-    const eImg = monsterImages[gameState.enemy.imgKey];
-    if (eImg && eImg.complete && !eImg.error) {
-        drawStanding(eImg, eX, groundY, eSize, b.eHit);
-    } else {
+    const eImg = e ? monsterImages[e.imgKey] : null;
+    const die = b.enemyDie || 0;
+    if (eImg && eImg.complete && !eImg.error && die < 34) {
+        // 敵は ふちを 光らせて、くらい 背景でも 形が わかるように
+        const k = die > 0 ? 1 + die * 0.012 : 1;
+        const sz = eSize * k, gy = groundY + eBob;
+        ctx.save();
+        ctx.globalAlpha = die > 0 ? Math.max(0, 1 - die / 34) : 1;
+        if (die === 0) drawGroundShadow(eX, groundY, eSize * 0.6);
+        ctx.shadowColor = e.isBoss ? "rgba(255,70,50,0.95)" : "rgba(255,246,225,0.95)";
+        ctx.shadowBlur = 14 * RES;
+        ctx.drawImage(eImg, eX - sz / 2, gy - sz, sz, sz);
+        ctx.shadowBlur = 0;
+        const fl = Math.max(b.eHit > 0 ? b.eHit / 14 * 0.7 : 0, die > 0 ? Math.min(1, die / 10) : 0);
+        if (fl > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= fl * 0.75; ctx.drawImage(eImg, eX - sz / 2, gy - sz, sz, sz); }
+        ctx.restore();
+    } else if (!eImg || eImg.error) {
         const enColor = gameState.currentFloor % 10 === 0 ? "#d32f2f" : "#388e3c";
-        drawRect(ex-40, groundY-100, 80, 80, enColor, "#fff");
+        drawRect(BP.ex - 40, groundY - 100, 80, 80, enColor, "#fff");
     }
 
     // HP の 札(左=じぶん / 右=てき)
-    const hpPanel = (x, name, hp, max, c1, c2, align) => {
-        const w = 330, h = 64, y = 74;
+    const hpPanel = (x, name, hp, max, c1, c2, align, danger) => {
+        const w = 340, h = 66, y = 74;
         ctx.save();
         ctx.fillStyle = "rgba(0,0,0,0.4)"; rrPath(x + 3, y + 5, w, h, 12); ctx.fill();
-        ctx.fillStyle = "rgba(30,21,14,0.9)"; rrPath(x, y, w, h, 12); ctx.fill();
+        ctx.fillStyle = "rgba(30,21,14,0.92)"; rrPath(x, y, w, h, 12); ctx.fill();
         ctx.lineWidth = 2; ctx.strokeStyle = "#c9a24a"; rrPath(x + 1, y + 1, w - 2, h - 2, 11); ctx.stroke();
         ctx.restore();
-        drawText(name, align === 'left' ? x + 14 : x + w - 14, y + 24, 20, "#fff3d6", align);
-        const bx = x + 14, by = y + 33, bw = w - 28, bh = 22;
+        drawText(name, align === 'left' ? x + 14 : x + w - 14, y + 25, 20, "#fff3d6", align);
+        const bx = x + 14, by = y + 34, bw = w - 28, bh = 22;
         ctx.save();
         ctx.fillStyle = "#1a120b"; rrPath(bx, by, bw, bh, 6); ctx.fill();
         const r = Math.max(0, Math.min(1, hp / max));
         if (r > 0) {
             const g = ctx.createLinearGradient(0, by, 0, by + bh);
-            g.addColorStop(0, c1); g.addColorStop(1, c2);
+            const low = danger && r < 0.3;
+            g.addColorStop(0, low ? "#ff9a9a" : c1); g.addColorStop(1, low ? "#d32f2f" : c2);
             ctx.fillStyle = g; rrPath(bx, by, Math.max(12, bw * r), bh, 6); ctx.fill();
+            ctx.fillStyle = "rgba(255,255,255,0.25)"; rrPath(bx + 3, by + 2, Math.max(6, bw * r - 6), bh * 0.35, 4); ctx.fill();
+            if (low) { ctx.globalAlpha = 0.35 + 0.35 * Math.sin(tNow * 8); ctx.lineWidth = 3; ctx.strokeStyle = "#ff5252"; rrPath(bx - 2, by - 2, bw + 4, bh + 4, 7); ctx.stroke(); }
         }
-        ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(255,255,255,0.4)"; rrPath(bx, by, bw, bh, 6); ctx.stroke();
         ctx.restore();
+        ctx.save(); ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(255,255,255,0.4)"; rrPath(bx, by, bw, bh, 6); ctx.stroke(); ctx.restore();
         drawText(`${Math.max(0, hp)} / ${max}`, bx + bw / 2, by + 18, 18, "#fff", "center");
     };
-    hpPanel(20, gameState.player.name || "勇者", gameState.player.hp, gameState.player.maxHp, "#9be37f", "#3f9a35", 'left');
-    hpPanel(610, gameState.enemy.name, gameState.enemy.hp, gameState.enemy.maxHp, "#ffd54f", "#e08a00", 'right');
+    hpPanel(20, gameState.player.name || "勇者", gameState.player.hp, gameState.player.maxHp, "#9be37f", "#3f9a35", 'left', true);
+    if (e) hpPanel(GW - 360, e.name, e.hp, e.maxHp, "#ffd54f", "#e08a00", 'right', false);
 
     const spdText = b.isFastForward ? ">> はやい" : "> ふつう";
-    drawMcButton(410, 88, 140, 40, spdText, b.isFastForward ? "#c0504a" : "#6d5644");
+    drawMcButton(GW / 2 - 70, 88, 140, 40, spdText, b.isFastForward ? BTN.gold : BTN.wood);
 
     // ダメージの 数字: 出たときに ぽんと 大きくなって 上へ
     b.floatingTexts.forEach(t => {
@@ -2265,35 +2652,48 @@ function drawBattle() {
         ctx.font = fontStr(size);
         ctx.textAlign = "center";
         ctx.lineJoin = "round";
-        ctx.lineWidth = Math.max(5, size / 7);
+        ctx.lineWidth = Math.max(6, size / 6);
         ctx.strokeStyle = "#000";
         ctx.strokeText(String(t.text), t.x, t.y);
-        ctx.fillStyle = t.color;
+        const tg = ctx.createLinearGradient(0, t.y - size, 0, t.y);
+        tg.addColorStop(0, "#fff"); tg.addColorStop(0.55, t.color); tg.addColorStop(1, shadeColor(t.color, -0.25));
+        ctx.fillStyle = tg;
         ctx.fillText(String(t.text), t.x, t.y);
         ctx.restore();
     });
 
     if (b.phase === 'winWait') {
-        const g = ctx.createLinearGradient(0, 230, 0, 360);
+        // しょうり: 光の すじが まわる + 帯
+        const cy = 330;
+        ctx.save();
+        ctx.translate(GW / 2, cy); ctx.rotate(tNow * 0.4);
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 14; i++) {
+            ctx.rotate(Math.PI * 2 / 14);
+            ctx.fillStyle = "rgba(255,220,120,0.10)";
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(700, -60); ctx.lineTo(700, 60); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+        const g = ctx.createLinearGradient(0, cy - 90, 0, cy + 90);
         g.addColorStop(0, "rgba(60,40,10,0)"); g.addColorStop(0.2, "rgba(60,40,10,0.85)");
         g.addColorStop(0.8, "rgba(60,40,10,0.85)"); g.addColorStop(1, "rgba(60,40,10,0)");
-        ctx.fillStyle = g; ctx.fillRect(0, 230, 960, 130);
-        drawText("しょうり！", 480, 300, 60, "#ffe36e", "center");
-        drawMcButton(380, 318, 200, 46, "つぎへ (スペース)", "#5fa463", "#fff");
+        ctx.fillStyle = g; ctx.fillRect(0, cy - 90, GW, 180);
+        const sc = 1 + 0.04 * Math.sin(tNow * 4);
+        ctx.save(); ctx.translate(GW / 2, cy - 10); ctx.scale(sc, sc);
+        drawText("しょうり！", 0, 0, 68, "#ffe36e", "center");
+        ctx.restore();
+        drawMcButton(GW / 2 - 100, cy + 18, 200, 48, "つぎへ (スペース)", BTN.main, "#fff");
     }
 }
 
 function drawFountain() {
     ctx.fillStyle = "#1e3c72";
-    ctx.fillRect(0,0, GW, GH);
-    const img = bgImages['Izumi'];
-    if (img && img.complete && !img.error) {
-        ctx.drawImage(img, 0, 0, GW, GH);
-    }
-    drawMcWindow(220, 50, 520, 230, 0.93);
-    drawText("かいふくのいずみ", 480, 110, 40, "#7fd6ff", "center");
-    drawText("HPが ぜんかいふく した！", 480, 165, 24, "#fff", "center");
-    drawMcButton(380, 200, 200, 50, "つぎへ (スペース)", "#3f7fb5", "#fff");
+    ctx.fillRect(0, 0, GW, GH);
+    drawCover(bgImages['Izumi'], 0, 0, GW, GH, null, 0.6);
+    drawMcWindow(GW / 2 - 260, 50, 520, 230, 0.93);
+    drawText("かいふくのいずみ", GW / 2, 110, 40, "#7fd6ff", "center");
+    drawText("HPが ぜんかいふく した！", GW / 2, 165, 24, "#fff", "center");
+    drawMcButton(GW / 2 - 100, 200, 200, 50, "つぎへ (スペース)", BTN.main, "#fff");
 }
 
 function drawEvent() {
@@ -2301,20 +2701,20 @@ function drawEvent() {
     drawTopBar("", true);
 
     const img = monsterImages[gameState.event.type];
-    drawStanding(img, 760, 560, 300, 0);
-    drawStanding(getHeroImg(), 200, 560, 300, 0);
+    drawStanding(img, BP.ex, 600, 300, 0);
+    drawStanding(getHeroImg(), BP.px, 600, 300, 0);
 
     drawStatusBar();
 
-    drawMcWindow(100, 70, 760, 260, 0.93);
+    drawMcWindow(GW / 2 - 380, 70, 760, 260, 0.93);
     if (gameState.event.finished) {
-        drawText(gameState.event.msg, 480, 165, 30, "#fff", "center");
-        drawMcButton(380, 220, 200, 50, "つぎへ", "#5fa463");
+        drawText(gameState.event.msg, GW / 2, 165, 30, "#fff", "center");
+        drawMcButton(GW / 2 - 100, 220, 200, 50, "つぎへ", BTN.main);
     } else {
-        drawText(gameState.event.msg, 480, 118, 30, GOLD, "center");
+        drawText(gameState.event.msg, GW / 2, 118, 30, GOLD, "center");
         const startY = 140;
         gameState.event.choices.forEach((c, i) => {
-            drawMcButton(280, startY + i * 50, 400, 40, c.text, c.id === 'no' ? "#5c5148" : "#3f6fb5");
+            drawMcButton(GW / 2 - 200, startY + i * 50, 400, 40, c.text, c.id === 'no' ? BTN.back : BTN.wood);
         });
     }
 }
@@ -2326,89 +2726,116 @@ function drawResult() {
 
     const isWin = gameState.battle.phase.includes('win');
     const msg = isWin ? "ゲームクリア！" : "ゲームオーバー";
-    drawMcWindow(180, 170, 600, 270, 0.95);
-    drawText(msg, 480, 250, 64, isWin ? "#ffe36e" : "#ff8a80", "center");
+    const X = GW / 2;
+    drawMcWindow(X - 300, 210, 600, 270, 0.95);
+    drawText(msg, X, 290, 64, isWin ? "#ffe36e" : "#ff8a80", "center");
 
     const fl = (gameState.lastRecordFloor !== undefined) ? gameState.lastRecordFloor : Math.max(0, gameState.currentFloor - 1);
-    drawText("制圧階層", 330, 312, 20, "#e8dcc6", "center");
-    drawText(`${fl}F`, 330, 350, 34, "#fff", "center");
-    drawText("おかね", 630, 312, 20, "#e8dcc6", "center");
-    drawText(`${gameState.player.gold} G`, 630, 350, 34, "#ffe36e", "center");
+    drawText("制圧階層", X - 150, 352, 20, "#e8dcc6", "center");
+    drawText(`${fl}F`, X - 150, 390, 34, "#fff", "center");
+    drawText("おかね", X + 150, 352, 20, "#e8dcc6", "center");
+    drawText(`${gameState.player.gold} G`, X + 150, 390, 34, "#ffe36e", "center");
 
     if (gameState.difficulty === 2 && gameState.currentFloor === 31 && gameState.maxFloors === 30) {
-        drawText("とうは まだ つづいているようだ…", 480, 410, 24, "#fff", "center");
-        drawMcButton(280, 460, 180, 60, "のぼる", "#d84a3a");
-        drawMcButton(500, 460, 180, 60, "やめる", "#5c5148");
+        drawText("とうは まだ つづいているようだ…", X, 450, 24, "#fff", "center");
+        drawMcButton(X - 200, 500, 180, 60, "のぼる", BTN.main);
+        drawMcButton(X + 20, 500, 180, 60, "やめる", BTN.back);
     } else {
         if (Math.floor(Date.now() / 500) % 2 === 0) {
-            drawText("クリックで タイトルへ", 480, 412, 22, "#fff", "center");
+            drawText("クリックで タイトルへ", X, 452, 22, "#fff", "center");
         }
     }
 }
 
-// コレクション: ぶき/ぼうぐ を タブで 切りかえ、カードを 5れつに ならべる
-const COL_VIEW = { x: 60, y: 160, w: 840, h: 430 };
-const COL_COLS = 5, COL_CW = 160, COL_CH = 64, COL_GAP = 8;
+// コレクション: ぶき/ぼうぐ を タブで 切りかえ、絵つきの カードを 6れつに ならべる。まだの ものは かげ だけ
+const COL_VIEW = { x: 90, y: 178, w: 1080, h: 486 };
+const COL_COLS = 6, COL_CW = 172, COL_CH = 100, COL_GAP = 9;
 function colTotalH() { return Math.ceil(100 / COL_COLS) * (COL_CH + COL_GAP); }
+// ランク(番号)ごとの 枠の 色: どう → ぎん → きん → プラチナ
+const COL_RANK = [["#d08a50", "#5a3520"], ["#dfe6ee", "#55606b"], ["#ffd54f", "#7a5200"], ["#a8ecff", "#2c5f8f"]];
 function drawCollection() {
-    if (rankingBgImage.complete && !rankingBgImage.error) {
-        ctx.drawImage(rankingBgImage, 0, 0, 960, 640);
-    } else {
-        ctx.fillStyle = "#222";
-        ctx.fillRect(0,0, 960, 640);
-    }
-    drawMcWindow(40, 24, 880, 596);
-    drawText("コレクション", 480, 72, 34, GOLD, "center");
-    drawMcButton(770, 60, 110, 40, "戻る", "#5c5148", "#fff");
+    drawPanelBg();
+    drawMcWindow(60, 34, 1160, 652);
+    drawText("コレクション", GW / 2, 86, 36, GOLD, "center");
+    drawMcButton(1066, 58, 130, 44, "戻る", BTN.back, "#fff");
 
     const tab = gameState.collection.tab || 'w';
     const owned = tab === 'w' ? gameState.collection.weapons : gameState.collection.armors;
     const list = tab === 'w' ? WEAPON_TYPES : ARMOR_TYPES;
     const wCount = gameState.collection.weapons.length, aCount = gameState.collection.armors.length;
-    drawMcButton(64, 96, 190, 44, `ぶき ${wCount}/100`, tab === 'w' ? "#a0572f" : "#4a3c31", "#fff");
-    drawMcButton(266, 96, 190, 44, `ぼうぐ ${aCount}/100`, tab === 'a' ? "#3f6f95" : "#4a3c31", "#fff");
+    drawMcButton(90, 112, 220, 48, `ぶき ${wCount}/100`, tab === 'w' ? BTN.gold : "#4a3c31", "#fff");
+    drawMcButton(322, 112, 220, 48, `ぼうぐ ${aCount}/100`, tab === 'a' ? BTN.gold : "#4a3c31", "#fff");
 
     // あつめた わりあい
     const cnt = tab === 'w' ? wCount : aCount;
-    const bx = 480, by = 110, bw = 400, bh = 18;
+    const bx = 600, by = 126, bw = 570, bh = 20;
     ctx.save();
-    ctx.fillStyle = "#1a120b"; rrPath(bx, by, bw, bh, 9); ctx.fill();
-    if (cnt > 0) { ctx.fillStyle = GOLD; rrPath(bx, by, Math.max(bh, bw * cnt / 100), bh, 9); ctx.fill(); }
-    ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(255,255,255,0.35)"; rrPath(bx, by, bw, bh, 9); ctx.stroke();
+    ctx.fillStyle = "#1a120b"; rrPath(bx, by, bw, bh, 10); ctx.fill();
+    if (cnt > 0) {
+        const g = ctx.createLinearGradient(0, by, 0, by + bh); g.addColorStop(0, "#fff0a8"); g.addColorStop(1, "#c9921a");
+        ctx.fillStyle = g; rrPath(bx, by, Math.max(bh, bw * cnt / 100), bh, 10); ctx.fill();
+    }
+    ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(255,255,255,0.35)"; rrPath(bx, by, bw, bh, 10); ctx.stroke();
     ctx.restore();
-    drawText(`${Math.floor(cnt)}%`, bx + bw / 2, by + 15, 16, "#fff", "center");
+    drawText(`${Math.floor(cnt)}%`, bx + bw / 2, by + 16, 16, "#fff", "center");
 
     const V = COL_VIEW;
+    const tNow = performance.now() / 1000;
     ctx.save();
-    ctx.beginPath(); ctx.rect(V.x - 4, V.y - 4, V.w + 8, V.h + 8); ctx.clip();
+    ctx.beginPath(); ctx.rect(V.x - 6, V.y - 6, V.w + 12, V.h + 12); ctx.clip();
     const sy = V.y - gameState.collection.scrollY;
     for (let i = 0; i < 100; i++) {
         const c = i % COL_COLS, r = Math.floor(i / COL_COLS);
         const x = V.x + c * (COL_CW + COL_GAP), y = sy + r * (COL_CH + COL_GAP);
-        if (y + COL_CH < V.y - 4 || y > V.y + V.h + 4) continue;
+        if (y + COL_CH < V.y - 6 || y > V.y + V.h + 6) continue;
         const it = list[i];
         const has = owned.includes(i);
-        const rare = has && it && it.name.includes("★");
-        ctx.fillStyle = has ? (rare ? "#5a3470" : (tab === 'w' ? "#6b4a36" : "#3c5a6e")) : "#251b13";
-        rrPath(x, y, COL_CW, COL_CH, 10); ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = has ? (rare ? "#e6b3ff" : "rgba(232,193,90,0.8)") : "rgba(255,255,255,0.08)";
-        rrPath(x + 1, y + 1, COL_CW - 2, COL_CH - 2, 9); ctx.stroke();
-        drawText(`No.${i + 1}`, x + 10, y + 20, 14, has ? "#e8dcc6" : "#5d5046", "left", "DotGothic16", false);
-        if (has && it) {
-            const sz = textWidth(it.name, 18) > COL_CW - 16 ? 15 : 18;
-            drawText(it.name, x + COL_CW / 2, y + 48, sz, rare ? "#f3d6ff" : "#fff", "center");
-            const v = tab === 'w' ? `攻${it.atk}` : `防${it.def}`;
-            drawText(v, x + COL_CW - 10, y + 20, 14, tab === 'w' ? "#ffb199" : "#8fe3f0", "right", "DotGothic16", false);
+        const rare = it && it.name.includes("★");
+        const rk = COL_RANK[Math.min(3, Math.floor(i / 25))];
+        ctx.save();
+        if (has) {
+            const g = ctx.createLinearGradient(0, y, 0, y + COL_CH);
+            g.addColorStop(0, rare ? "#6a3c86" : (tab === 'w' ? "#6b4a36" : "#3c5a6e"));
+            g.addColorStop(1, rare ? "#2c1640" : (tab === 'w' ? "#2e1f15" : "#17262f"));
+            ctx.fillStyle = g; rrPath(x, y, COL_CW, COL_CH, 12); ctx.fill();
+            // 絵の うしろの 光
+            const lg = ctx.createRadialGradient(x + COL_CW / 2, y + 40, 4, x + COL_CW / 2, y + 40, 46);
+            lg.addColorStop(0, rare ? "rgba(240,190,255,0.55)" : "rgba(255,240,200,0.35)"); lg.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = lg; ctx.fillRect(x, y, COL_CW, COL_CH);
+            ctx.lineWidth = 3; ctx.strokeStyle = rare ? "#e6b3ff" : rk[0];
+            rrPath(x + 1.5, y + 1.5, COL_CW - 3, COL_CH - 3, 11); ctx.stroke();
+            // ★は キラッと 光が はしる
+            if (rare) {
+                rrPath(x, y, COL_CW, COL_CH, 12); ctx.clip();
+                const p = ((tNow * 0.6 + i * 0.13) % 1.6) - 0.3;
+                const sx = x + p * COL_CW * 1.4;
+                const sg = ctx.createLinearGradient(sx - 30, 0, sx + 30, 0);
+                sg.addColorStop(0, "rgba(255,255,255,0)"); sg.addColorStop(0.5, "rgba(255,255,255,0.35)"); sg.addColorStop(1, "rgba(255,255,255,0)");
+                ctx.fillStyle = sg; ctx.fillRect(x, y, COL_CW, COL_CH);
+            }
         } else {
-            drawText("？？？", x + COL_CW / 2, y + 48, 18, "#5d5046", "center", "DotGothic16", false);
+            ctx.fillStyle = "#211710"; rrPath(x, y, COL_CW, COL_CH, 12); ctx.fill();
+            ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,255,255,0.08)"; rrPath(x + 1, y + 1, COL_CW - 2, COL_CH - 2, 11); ctx.stroke();
+        }
+        ctx.restore();
+        drawText(`No.${i + 1}`, x + 10, y + 19, 13, has ? "#e8dcc6" : "#5d5046", "left", "DotGothic16", false);
+        if (it) drawItemIcon(it, tab, x + COL_CW / 2, y + 42, 50, false, !has);
+        if (has && it) {
+            const nm = it.name.replace("★", "");
+            const sz = textWidth(nm, 16) > COL_CW - 14 ? 13 : 16;
+            drawText(nm, x + COL_CW / 2, y + 88, sz, rare ? "#f3d6ff" : "#fff", "center");
+            const v = tab === 'w' ? `攻${it.atk}` : `防${it.def}`;
+            drawText(v, x + COL_CW - 10, y + 19, 13, tab === 'w' ? "#ffb199" : "#8fe3f0", "right", "DotGothic16", false);
+            if (rare) drawText("★", x + COL_CW - 16, y + 40, 18, "#f3c6ff", "center");
+        } else {
+            drawText("？？？", x + COL_CW / 2, y + 88, 16, "#5d5046", "center", "DotGothic16", false);
         }
     }
     ctx.restore();
 
     // スクロールバー
     const totalH = colTotalH();
-    const barX = 906, trackY = V.y, trackH = V.h;
+    const barX = 1184, trackY = V.y, trackH = V.h;
     ctx.fillStyle = "rgba(0,0,0,0.45)"; rrPath(barX, trackY, 8, trackH, 4); ctx.fill();
     const barH = Math.max(30, (trackH / totalH) * trackH);
     const barY = trackY + (gameState.collection.scrollY / Math.max(1, totalH - trackH)) * (trackH - barH);
@@ -2438,9 +2865,7 @@ canvas.addEventListener('mousedown', e => {
     pinnedTip = null;
 
     if (gameState.scene === SCENES.TITLE) {
-        // ★修正: drawTitleの変更に合わせてY座標の基準を変更 (285 -> 300)
-        const btnStartY = 300;
-        const btnGap = 60;
+        x -= CX; y -= CY;   // 中身は まん中に ずらして かいている
 
         if (gameState.titleState === 0) {
             const ty = i => TITLE_MENU_Y + TITLE_MENU_GAP * i;
@@ -2566,6 +2991,7 @@ canvas.addEventListener('mousedown', e => {
         }
     }
     else if (gameState.scene === SCENES.RANKING) {
+        x -= CX; y -= CY;
         // 難易度タブ
         const diffs = ["初級", "中級", "上級"];
         diffs.forEach((d, i) => {
@@ -2596,18 +3022,17 @@ canvas.addEventListener('mousedown', e => {
         startCollectionInput(x, y);
     }
     else if (gameState.scene === SCENES.TYPING) {
-        if (gameState.typing.isWaitingForStart && x > 100 && x < 860 && y > 120 && y < 320) {
+        if (gameState.typing.isWaitingForStart && x > 220 && x < 1060 && y > 150 && y < 370) {
             typingEngine.start();
             return;
         }
-        if (x > 180 && x < 340 && y > 340 && y < 380) {
+        if (x > 380 && x < 540 && y > 395 && y < 437) {
             gameState.typing.isPaused = !gameState.typing.isPaused;
         }
-
-        if (x > 350 && x < 610 && y > 340 && y < 380) {
+        if (x > 550 && x < 730 && y > 395 && y < 437) {
             gameState.typing.showTable = !gameState.typing.showTable;
         }
-        if (x > 620 && x < 780 && y > 340 && y < 380) useSpell();
+        if (x > 740 && x < 900 && y > 395 && y < 437) useSpell();
         
         if (x > 630 && x < 790 && y > 340 && y < 380) {
             // ★重要: ユーザー自身のメールアドレスに書き換えてください
@@ -2622,10 +3047,10 @@ canvas.addEventListener('mousedown', e => {
         }
 
         if (gameState.typing.showTable) {
-            if (x > 20 && x < 70 && y > 420 && y < 600) { 
+            if (x > 126 && x < 174 && y > 486 && y < 682) {
                 gameState.typing.tablePage = (gameState.typing.tablePage === 1) ? 0 : 1;
             }
-            if (x > 890 && x < 940 && y > 420 && y < 600) { 
+            if (x > 1106 && x < 1154 && y > 486 && y < 682) {  
                 gameState.typing.tablePage = (gameState.typing.tablePage === 0) ? 1 : 0;
             }
         }
@@ -2643,15 +3068,15 @@ canvas.addEventListener('mousedown', e => {
             gameState.titleState = 0;
             return;
         }
-        if (x>410 && x<550 && y>88 && y<128) {
+        if (x > GW / 2 - 70 && x < GW / 2 + 70 && y > 88 && y < 128) {
             gameState.battle.isFastForward = !gameState.battle.isFastForward;
         }
-        if (gameState.battle.phase === 'winWait' && x > 380 && x < 580 && y > 318 && y < 364) {
+        if (gameState.battle.phase === 'winWait' && x > GW / 2 - 100 && x < GW / 2 + 100 && y > 348 && y < 396) {
             checkEventTrigger();
         }
     }
     else if (gameState.scene === SCENES.FOUNTAIN) {
-        if (x > 380 && x < 580 && y > 200 && y < 250) exitFountain();
+        if (x > GW / 2 - 100 && x < GW / 2 + 100 && y > 200 && y < 250) exitFountain();
     }
     else if (gameState.scene === SCENES.EVENT) {
         handleEventClick(x, y);
@@ -2704,13 +3129,13 @@ function handleResultClick(x, y) {
         if (gameState.resultPhase === 0) {
             gameState.resultPhase = 1; 
         } else {
-             if (x > 280 && x < 460 && y > 460 && y < 520) {
+             if (x > GW / 2 - 200 && x < GW / 2 - 20 && y > 500 && y < 560) {
                  gameState.maxFloors = 100; 
                  gameState.scene = SCENES.TYPING;
                  typingEngine.reset();
                  return;
              }
-             if (x > 500 && x < 680 && y > 460 && y < 520) {
+             if (x > GW / 2 + 20 && x < GW / 2 + 200 && y > 500 && y < 560) {
                  gameState.scene = SCENES.TITLE;
                  gameState.titleState = 0;
                  return;
@@ -2724,7 +3149,7 @@ function handleResultClick(x, y) {
 
 function handleEventClick(x, y) {
     if (gameState.event.finished) {
-        if (x > 380 && x < 580 && y > 220 && y < 270) {
+        if (x > GW / 2 - 100 && x < GW / 2 + 100 && y > 220 && y < 270) {
             // ゲームオーバー時はRESULT画面へ、それ以外は次の階層へ
             if (gameState.player.hp <= 0) {
                 gameState.scene = SCENES.RESULT;
@@ -2742,7 +3167,7 @@ function handleEventClick(x, y) {
     
     choices.forEach((c, i) => {
         const btnY = startY + i * 50;
-        if (x > 280 && x < 680 && y > btnY && y < btnY + 40) {
+        if (x > GW / 2 - 200 && x < GW / 2 + 200 && y > btnY && y < btnY + 40) {
             processEventChoice(c.id);
         }
     });
@@ -2750,6 +3175,13 @@ function handleEventClick(x, y) {
 
 function processEventChoice(id) {
     gameState.event.finished = true;
+    if (id !== 'no' && id !== 'open') {
+        // かじや=火花 / ようせい=ひかりの つぶ
+        const smith = gameState.event.type === 'Kajiya';
+        fxBurst(BP.ex, 470, smith ? { n: 34, colors: ["#fff3b0", "#ffb74d", "#ff7043"], speed: 11, size: 4, life: 30, g: 0.3 }
+                                  : { n: 26, type: 'star', colors: ["#ffffff", "#b9f6ff", "#f8bbd0"], speed: 6, size: 8, life: 50, g: -0.04 });
+        fxRing(BP.px, 450, smith ? "#ffb74d" : "#b9f6ff", 20, 160, 28, 8);
+    }
     
     if (id === 'no') {
         if (gameState.event.type === 'Kajiya') gameState.event.msg = "それも よかろう";
@@ -2795,10 +3227,12 @@ function processEventChoice(id) {
             const money = gameState.currentFloor * 300;
             gameState.player.gold += money;
             gameState.event.msg = `${money} G てにいれた！`;
+            fxCoins(BP.ex, 470, 16); fxBurst(BP.ex, 470, { n: 20, type: 'star', colors: ["#fff3b0", "#ffd54f"], speed: 8, size: 8, life: 34, g: 0.06 });
         } else {
             const dmg = Math.floor(gameState.player.maxHp / 2);
             gameState.player.hp -= dmg;
             gameState.event.msg = `ワナだ！ ${dmg}の ダメージ！`;
+            fxFlash("255,60,40", 0.5); gameState.battle.shake = 14;
             if (gameState.player.hp <= 0) {
                 gameState.player.hp = 0;
                 // 内部的に敗北状態にする
@@ -2836,54 +3270,42 @@ function handleShopClick(x, y) {
         gameState.titleState = 0;
         return;
     }
-    
-    if (x > SHOP_COL_X && x < SHOP_COL_X + SHOP_COL_W && y > SHOP_BATTLE_Y && y < SHOP_BATTLE_Y + 60) {
+
+    if (x > SHOP_COL_X && x < SHOP_COL_X + SHOP_COL_W && y > SHOP_BATTLE_Y && y < SHOP_BATTLE_Y + 66) {
         setupEnemy();
         gameState.scene = SCENES.BATTLE;
         return;
     }
 
+    const buyItem = (it, i, kind, by) => {
+        if (it.sold || gameState.player.gold < it.price) return;
+        gameState.player.gold -= it.price; SFX.play('buy');
+        if (kind === 'w') gameState.player.weapon = it; else gameState.player.armor = it;
+        it.sold = true;
+        const col = kind === 'w' ? gameState.collection.weapons : gameState.collection.armors;
+        if (it.originalId !== undefined && !col.includes(it.originalId)) { col.push(it.originalId); saveCollection(); }
+        fxBuy(SHOP_ITEM_X + SC.icon, by + SHOP_ITEM_H / 2, kind === 'w' ? 650 : 692);
+    };
     gameState.shop.weapons.forEach((w, i) => {
-        const by = 90 + i * 55;
-        if (x > 50 && x < 700 && y > by && y < by + 45) {
-            if (!w.sold && gameState.player.gold >= w.price) {
-                gameState.player.gold -= w.price; SFX.play('buy');
-                gameState.player.weapon = w;
-                w.sold = true;
-                
-                if (w.originalId !== undefined) {
-                    if (!gameState.collection.weapons.includes(w.originalId)) {
-                        gameState.collection.weapons.push(w.originalId);
-                        saveCollection();
-                    }
-                }
-            }
-        }
+        const by = SHOP_W_Y + i * SHOP_ITEM_GAP;
+        if (x > SHOP_ITEM_X && x < SHOP_ITEM_X + SHOP_ITEM_W && y > by && y < by + SHOP_ITEM_H) buyItem(w, i, 'w', by);
     });
-
     gameState.shop.armors.forEach((a, i) => {
-        const by = 340 + i * 55;
-        if (x > 50 && x < 700 && y > by && y < by + 45) {
-            if (!a.sold && gameState.player.gold >= a.price) {
-                gameState.player.gold -= a.price; SFX.play('buy');
-                gameState.player.armor = a;
-                a.sold = true; 
-                
-                if (a.originalId !== undefined) {
-                    if (!gameState.collection.armors.includes(a.originalId)) {
-                        gameState.collection.armors.push(a.originalId);
-                        saveCollection();
-                    }
-                }
-            }
-        }
+        const by = SHOP_A_Y + i * SHOP_ITEM_GAP;
+        if (x > SHOP_ITEM_X && x < SHOP_ITEM_X + SHOP_ITEM_W && y > by && y < by + SHOP_ITEM_H) buyItem(a, i, 'a', by);
     });
 
     // 強化
     gameState.shop.fruits.forEach((f, i) => {
-        const by = 90 + i * SHOP_ROW_H;
-        if (x > SHOP_COL_X && x < SHOP_COL_X + SHOP_COL_W && y > by && y < by + 40) buyFruit(f);
+        const by = SHOP_W_Y + i * SHOP_ROW_H;
+        if (x > SHOP_COL_X && x < SHOP_COL_X + SHOP_COL_W && y > by && y < by + 42) buyFruit(f);
     });
+}
+// かったときの キラキラ(行 と 下の バー)
+function fxBuy(x, y, barY) {
+    fxBurst(x, y, { n: 18, type: 'star', colors: ["#fff3b0", "#ffd54f", "#ffffff"], speed: 7, size: 8, life: 30, g: 0.05 });
+    fxRing(x, y, "#ffe36e", 10, 70, 18, 6);
+    if (barY) fxBurst(80, barY, { n: 12, type: 'star', colors: ["#fff3b0", "#ffffff"], speed: 5, size: 7, life: 30, g: 0.02 });
 }
 
 function buyFruit(f) {
@@ -2891,6 +3313,7 @@ function buyFruit(f) {
     if (!f.sold && canBuy) {
         if (f.price > 0) gameState.player.gold -= f.price;
         f.sold = true; SFX.play('buy');
+        { const i = gameState.shop.fruits.indexOf(f); if (i >= 0) fxBuy(SHOP_COL_X + 26, SHOP_W_Y + i * SHOP_ROW_H + 21); }
 
         // 階層基準価格 (基本強化用)
         let basePrice = f.price;
@@ -2943,18 +3366,18 @@ function startTutorial() {
     typingEngine.nextWord();
     // バトルに勝ったあとスペースキーを押しても、次の階層やイベントへ進まないようにする
     checkEventTrigger = function () {};
-    const cv = (x, y, w, h) => ({ sel: '#gameCanvas', rect: [x, y, w, h], of: [960, 640], pad: 6 });
-    const barR = () => cv(0, 0, 960, 60);
-    const wordR = () => cv(100, 120, 760, 200);
-    const goldR = () => cv(740, 8, 210, 44);
-    const btnsR = () => cv(180, 340, 600, 40);
-    const weaponsR = () => cv(50, 76, 660, 4 * 55 + 14);
-    const armorsR = () => cv(50, 326, 660, 4 * 55 + 14);
-    const freeR = () => cv(SHOP_COL_X, 90, SHOP_COL_W, 40);
-    const fruitsR = () => cv(SHOP_COL_X, 76, SHOP_COL_W, 8 * SHOP_ROW_H + 6);
-    const battleBtnR = () => cv(SHOP_COL_X, SHOP_BATTLE_Y, SHOP_COL_W, 60);
-    const statusR = () => cv(20, 558, 920, 76);
-    const allR = () => cv(140, 60, 820, 580);
+    const cv = (x, y, w, h) => ({ sel: '#gameCanvas', rect: [x, y, w, h], of: [GW, GH], pad: 6 });
+    const barR = () => cv(0, 0, GW, 60);
+    const wordR = () => cv(220, 150, 840, 220);
+    const goldR = () => cv(GW - 220, 8, 210, 44);
+    const btnsR = () => cv(380, 395, 520, 42);
+    const weaponsR = () => cv(SHOP_ITEM_X, SHOP_W_Y - 14, SHOP_ITEM_W, 4 * SHOP_ITEM_GAP + 4);
+    const armorsR = () => cv(SHOP_ITEM_X, SHOP_A_Y - 14, SHOP_ITEM_W, 4 * SHOP_ITEM_GAP + 4);
+    const freeR = () => cv(SHOP_COL_X, SHOP_W_Y, SHOP_COL_W, 42);
+    const fruitsR = () => cv(SHOP_COL_X, SHOP_W_Y - 14, SHOP_COL_W, 8 * SHOP_ROW_H + 6);
+    const battleBtnR = () => cv(SHOP_COL_X, SHOP_BATTLE_Y, SHOP_COL_W, 66);
+    const statusR = () => cv(20, 620, 1240, 88);
+    const allR = () => cv(0, 60, GW, GH - 60);
     FGLTutorial.run([
         { type: 'say', target: null, pos: 'middle', overview: true, text: 'これがゲーム画面だよ。上に「いまの かい」と「おかね」、まん中に「ことば」が出る場所、ほかに「ボタン」があるよ。まず ぜんたいを みてから、じゅんばんに せつめいするね。' },
         { type: 'say', target: barR, pos: 'bottom', text:
@@ -2973,11 +3396,11 @@ function startTutorial() {
         { type: 'say', target: barR, pos: 'bottom', text:
             'じかんになると「ショップ」へ！ タイピングでためた おかねで、そうびを かおう。' },
         { type: 'say', target: weaponsR, pos: 'bottom', text:
-            '上の4つは「ぶき」。「攻」が こうげきの つよさ、「×2」の 絵は ２倍攻撃の でやすさ、まとの 絵は 当たりやすさ。▲は いまの ぶきより つよい しるし。絵に タッチすると せつめいが 出るよ。'},
+            '上の4つは「ぶき」。「攻」が こうげきの つよさ、「×2」は ２倍攻撃の でやすさ、まとは 当たりやすさ。よこの マスが おおいほど よく でるよ。▲は いまの ぶきより つよい しるし。絵に タッチすると せつめいが 出るよ。'},
         { type: 'do', target: weaponsR, pos: 'bottom', until: () => gameState.player.weapon.name !== 'きのえだ', text:
             'すきな「ぶき」を ひとつ タップして かってみよう！（うすくなっているものは おかねが たりないよ）' },
         { type: 'say', target: armorsR, pos: 'top', text:
-            '下の4つは「ぼうぐ」。「防」が まもりの つよさ、半分だけ みどりの たては 半減ガード、金色の たては 完全ガードの でやすさだよ。'},
+            '下の4つは「ぼうぐ」。「防」が まもりの つよさ、半分だけ みどりの たては 半減ガード、金色の たては 完全ガードの でやすさ。マスが おおいほど まもれるよ。'},
         { type: 'do', target: armorsR, pos: 'top', until: () => gameState.player.armor.name !== 'ふだんぎ', text:
             'すきな「ぼうぐ」も ひとつ かってみよう！' },
         { type: 'say', target: fruitsR, pos: 'bottom', text:
@@ -3025,8 +3448,8 @@ function resizeGame() {
     const vp = window.visualViewport;
     const winW = vp ? vp.width : window.innerWidth;
     const winH = vp ? vp.height : window.innerHeight;
-    const gameW = 960;
-    const gameH = 640;
+    const gameW = GW;
+    const gameH = GH;
 
     // Xアプリ内蔵ブラウザ等、bodyのflexセンタリングがgame-container(960x640という
     // ビューポートよりずっと大きいtransform前サイズ)を正しく中央寄せできない環境が
@@ -3105,19 +3528,19 @@ function updateCollectionScroll(deltaY) {
 // 1. マウス/タッチ開始
 function startCollectionInput(x, y, id=null) {
     // 戻るボタン
-    if (x > 770 && x < 880 && y > 60 && y < 100) {
+    if (x > 1066 && x < 1196 && y > 58 && y < 102) {
         gameState.scene = SCENES.TITLE;
         return;
     }
     // ぶき / ぼうぐ の タブ
-    if (y > 96 && y < 140 && x > 64 && x < 456) {
-        const t = x < 260 ? 'w' : 'a';
+    if (y > 112 && y < 160 && x > 90 && x < 542) {
+        const t = x < 316 ? 'w' : 'a';
         if (gameState.collection.tab !== t) { gameState.collection.tab = t; gameState.collection.scrollY = 0; SFX.play('select'); }
         return;
     }
 
     // スクロールバー操作
-    if (x > 900 && x < 960 && y > COL_VIEW.y && y < COL_VIEW.y + COL_VIEW.h) {
+    if (x > 1176 && x < 1220 && y > COL_VIEW.y && y < COL_VIEW.y + COL_VIEW.h) {
         colInput.isDragging = true;
         colInput.dragType = 'bar';
         colInput.lastY = y;
@@ -3126,7 +3549,7 @@ function startCollectionInput(x, y, id=null) {
     }
 
     // リスト領域のスワイプ操作
-    if (x > 50 && x < 900 && y > COL_VIEW.y && y < COL_VIEW.y + COL_VIEW.h) {
+    if (x > 80 && x < 1176 && y > COL_VIEW.y && y < COL_VIEW.y + COL_VIEW.h) {
         colInput.isDragging = true;
         colInput.dragType = 'list';
         colInput.lastY = y;
