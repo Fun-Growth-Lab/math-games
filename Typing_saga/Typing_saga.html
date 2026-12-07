@@ -53,7 +53,6 @@
             height: 640px;
             box-shadow: 0 0 0 4px #555, 0 10px 20px rgba(0,0,0,0.5);
             background-color: #111;
-            image-rendering: pixelated;
             transform-origin: center center;
         }
 
@@ -162,7 +161,19 @@ let auth = null;
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
-ctx.imageSmoothingEnabled = false;
+// ゲームの座標は いつも 960x640。キャンバスの中身は 画面の大きさ×dpr で 細かく描く(絵のふちが ギザギザにならない)
+const GW = 960, GH = 640;
+let RES = 1;
+function setCanvasRes(k) {
+    k = Math.max(1, Math.min(2, Math.round(k * 4) / 4));
+    if (k === RES && canvas.width === Math.round(GW * k)) return;
+    RES = k;
+    canvas.width = Math.round(GW * k);
+    canvas.height = Math.round(GH * k);
+    canvas.style.width = GW + 'px';
+    canvas.style.height = GH + 'px';
+}
+setCanvasRes(1);
 
 // 効果音(音量はこのゲームだけ。設定画面がないので 🔊 ボタンから変える)
 const SFX = FGLSfx.create({ key: 'typingsaga' });
@@ -1372,12 +1383,12 @@ function getFloorBg() {
 }
 function drawFloorBg(dark) {
     ctx.fillStyle = "#111";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, GW, GH);
     const bg = getFloorBg();
     if (bg && bg.complete && !bg.error) {
-        ctx.drawImage(bg, 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(bg, 0, 0, GW, GH);
         ctx.fillStyle = `rgba(0, 0, 0, ${dark})`;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, GW, GH);
     }
 }
 function getHeroImg() {
@@ -1496,7 +1507,10 @@ function drawStatusBar() {
 // --- Scene Drawings ---
 
 function draw() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(RES, 0, 0, RES, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.clearRect(0, 0, GW, GH);
     tipZones = [];
     syncNameInput();
 
@@ -1521,7 +1535,7 @@ function draw() {
 
     if (gameState.battle.flash > 0) {
         ctx.fillStyle = `rgba(255, 0, 0, ${gameState.battle.flash})`;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, GW, GH);
     }
 
     ctx.restore();
@@ -1531,21 +1545,21 @@ function draw() {
 function drawTitle() {
     if (!titleBgImage.complete && !titleBgImage.error) {
         ctx.fillStyle = "#000";
-        ctx.fillRect(0,0, canvas.width, canvas.height);
+        ctx.fillRect(0,0, GW, GH);
         return;
     }
 
     ctx.fillStyle = "#3a2510";
-    ctx.fillRect(0,0, canvas.width, canvas.height);
+    ctx.fillRect(0,0, GW, GH);
 
     if (titleBgImage.complete && !titleBgImage.error) {
-        ctx.drawImage(titleBgImage, 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(titleBgImage, 0, 0, GW, GH);
     }
 
     // 冒険者えらび・登録のときは ロゴを出さず、背景を 暗くする(窓の後ろに 文字が すけない)
     if (gameState.titleState >= 2) {
         ctx.fillStyle = "rgba(12, 7, 3, 0.6)";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, GW, GH);
     } else {
         ctx.save();
         ctx.font = "110px 'Pinyon Script', cursive";
@@ -1634,7 +1648,7 @@ function drawTitle() {
         // 削除の かくにん
         if (gameState.confirmDel !== null && gameState.confirmDel !== undefined && adventurerList[gameState.confirmDel]) {
             ctx.fillStyle = "rgba(0,0,0,0.55)";
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillRect(0, 0, GW, GH);
             drawMcWindow(260, 210, 440, 210);
             drawText(`「${adventurerList[gameState.confirmDel].name}」を`, 480, 268, 24, "#fff", "center");
             drawText("けしますか？", 480, 304, 24, "#fff", "center");
@@ -1696,10 +1710,10 @@ function drawFace(img, x, y, size) {
 
 function drawRanking() {
     if (rankingBgImage.complete && !rankingBgImage.error) {
-        ctx.drawImage(rankingBgImage, 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(rankingBgImage, 0, 0, GW, GH);
     } else {
         ctx.fillStyle = "#222";
-        ctx.fillRect(0,0, canvas.width, canvas.height);
+        ctx.fillRect(0,0, GW, GH);
     }
     drawMcWindow(25, 20, 910, 604);
     drawText("ランキング", 480, 64, 36, GOLD, "center");
@@ -1874,7 +1888,7 @@ function drawTyping() {
     if (!gameState.typing.isPaused && urgent) {
         const alpha = 0.1 + Math.abs(Math.sin(Date.now() / 200)) * 0.15;
         ctx.fillStyle = `rgba(255, 0, 0, ${alpha})`;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, GW, GH);
     }
 }
 
@@ -1958,11 +1972,11 @@ function drawShopItem(it, x, y, kind) {
 
 function drawShop() {
     ctx.fillStyle = "#222";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, GW, GH);
     if (shopBgImage.complete && !shopBgImage.error) {
-        ctx.drawImage(shopBgImage, 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(shopBgImage, 0, 0, GW, GH);
         ctx.fillStyle = "rgba(0,0,0,0.35)";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, GW, GH);
     }
     drawTopBar("ショップ");
 
@@ -2099,10 +2113,10 @@ function drawBattle() {
 
 function drawFountain() {
     ctx.fillStyle = "#1e3c72";
-    ctx.fillRect(0,0, canvas.width, canvas.height);
+    ctx.fillRect(0,0, GW, GH);
     const img = bgImages['Izumi'];
     if (img && img.complete && !img.error) {
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, GW, GH);
     }
     drawMcWindow(220, 50, 520, 230, 0.93);
     drawText("かいふくのいずみ", 480, 110, 40, "#7fd6ff", "center");
@@ -2136,7 +2150,7 @@ function drawEvent() {
 function drawResult() {
     drawBattle();
     ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, GW, GH);
 
     const isWin = gameState.battle.phase.includes('win');
     const msg = isWin ? "ゲームクリア！" : "ゲームオーバー";
@@ -2236,11 +2250,11 @@ canvas.addEventListener('mousedown', e => {
     let x, y;
     if (isMobileRotated) {
         const px = e.clientX - rect.left, py = e.clientY - rect.top;
-        x = py * (canvas.height / rect.width);
-        y = canvas.height - px * (canvas.width / rect.height);
+        x = py * (GH / rect.width);
+        y = GH - px * (GW / rect.height);
     } else {
-        const scaleX = canvas.width / rect.width;
-        const scaleY = canvas.height / rect.height;
+        const scaleX = GW / rect.width;
+        const scaleY = GH / rect.height;
         x = (e.clientX - rect.left) * scaleX;
         y = (e.clientY - rect.top) * scaleY;
     }
@@ -2863,9 +2877,11 @@ function resizeGame() {
     if (isMobileRotated) {
         const scale = Math.min(winH / gameW, winW / gameH);
         container.style.transform = `rotate(90deg) scale(${scale})`;
+        setCanvasRes(scale * (window.devicePixelRatio || 1));
     } else {
         const scale = Math.min(winW / gameW, winH / gameH);
         container.style.transform = `scale(${scale})`;
+        setCanvasRes(scale * (window.devicePixelRatio || 1));
     }
 }
 window.addEventListener('resize', resizeGame);
@@ -2887,8 +2903,8 @@ let colInput = {
 // 座標計算ヘルパー
 function getPoint(e) {
     const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
+    const scaleX = GW / rect.width;
+    const scaleY = GH / rect.height;
 
     let clientX, clientY;
     if (e.changedTouches && e.changedTouches.length > 0) {
@@ -2902,8 +2918,8 @@ function getPoint(e) {
     if (isMobileRotated) {
         const px = clientX - rect.left, py = clientY - rect.top;
         return {
-            x: py * (canvas.height / rect.width),
-            y: canvas.height - px * (canvas.width / rect.height)
+            x: py * (GH / rect.width),
+            y: GH - px * (GW / rect.height)
         };
     }
 
