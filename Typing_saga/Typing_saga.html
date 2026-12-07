@@ -175,20 +175,9 @@ function setCanvasRes(k) {
 }
 setCanvasRes(1);
 
-// 効果音(音量はこのゲームだけ。設定画面がないので 🔊 ボタンから変える)
+// 効果音・BGM(音量は タイトルの「⚙ 設定」から 変える)
 const SFX = FGLSfx.create({ key: 'typingsaga' });
 const BGM = FGLBgm.create({ key: 'typingsaga' });
-const _sfxBtn = FGLSfx.mountButton(SFX, { right: 10, bottom: 10, label: '🔊 こうかおん / Sound' });
-const _bgmBtn = FGLBgm.mountButton(BGM, { right: 10, bottom: 62, sfx: SFX });   // 🎵 BGM設定
-// 2つのボタンは ゲーム画面の中(右上のバーの はし)に置く。画面といっしょに 大きさが変わり、下の情報と重ならない
-(function () {
-    const gc = document.getElementById('game-container');
-    [[_bgmBtn, 58], [_sfxBtn && _sfxBtn.fab, 8]].forEach(([b, r]) => {
-        if (!b) return;
-        gc.appendChild(b);
-        Object.assign(b.style, { position: 'absolute', top: '8px', right: r + 'px', bottom: '', left: '', zIndex: '60' });
-    });
-})();
 let _sfxScene = null, _sfxTitleState = null;
 
 // 冒険者名入力用のゲーム内テキストボックス(ブラウザのprompt()は使わない)
@@ -453,6 +442,7 @@ class TypingEngine {
         gameState.typing.currentWord = word;
         gameState.typing.inputBuffer = "";
         gameState.typing.typedLog = ""; 
+        gameState.typing.spellShown = false;
         this.targetKana = word;
         this.typedKana = "";
     }
@@ -1381,9 +1371,9 @@ function drawTopBar(centerText, withHp) {
     }
 
     const gs = `${gameState.player.gold}`;
-    drawText("G", 838, 40, 20, "#ffe36e", "right");
-    drawText(gs, 818, 41, 26, "#ffe36e", "right");
-    drawCoin(818 - textWidth(gs, 26) - 18, 31, 11);
+    drawText("G", 940, 40, 20, "#ffe36e", "right");
+    drawText(gs, 920, 41, 26, "#ffe36e", "right");
+    drawCoin(920 - textWidth(gs, 26) - 18, 31, 11);
 }
 
 function getHitStars(val) {
@@ -1451,7 +1441,7 @@ const TIP_TEXT = {
     '完': '完全ガードの でやすさ'
 };
 
-// 会(２倍攻撃)=ばくはつ星 / 命(当たりやすさ)=まと / 半(半減ガード)=半分ぬった たて / 完(完全ガード)=ぜんぶ ぬった たて
+// 会(２倍攻撃)=「×2」の 赤い ふだ / 命(当たりやすさ)=まと / 半(半減ガード)=半分 みどりの たて / 完(完全ガード)=金の たて
 function shieldPath(cx, cy, r) {
     ctx.beginPath();
     ctx.moveTo(cx, cy - r);
@@ -1466,40 +1456,48 @@ function drawStatIcon(key, cx, cy, r, muted) {
     if (muted) ctx.globalAlpha = 0.4;
     ctx.lineJoin = 'round';
     if (key === '会') {
-        ctx.beginPath();
-        for (let i = 0; i < 16; i++) {
-            const a = -Math.PI / 2 + i * Math.PI / 8, rr = i % 2 === 0 ? r : r * 0.5;
-            ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
-        }
-        ctx.closePath();
-        ctx.fillStyle = "#ffb020"; ctx.fill();
-        ctx.lineWidth = 2; ctx.strokeStyle = "#7a3a00"; ctx.stroke();
-        ctx.font = fontStr(Math.round(r * 0.95)); ctx.textAlign = "center"; ctx.fillStyle = "#7a1a00";
-        ctx.fillText("2", cx, cy + r * 0.34);
+        // 赤い ふだに 白い「×2」
+        const w = r * 2.1, h = r * 1.8, x = cx - w / 2, y = cy - h / 2;
+        ctx.fillStyle = "#6e1208"; rrPath(x, y + 1.5, w, h, r * 0.45); ctx.fill();
+        const g = ctx.createLinearGradient(0, y, 0, y + h);
+        g.addColorStop(0, "#ff7a45"); g.addColorStop(1, "#d3261a");
+        ctx.fillStyle = g; rrPath(x, y, w, h, r * 0.45); ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = "#ffd2a8"; rrPath(x + 0.75, y + 0.75, w - 1.5, h - 1.5, r * 0.4); ctx.stroke();
+        ctx.font = fontStr(Math.round(r * 1.15)); ctx.textAlign = "center";
+        ctx.lineWidth = 3; ctx.strokeStyle = "#5a0a00"; ctx.strokeText("×2", cx, cy + r * 0.4);
+        ctx.fillStyle = "#fff"; ctx.fillText("×2", cx, cy + r * 0.4);
     } else if (key === '命') {
         [[1, "#e53935"], [0.66, "#fff"], [0.33, "#e53935"]].forEach(([k, c]) => {
             ctx.beginPath(); ctx.arc(cx, cy, r * k, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill();
         });
         ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.lineWidth = 1.5; ctx.strokeStyle = "#5a0000"; ctx.stroke();
-    } else if (key === '半' || key === '完') {
+    } else if (key === '半') {
+        // 銀の たて。左半分だけ みどり
         shieldPath(cx, cy, r);
-        ctx.fillStyle = "#e9eef3"; ctx.fill();
-        ctx.save();
-        shieldPath(cx, cy, r); ctx.clip();
-        ctx.fillStyle = key === '完' ? "#2f7fd6" : "#4a9be8";
-        ctx.fillRect(cx - r, cy - r, key === '完' ? r * 2 : r, r * 2);
+        ctx.fillStyle = "#e4e8ea"; ctx.fill();
+        ctx.save(); shieldPath(cx, cy, r); ctx.clip();
+        const g = ctx.createLinearGradient(0, cy - r, 0, cy + r);
+        g.addColorStop(0, "#7ed957"); g.addColorStop(1, "#2e8b3a");
+        ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r, r * 2);
         ctx.restore();
+        ctx.fillStyle = "#2c4a1e"; ctx.fillRect(cx - 0.75, cy - r * 0.9, 1.5, r * 1.8);
         shieldPath(cx, cy, r);
-        ctx.lineWidth = 2; ctx.strokeStyle = "#1c3a5e"; ctx.stroke();
-        if (key === '完') {
-            ctx.fillStyle = "#fff59d";
-            ctx.beginPath();
-            for (let i = 0; i < 10; i++) {
-                const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 === 0 ? r * 0.42 : r * 0.18;
-                ctx.lineTo(cx + Math.cos(a) * rr, cy - r * 0.05 + Math.sin(a) * rr);
-            }
-            ctx.closePath(); ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = "#24421a"; ctx.stroke();
+    } else if (key === '完') {
+        // 金の たて + 白い ほし
+        shieldPath(cx, cy, r);
+        const g = ctx.createLinearGradient(0, cy - r, 0, cy + r);
+        g.addColorStop(0, "#fff1a6"); g.addColorStop(0.5, "#f2c230"); g.addColorStop(1, "#b97a0a");
+        ctx.fillStyle = g; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = "#5e3b00"; ctx.stroke();
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+            const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 === 0 ? r * 0.5 : r * 0.21;
+            ctx.lineTo(cx + Math.cos(a) * rr, cy - r * 0.05 + Math.sin(a) * rr);
         }
+        ctx.closePath(); ctx.fill();
+        ctx.lineWidth = 1; ctx.strokeStyle = "#a06a00"; ctx.stroke();
     }
     ctx.restore();
 }
@@ -1566,21 +1564,22 @@ function drawStatusBar() {
         drawStat(r.s[0][0], r.s[0][1], 435, r.y, r.col, false);
         drawStat(r.s[1][0], r.s[1][1], 530, r.y, r.col, false);
 
-        // 式: こうげき 228 ＝ じぶん 12 × ぶき 19
-        const total = r.base * r.val;
-        // 右はし(928)に そろえる。入りきらないときは 文字を 小さくする
-        const L = 628, R = 928;
-        let k = 1, allW = 0;
-        const sz = n => Math.round(n * k);
-        const chipW = (lab, num) => textWidth(lab, sz(13)) + textWidth(`${num}`, sz(18)) + 16;
-        const measure = () => textWidth(r.label, sz(16)) + 7 + textWidth(`${total}`, sz(22)) + 7 + textWidth("＝", sz(18)) + 5
-            + chipW("じぶん", r.base) + textWidth("×", sz(18)) + 8 + chipW(r.tag, r.val);
-        allW = measure();
-        while (allW > R - L && k > 0.6) { k -= 0.05; allW = measure(); }
-        let x = R - allW;
-        drawText(r.label, x, r.y, sz(16), "#e8dcc6"); x += textWidth(r.label, sz(16)) + 7;
-        drawText(`${total}`, x, r.y + 1, sz(22), r.col); x += textWidth(`${total}`, sz(22)) + 7;
-        drawText("＝", x, r.y, sz(18), "#cdbfae"); x += textWidth("＝", sz(18)) + 5;
+    });
+
+    // 式: [じぶん 12] × [ぶき 19] ＝ こうげき 228
+    // 式は 左から、＝は 2行で 同じ x、答えは 右はし(928)に 右そろえ。入りきらないときは 文字を 小さくする
+    const L = 632, R = 928;
+    let k = 1;
+    const sz = n => Math.round(n * k);
+    const chipW = (lab, num) => textWidth(lab, sz(13)) + textWidth(`${num}`, sz(18)) + 16;
+    const lhsW = r => chipW("じぶん", r.base) + textWidth("×", sz(18)) + 8 + chipW(r.tag, r.val);
+    const rhsW = r => textWidth(r.label, sz(14)) + 8 + textWidth(`${r.base * r.val}`, sz(24));
+    const eqW = () => textWidth("＝", sz(18)) + 12;
+    const need = () => Math.max(...rows.map(lhsW)) + eqW() + Math.max(...rows.map(rhsW));
+    while (need() > R - L && k > 0.6) k -= 0.05;
+    const eqX = L + Math.max(...rows.map(lhsW)) + 6;
+    rows.forEach(r => {
+        let x = L;
         const chip = (lab, num) => {
             const tw = chipW(lab, num);
             ctx.save(); ctx.fillStyle = "rgba(255,255,255,0.1)"; rrPath(x, r.y - 20, tw, 26, 7); ctx.fill(); ctx.restore();
@@ -1591,32 +1590,67 @@ function drawStatusBar() {
         chip("じぶん", r.base);
         drawText("×", x + 4, r.y, sz(18), "#cdbfae"); x += textWidth("×", sz(18)) + 8;
         chip(r.tag, r.val);
+        drawText("＝", eqX, r.y, sz(18), "#cdbfae");
+        const total = `${r.base * r.val}`;
+        drawText(total, R, r.y + 1, sz(24), r.col, "right");
+        drawText(r.label, R - textWidth(total, sz(24)) - 8, r.y - 1, sz(14), "#e8dcc6", "right");
     });
     // 左はしに ぶき/ぼうぐ の しるし
     drawSwordIcon(42, stY + 21);
     drawArmorIcon(42, stY + 57);
 }
+// ぶきの しるし: 立体の 剣(はの まん中に すじ・金の つば・にぎり・つかがしら)
 function drawSwordIcon(cx, cy) {
     ctx.save();
-    ctx.translate(cx, cy); ctx.rotate(-Math.PI / 4);
-    ctx.fillStyle = "#dfe6ee"; ctx.fillRect(-2.5, -13, 5, 17);
-    ctx.beginPath(); ctx.moveTo(-2.5, -13); ctx.lineTo(0, -17); ctx.lineTo(2.5, -13); ctx.fill();
-    ctx.fillStyle = "#c9a24a"; ctx.fillRect(-7, 4, 14, 3);
-    ctx.fillStyle = "#7a4a2a"; ctx.fillRect(-2, 7, 4, 7);
-    ctx.restore();
-}
-function drawArmorIcon(cx, cy) {
-    ctx.save();
+    ctx.translate(cx, cy + 1); ctx.rotate(-Math.PI / 4);
+    ctx.lineJoin = 'round';
+    // は
     ctx.beginPath();
-    ctx.moveTo(cx - 6, cy - 11); ctx.lineTo(cx - 12, cy - 7); ctx.lineTo(cx - 10, cy + 1); ctx.lineTo(cx - 7, cy);
-    ctx.lineTo(cx - 7, cy + 11); ctx.lineTo(cx + 7, cy + 11); ctx.lineTo(cx + 7, cy);
-    ctx.lineTo(cx + 10, cy + 1); ctx.lineTo(cx + 12, cy - 7); ctx.lineTo(cx + 6, cy - 11);
-    ctx.quadraticCurveTo(cx, cy - 6, cx - 6, cy - 11);
-    ctx.closePath();
-    ctx.fillStyle = "#8fb3c9"; ctx.fill();
-    ctx.lineWidth = 1.5; ctx.strokeStyle = "#2c4a5e"; ctx.stroke();
+    ctx.moveTo(-3.6, 3); ctx.lineTo(-3.6, -12); ctx.lineTo(0, -18); ctx.lineTo(3.6, -12); ctx.lineTo(3.6, 3); ctx.closePath();
+    const bg = ctx.createLinearGradient(-3.6, 0, 3.6, 0);
+    bg.addColorStop(0, "#ffffff"); bg.addColorStop(0.5, "#c9d4de"); bg.addColorStop(0.51, "#8d9cab"); bg.addColorStop(1, "#5d6b78");
+    ctx.fillStyle = bg; ctx.fill();
+    ctx.lineWidth = 1.3; ctx.strokeStyle = "#26323d"; ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-0.6, 1); ctx.lineTo(-0.6, -13); ctx.stroke();
+    // つば
+    const gg = ctx.createLinearGradient(0, 3, 0, 7);
+    gg.addColorStop(0, "#ffe58a"); gg.addColorStop(1, "#b07a12");
+    ctx.fillStyle = gg; rrPath(-9, 3, 18, 4.5, 2); ctx.fill();
+    ctx.lineWidth = 1.2; ctx.strokeStyle = "#5e3b00"; rrPath(-9, 3, 18, 4.5, 2); ctx.stroke();
+    // にぎり
+    ctx.fillStyle = "#6b3f1f"; ctx.fillRect(-2.2, 7.5, 4.4, 7);
+    ctx.strokeStyle = "#3a1f0c"; ctx.lineWidth = 1; ctx.strokeRect(-2.2, 7.5, 4.4, 7);
+    ctx.strokeStyle = "rgba(255,210,150,0.5)";
+    for (let y = 9.5; y < 14; y += 2.2) { ctx.beginPath(); ctx.moveTo(-2.2, y); ctx.lineTo(2.2, y - 1); ctx.stroke(); }
+    // つかがしら
+    ctx.fillStyle = "#f2c230"; ctx.beginPath(); ctx.arc(0, 16.3, 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 1.1; ctx.strokeStyle = "#5e3b00"; ctx.stroke();
     ctx.restore();
 }
+// ぼうぐの しるし: 銀の ふちの 赤い たて(金の十字)
+function drawArmorIcon(cx, cy) {
+    const r = 14;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    shieldPath(cx, cy + 1, r);
+    const rim = ctx.createLinearGradient(cx - r, 0, cx + r, 0);
+    rim.addColorStop(0, "#f4f7fa"); rim.addColorStop(1, "#7f8c98");
+    ctx.fillStyle = rim; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = "#1f2a33"; ctx.stroke();
+    shieldPath(cx, cy + 1.4, r - 3);
+    const fg = ctx.createLinearGradient(0, cy - r, 0, cy + r);
+    fg.addColorStop(0, "#e0453a"); fg.addColorStop(1, "#8e1a14");
+    ctx.fillStyle = fg; ctx.fill();
+    ctx.fillStyle = "#f2c230";
+    ctx.fillRect(cx - 1.6, cy - 8, 3.2, 16);
+    ctx.fillRect(cx - 6.5, cy - 2.5, 13, 3.2);
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    ctx.beginPath(); ctx.ellipse(cx - 5, cy - 6, 2.2, 4, -0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+}
+
+const TITLE_MENU_Y = 278, TITLE_MENU_GAP = 54;
 
 // --- Scene Drawings ---
 
@@ -1709,18 +1743,29 @@ function drawTitle() {
     const btnGap = 60;
 
     if (gameState.titleState === 0) {
-        drawMcButton(330, btnStartY, 300, 50, "冒険に出る", btnBg, btnTxt);
-        drawMcButton(330, btnStartY + btnGap, 300, 50, "🔰 チュートリアル", "#f9a825", "#3e2723", true, false);
-        drawMcButton(330, btnStartY + btnGap*2, 300, 50, "冒険者を選ぶ", "#4caf50", "#fff");
-        drawMcButton(330, btnStartY + btnGap*3, 140, 50, "ランキング", "#039be5", "#fff");
-        drawMcButton(490, btnStartY + btnGap*3, 140, 50, "コレクション", "#795548", "#fff");
-        drawMcButton(330, btnStartY + btnGap*4, 140, 50, "あそびかた", "#8e24aa", "#fff");
-        drawMcButton(490, btnStartY + btnGap*4, 140, 50, "ホームへ", "#607d8b", "#fff");
+        // 6だん: 高さ46・間かく54(y=278〜)
+        const ty = i => TITLE_MENU_Y + TITLE_MENU_GAP * i;
+        drawMcButton(330, ty(0), 300, 46, "冒険に出る", btnBg, btnTxt);
+        drawMcButton(330, ty(1), 300, 46, "🔰 チュートリアル", "#f9a825", "#3e2723", true, false);
+        drawMcButton(330, ty(2), 300, 46, "冒険者を選ぶ", "#4caf50", "#fff");
+        drawMcButton(330, ty(3), 145, 46, "ランキング", "#039be5", "#fff");
+        drawMcButton(485, ty(3), 145, 46, "コレクション", "#795548", "#fff");
+        drawMcButton(330, ty(4), 145, 46, "あそびかた", "#8e24aa", "#fff");
+        drawMcButton(485, ty(4), 145, 46, "⚙ 設定", "#5d6d7e", "#fff");
+        drawMcButton(330, ty(5), 300, 46, "ホームへ", "#607d8b", "#fff");
 
         if (gameState.warningMsg) {
             drawMcWindowTransparent(280, 160, 400, 80);
             drawText(gameState.warningMsg, 480, 210, 24, "#ff7777", "center");
         }
+
+    } else if (gameState.titleState === 4) {
+        // 設定: BGM と 効果音(ほかの ゲームと 同じ パネルを 開く)
+        drawMcWindow(250, 200, 460, 340);
+        drawText("⚙ 設定", 480, 252, 30, GOLD, "center");
+        drawMcButton(290, 290, 380, 56, "🎵 BGMのせってい", "#7e57c2", "#fff");
+        drawMcButton(290, 362, 380, 56, "🔊 効果音のせってい", "#43a047", "#fff");
+        drawMcButton(380, 460, 200, 46, "もどる", "#5c5148", "#fff");
 
     } else if (gameState.titleState === 1) {
         drawText("なんいど を えらんで ください", 480, 320, 20, "#3e2723", "center", "DotGothic16", false);
@@ -1808,13 +1853,18 @@ function drawTitle() {
 }
 
 // 主人公の絵の 上半身を 丸く 切りぬいて 顔アイコンにする
+// 主人公の絵(500x500)の 顔の まん中 [x, y]。キャラごとに 顔の いちが ちがうので 1人ずつ 決める
+const FACE_CENTER = { 1: [296, 112], 2: [288, 110], 3: [250, 155], 4: [252, 158], 5: [247, 155], 6: [278, 150], 7: [250, 135], 8: [240, 155] };
+const FACE_SPAN = 124;
 function drawFace(img, x, y, size) {
     if (!img || !img.complete || img.error) return;
+    const id = Object.keys(charImages).find(k => charImages[k] === img);
+    const [fx, fy] = FACE_CENTER[id] || [250, 140];
     ctx.save();
     ctx.beginPath(); ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
     ctx.fillStyle = "#e9dcc3"; ctx.fill();
     ctx.clip();
-    ctx.drawImage(img, 155, 45, 190, 190, x, y, size, size);
+    ctx.drawImage(img, fx - FACE_SPAN / 2, fy - FACE_SPAN / 2, FACE_SPAN, FACE_SPAN, x, y, size, size);
     ctx.restore();
     ctx.save();
     ctx.lineWidth = 2; ctx.strokeStyle = GOLD;
@@ -1875,8 +1925,41 @@ function drawRanking() {
     }
 }
 
+// いまの ことばの ローマ字(スペル)。うちかたが いくつか ある 字は 表の いちばん はじめの うちかた
+function wordSpelling(word) {
+    const h = kanaToHira(word);
+    const SMALL = ['ゃ', 'ゅ', 'ょ', 'ぁ', 'ぃ', 'ぅ', 'ぇ', 'ぉ'];
+    const units = [];
+    for (let i = 0; i < h.length; i++) {
+        const c = h[i], n = h[i + 1];
+        if (n && SMALL.includes(n) && ROMAN_MAP[c + n]) { units.push(c + n); i++; }
+        else units.push(c);
+    }
+    const rom = u => (ROMAN_MAP[u] || ROMAN_MAP[kanaToHira(u)] || [u])[0];
+    let out = "";
+    units.forEach((u, i) => {
+        if (u === 'っ') {
+            const nx = units[i + 1] ? rom(units[i + 1]) : "";
+            out += (nx && !/^[aiueon\-]/.test(nx)) ? nx[0] : 'xtu';
+        } else out += rom(u);
+    });
+    return out;
+}
+function canUseSpell() {
+    const t = gameState.typing;
+    return !t.isWaitingForStart && !t.isPaused && !t.spellShown && t.timeLeft > 5;
+}
+function useSpell() {
+    if (!canUseSpell()) return;
+    gameState.typing.spellShown = true;
+    gameState.typing.timeLeft -= 5;
+    gameState.typing.spellPop = performance.now();
+    SFX.play('click');
+}
+
 function drawTyping() {
-    drawFloorBg(0.5);
+    // タイピング中は 絵を 出さない(黒い 画面)
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, GW, GH);
     drawTopBar("");
 
     // のこり時間(まん中の 数字 + 下の バー)
@@ -1889,23 +1972,6 @@ function drawTyping() {
     ctx.fillStyle = rate > 0.5 ? "#7ed957" : (rate > 0.2 ? "#ffd54f" : "#ff6b6b");
     ctx.fillRect(0, 64, 960 * rate, 10);
 
-    // 主人公(左) と つぎの てき(右)
-    const groundY = 632;
-    drawStanding(getHeroImg(), 150, groundY, 250, 0);
-    const m = MONSTER_DATA[gameState.nextMonsterIdx];
-    if (m) {
-        const isBoss = gameState.currentFloor % 10 === 0;
-        const eSize = isBoss ? 300 : 240;
-        const eImg = monsterImages[m.src];
-        if (isBoss) {
-            const grd = ctx.createRadialGradient(812, groundY - eSize / 2, eSize / 5, 812, groundY - eSize / 2, eSize / 1.3);
-            grd.addColorStop(0, "rgba(255, 0, 0, 0.45)"); grd.addColorStop(1, "rgba(0, 0, 0, 0)");
-            ctx.fillStyle = grd; ctx.fillRect(812 - eSize, groundY - eSize * 1.4, eSize * 2, eSize * 1.6);
-        }
-        drawStanding(eImg, 812, groundY, eSize, 0);
-        drawText(isBoss ? `BOSS ${m.name}` : `つぎのてき: ${m.name}`, 812, groundY - eSize + 22, 18, isBoss ? "#ff8a80" : "#e8dcc6", "center");
-    }
-
     drawMcWindow(100, 120, 760, 200);
 
     if (gameState.typing.isWaitingForStart) {
@@ -1917,7 +1983,14 @@ function drawTyping() {
         drawText("ていし中", 480, 232, 40, "#ffb74d", "center");
     } else {
         const target = typingEngine.targetKana;
-        drawText(target, 480, 205, 60, "#fff", "center", "sans-serif");
+        const sp = gameState.typing.spellShown;
+        drawText(target, 480, sp ? 192 : 205, 60, "#fff", "center", "sans-serif");
+        if (sp) {
+            // スペル(うすい 水色)
+            ctx.font = "bold 28px sans-serif"; ctx.textAlign = "center";
+            ctx.fillStyle = "#8fd3ff";
+            ctx.fillText(wordSpelling(target), 480, 238);
+        }
 
         const typedLog = gameState.typing.typedLog;
         const buffer = gameState.typing.inputBuffer;
@@ -1935,6 +2008,16 @@ function drawTyping() {
     const pauseColor = gameState.typing.isPaused ? "#4caf50" : "#e08a1e";
     drawMcButton(180, 340, 160, 40, pauseText, pauseColor);
     drawMcButton(350, 340, 260, 40, gameState.typing.showTable ? "表を閉じる" : "ローマ字表", "#3f51b5");
+    drawMcButton(620, 340, 160, 40, "スペル -5秒", "#0e8f9e", "#fff", canUseSpell());
+    // 「-5秒」が 時間の 数字の 横に 出る
+    if (gameState.typing.spellPop) {
+        const k = (performance.now() - gameState.typing.spellPop) / 900;
+        if (k < 1) {
+            ctx.save(); ctx.globalAlpha = 1 - k;
+            drawText("-5", 540, 44 - k * 14, 24, "#ff7b7b", "left");
+            ctx.restore();
+        }
+    }
 
     // このタイピングで かせいだ おかね
     const rg = gameState.typing.roundGold || 0;
@@ -1952,7 +2035,7 @@ function drawTyping() {
     gameState.typing.pops.forEach(pp => {
         const k = (now - pp.t0) / 900;
         ctx.save(); ctx.globalAlpha = 1 - k;
-        drawText(pp.text, 830, 100 - k * 26, 26, "#ffe36e", "right");
+        drawText(pp.text, 930, 100 - k * 26, 26, "#ffe36e", "right");
         ctx.restore();
     });
 
@@ -2360,40 +2443,29 @@ canvas.addEventListener('mousedown', e => {
         const btnGap = 60;
 
         if (gameState.titleState === 0) {
-            // 冒険に出る
-            if (x > 330 && x < 630 && y > btnStartY && y < btnStartY + 50) {
-                gameState.titleState = 1;
-            }
-            // チュートリアル
-            if (x > 330 && x < 630 && y > btnStartY + btnGap && y < btnStartY + btnGap + 50) {
-                startTutorial();
-            }
-            // 冒険者を選ぶ
-            if (x > 330 && x < 630 && y > btnStartY + btnGap*2 && y < btnStartY + btnGap*2 + 50) {
-                gameState.titleState = 2; 
-            }
-            // ランキング
-            if (x > 330 && x < 470 && y > btnStartY + btnGap*3 && y < btnStartY + btnGap*3 + 50) {
+            const ty = i => TITLE_MENU_Y + TITLE_MENU_GAP * i;
+            const hit = (bx, i, bw) => x > bx && x < bx + bw && y > ty(i) && y < ty(i) + 46;
+            if (hit(330, 0, 300)) gameState.titleState = 1;          // 冒険に出る
+            if (hit(330, 1, 300)) startTutorial();                     // チュートリアル
+            if (hit(330, 2, 300)) gameState.titleState = 2;           // 冒険者を選ぶ
+            if (hit(330, 3, 145)) {                                    // ランキング
                 gameState.scene = SCENES.RANKING;
-                
                 // 画面を開くときに、ボタンの選択状態も「初級・ワールド」にリセットする
                 rankingState.difficulty = 0;
                 rankingState.mode = 'world';
-
                 loadRanking(0, 'world');
             }
-            // コレクション
-            if (x > 490 && x < 630 && y > btnStartY + btnGap*3 && y < btnStartY + btnGap*3 + 50) {
+            if (hit(485, 3, 145)) {                                    // コレクション
                 gameState.scene = SCENES.COLLECTION;
                 gameState.collection.scrollY = 0;
             }
-            // ホームへ
-            if (x > 330 && x < 470 && y > btnStartY + btnGap*4 && y < btnStartY + btnGap*4 + 50) {
-                openTyHowto();
-            }
-            if (x > 490 && x < 630 && y > btnStartY + btnGap*4 && y < btnStartY + btnGap*4 + 50) {
-                location.href = '../index.html';
-            }
+            if (hit(330, 4, 145)) openTyHowto();                       // あそびかた
+            if (hit(485, 4, 145)) gameState.titleState = 4;           // ⚙ 設定
+            if (hit(330, 5, 300)) location.href = '../index.html';    // ホームへ
+        } else if (gameState.titleState === 4) {
+            if (x > 290 && x < 670 && y > 290 && y < 346) { FGLBgm.openPanel(BGM, { sfx: SFX }); return; }
+            if (x > 290 && x < 670 && y > 362 && y < 418) { FGLBgm.openPanel(BGM, { sfx: SFX, mode: 'sfx' }); return; }
+            if (x > 380 && x < 580 && y > 460 && y < 506) gameState.titleState = 0;
         } else if (gameState.titleState === 1) {
             // 難易度選択
             // ★修正: drawTitleの変更に合わせてクリック判定位置を変更
@@ -2535,6 +2607,7 @@ canvas.addEventListener('mousedown', e => {
         if (x > 350 && x < 610 && y > 340 && y < 380) {
             gameState.typing.showTable = !gameState.typing.showTable;
         }
+        if (x > 620 && x < 780 && y > 340 && y < 380) useSpell();
         
         if (x > 630 && x < 790 && y > 340 && y < 380) {
             // ★重要: ユーザー自身のメールアドレスに書き換えてください
@@ -2873,8 +2946,8 @@ function startTutorial() {
     const cv = (x, y, w, h) => ({ sel: '#gameCanvas', rect: [x, y, w, h], of: [960, 640], pad: 6 });
     const barR = () => cv(0, 0, 960, 60);
     const wordR = () => cv(100, 120, 760, 200);
-    const goldR = () => cv(640, 8, 200, 44);
-    const btnsR = () => cv(180, 340, 430, 40);
+    const goldR = () => cv(740, 8, 210, 44);
+    const btnsR = () => cv(180, 340, 600, 40);
     const weaponsR = () => cv(50, 76, 660, 4 * 55 + 14);
     const armorsR = () => cv(50, 326, 660, 4 * 55 + 14);
     const freeR = () => cv(SHOP_COL_X, 90, SHOP_COL_W, 40);
@@ -2895,16 +2968,16 @@ function startTutorial() {
         { type: 'say', target: goldR, pos: 'bottom', text:
             'おかねが ふえたよ！ ながい ことばを うつほど、たくさん もらえる。まちがえずに どんどん うとう！' },
         { type: 'say', target: btnsR, pos: 'top', text:
-            '「ストップ」で いちじ ていし、「ローマ字表」で うちかたを みることが できるよ。わからないときは ひらいてみてね。' },
+            '「ストップ」で いちじ ていし、「ローマ字表」で うちかたを みることが できるよ。「スペル」を おすと その ことばの うちかたが 出るけど、じかんが 5びょう へるよ。' },
         { type: 'run', fn: () => { gameState.typing.timeLeft = 0; finishTyping(); } },
         { type: 'say', target: barR, pos: 'bottom', text:
             'じかんになると「ショップ」へ！ タイピングでためた おかねで、そうびを かおう。' },
         { type: 'say', target: weaponsR, pos: 'bottom', text:
-            '上の4つは「ぶき」。「攻」が こうげきの つよさ、ばくはつの 絵は ２倍攻撃の でやすさ、まとの 絵は 当たりやすさ。▲は いまの ぶきより つよい しるし。絵に タッチすると せつめいが 出るよ。'},
+            '上の4つは「ぶき」。「攻」が こうげきの つよさ、「×2」の 絵は ２倍攻撃の でやすさ、まとの 絵は 当たりやすさ。▲は いまの ぶきより つよい しるし。絵に タッチすると せつめいが 出るよ。'},
         { type: 'do', target: weaponsR, pos: 'bottom', until: () => gameState.player.weapon.name !== 'きのえだ', text:
             'すきな「ぶき」を ひとつ タップして かってみよう！（うすくなっているものは おかねが たりないよ）' },
         { type: 'say', target: armorsR, pos: 'top', text:
-            '下の4つは「ぼうぐ」。「防」が まもりの つよさ、半分 青い たては 半減ガード、ぜんぶ 青い たては 完全ガードの でやすさだよ。'},
+            '下の4つは「ぼうぐ」。「防」が まもりの つよさ、半分だけ みどりの たては 半減ガード、金色の たては 完全ガードの でやすさだよ。'},
         { type: 'do', target: armorsR, pos: 'top', until: () => gameState.player.armor.name !== 'ふだんぎ', text:
             'すきな「ぼうぐ」も ひとつ かってみよう！' },
         { type: 'say', target: fruitsR, pos: 'bottom', text:
