@@ -678,14 +678,22 @@ class TypingEngine {
             gameState.player.gold += gainedGold;
             gameState.typingScore += gainedGold;
             gameState.typing.roundGold = (gameState.typing.roundGold || 0) + gainedGold;
-            if (gainedGold > 0) (gameState.typing.pops = gameState.typing.pops || []).push({ text: `+${gainedGold} G`, t0: performance.now() });
+            // 文字数が 多いほど 大きく はでに(lv: 3文字=0.1 … 12文字=1)
+            const lv = Math.max(0, Math.min(1, (n - 2) / 10));
+            if (gainedGold > 0) (gameState.typing.pops = gameState.typing.pops || []).push({ text: `+${gainedGold} G`, t0: performance.now(), lv });
             // エフェクトは 文字より 上(まどの 上の ふち)から 出す。星は 上むきに はじけ、コインは 右上の おかねへ
             {
                 const [wx, wy, ww] = typingLayout().w;
                 const ox = wx + ww / 2, oy = wy + 6;
-                fxBurst(ox, oy, { n: 22, type: 'star', colors: ["#fff3b0", "#ffd54f", "#ffffff"], speed: 8, size: 8, life: 34, g: -0.02, jx: 160, dir: -Math.PI / 2, spread: 1.2 });
-                fxRing(ox, oy, "#ffe36e", 16, 70, 22, 7);
-                if (gainedGold > 0) fxCoins(ox, oy, Math.min(10, 2 + Math.floor(n / 2)));
+                fxBurst(ox, oy, { n: Math.round(14 + lv * 46), type: 'star', colors: ["#fff3b0", "#ffd54f", "#ffffff"], speed: 6 + lv * 8, size: 6 + lv * 8, life: 30 + lv * 24, g: -0.02, jx: 110 + lv * 300, dir: -Math.PI / 2, spread: 1.1 + lv * 0.3 });
+                fxRing(ox, oy, "#ffe36e", 16, 56 + lv * 54, 22 + lv * 8, 6 + lv * 4);
+                if (lv >= 0.4) {
+                    // 長い 単語: 金の 火花と 2まいめの 輪を たす
+                    fxBurst(ox, oy, { n: Math.round(lv * 40), type: 'spark', colors: ["#ffe36e", "#ffb300", "#fff8e1"], speed: 8 + lv * 8, size: 4 + lv * 3, life: 26 + lv * 16, g: 0.06, jx: 200 + lv * 200, dir: -Math.PI / 2, spread: 1.4 });
+                    fxRing(ox, oy, "#fff3b0", 8, 40 + lv * 60, 30, 4);
+                }
+                if (lv >= 0.7) fxFlash("255,230,140", 0.10 + (lv - 0.7) * 0.4);
+                if (gainedGold > 0) fxCoins(ox, oy, Math.round(3 + lv * 19));
             }
             this.nextWord();
         }
@@ -956,8 +964,8 @@ function updateBattle() {
     const px = BP.px;
     const ex = BP.ex;
     const groundY = BP.groundY;
-    const pSize = BP.pSize;
-    let eSize = Math.min(BP.pSize * (gameState.enemy ? gameState.enemy.scale : 1.0), 680);
+    const pSize = heroDims().H * 1.05;
+    const eSize = enemyDims().H * 1.1;
 
     if (gameState.battle.phase === 'start') {
         if (gameState.battle.timer >= 30) {
@@ -1595,9 +1603,9 @@ function drawTrimmed(img, cx, groundY, h) {
     drawGroundShadow(cx, groundY + 4, w * 0.9);
     ctx.drawImage(img, sx, sy, sw, sh, cx - w / 2, groundY - h, w, h);
 }
-function drawStanding(img, cx, groundY, size, flash) {
+function drawStanding(img, cx, groundY, size, flash, shadowW) {
     if (!img || !img.complete || img.error) return;
-    drawGroundShadow(cx, groundY, size * 0.6);
+    drawGroundShadow(cx, groundY, shadowW ? shadowW * 0.85 : size * 0.6);
     ctx.drawImage(img, cx - size / 2, groundY - size, size, size);
     if (flash > 0) {
         ctx.save();
@@ -1754,7 +1762,7 @@ function drawStatusBar() {
     ];
     rows.forEach(r => {
         drawItemIcon(r.item, r.kind, X0 + SC.icon, r.y - 7, 32);
-        drawText(r.item.name, X0 + SC.name, r.y, 19, "#fff");
+        drawText(r.item.name, X0 + SC.name, r.y, 19, r.item.name.includes("★") ? "#e6b3ff" : "#fff");
         if (r.item.plus > 0) drawText(`+${r.item.plus}`, X0 + SC.name + 2 + textWidth(r.item.name, 19), r.y, 19, "#ffd700");
         drawText(`${r.k1}${r.val}`, X0 + SC.val, r.y, 19, r.col);
         addTip(r.k1, X0 + SC.val - 4, r.y - 24, 66, 32);
@@ -1909,9 +1917,27 @@ function drawFx() {
     if (FX.flash) { ctx.fillStyle = `rgba(${FX.flash.rgb},${Math.max(0, FX.flash.a)})`; ctx.fillRect(-20, -20, GW + 40, GH + 40); }
 }
 // --- バトル用 ---
-const BP = { px: 330, ex: 950, groundY: 640, pSize: 330 };
-function enemyCenter() { const e = gameState.enemy; const es = Math.min(BP.pSize * (e ? e.scale : 1), 680); return [BP.ex, BP.groundY - es * 0.45]; }
-function heroCenter() { return [BP.px, BP.groundY - BP.pSize * 0.5]; }
+const BP = { px: 330, ex: 950, groundY: 640, pSize: 330, heroH: 320 };
+// 絵の 見えている 部分(よはくを のぞく)の 高さを そろえる。魔物ごとの 高さ(ふつう / ボスは 1.3倍)
+const ENEMY_H = { Slime: 200, Ogre: 380, Demon: 340, Undead: 360, Dragon: 380 };
+const ENEMY_MAX_H = 480, ENEMY_MAX_W = 580;
+// 見えている 部分が 高さ H に なるよう、500×500 の わく ごと かく ための 大きさと ずれ
+function spriteDims(img, H, maxW) {
+    if (!img || !img.complete || img.error || !img.naturalWidth) return { H, W: H, frame: H, drop: 0, offX: 0 };
+    const [sx, sy, sw, sh] = trimBox(img), nw = img.naturalWidth, nh = img.naturalHeight;
+    if (maxW && sw * H / sh > maxW) H = maxW * sh / sw;
+    const frame = nh * H / sh;
+    return { H, W: sw * H / sh, frame, drop: (nh - (sy + sh)) * frame / nh, offX: (nw / 2 - (sx + sw / 2)) * frame / nw };
+}
+function enemyDims() {
+    const e = gameState.enemy;
+    if (!e) return spriteDims(null, 330);
+    const H = Math.min(ENEMY_MAX_H, (ENEMY_H[e.imgKey] || 330) * (e.isBoss ? 1.3 : 1));
+    return spriteDims(monsterImages[e.imgKey], H, ENEMY_MAX_W);
+}
+function heroDims() { return spriteDims(getHeroImg(), BP.heroH); }
+function enemyCenter() { return [BP.ex, BP.groundY - enemyDims().H * 0.5]; }
+function heroCenter() { return [BP.px, BP.groundY - heroDims().H * 0.5]; }
 function fxHitEnemy(isCrit) {
     const [x, y] = enemyCenter();
     const col = isCrit ? "#ffcf3f" : "#bfe8ff";
@@ -2581,9 +2607,13 @@ function drawTyping() {
     const now = performance.now();
     gameState.typing.pops = (gameState.typing.pops || []).filter(pp => now - pp.t0 < 900);
     gameState.typing.pops.forEach(pp => {
-        const k = (now - pp.t0) / 900;
+        const k = (now - pp.t0) / 900, lv = pp.lv || 0;
+        // 長い 単語ほど 文字が 大きく、さいしょに ぽんと ふくらむ
+        const pop = k < 0.15 ? 1 + (1 - k / 0.15) * (0.25 + lv * 0.5) : 1;
+        const sz = Math.round((24 + lv * 24) * pop);
         ctx.save(); ctx.globalAlpha = 1 - k;
-        drawText(pp.text, GW - 30, 100 - k * 26, 26, "#ffe36e", "right");
+        if (lv >= 0.4) { ctx.shadowColor = "rgba(255,200,60,0.9)"; ctx.shadowBlur = (8 + lv * 16) * RES; }
+        drawText(pp.text, GW - 30, 100 + lv * 14 - k * 26, sz, lv >= 0.7 ? "#fff3b0" : "#ffe36e", "right");
         ctx.restore();
     });
 
@@ -2831,8 +2861,9 @@ function drawBattle() {
 
     const b = gameState.battle, e = gameState.enemy;
     const tNow = performance.now() / 1000;
-    const groundY = BP.groundY, pSize = BP.pSize;
-    const eSize = Math.min(BP.pSize * (e ? e.scale : 1.0), 680);
+    const groundY = BP.groundY;
+    const hd = heroDims(), ed = enemyDims();
+    const eSize = ed.H;
 
     // とびだし(こうげき)・ゆれ(うけた)・いきづかい(上下に すこし)
     const lunge = v => v > 0 ? Math.sin((14 - v) / 14 * Math.PI) * 60 : 0;
@@ -2852,10 +2883,10 @@ function drawBattle() {
     spot(BP.px, 230, "rgba(255,225,160,0.32)");
     spot(BP.ex, e && e.isBoss ? 340 : 250, e && e.isBoss ? "rgba(255,80,60,0.35)" : "rgba(200,225,255,0.32)");
 
-    drawStanding(getHeroImg(), pX, groundY + pBob, pSize, b.pHit);
+    drawStanding(getHeroImg(), pX + hd.offX, groundY + pBob + hd.drop, hd.frame, b.pHit, hd.W);
 
     if (e && e.isBoss) {
-        const grd = ctx.createRadialGradient(BP.ex, groundY - eSize / 2, eSize / 4, BP.ex, groundY - eSize / 2, eSize / 1.2);
+        const grd = ctx.createRadialGradient(BP.ex, groundY - eSize / 2, eSize / 4, BP.ex, groundY - eSize / 2, eSize * 0.95);
         grd.addColorStop(0, "rgba(255, 0, 0, 0.45)");
         grd.addColorStop(1, "rgba(0, 0, 0, 0)");
         ctx.fillStyle = grd;
@@ -2866,16 +2897,16 @@ function drawBattle() {
     if (eImg && eImg.complete && !eImg.error && die < 34) {
         // 敵は ふちを 光らせて、くらい 背景でも 形が わかるように
         const k = die > 0 ? 1 + die * 0.012 : 1;
-        const sz = eSize * k, gy = groundY + eBob;
+        const sz = ed.frame * k, gy = groundY + eBob + ed.drop * k;
         ctx.save();
         ctx.globalAlpha = die > 0 ? Math.max(0, 1 - die / 34) : 1;
-        if (die === 0) drawGroundShadow(eX, groundY, eSize * 0.6);
+        if (die === 0) drawGroundShadow(eX, groundY, ed.W * 0.85);
         ctx.shadowColor = e.isBoss ? "rgba(255,70,50,0.95)" : "rgba(255,246,225,0.95)";
         ctx.shadowBlur = 14 * RES;
-        ctx.drawImage(eImg, eX - sz / 2, gy - sz, sz, sz);
+        ctx.drawImage(eImg, eX + ed.offX * k - sz / 2, gy - sz, sz, sz);
         ctx.shadowBlur = 0;
         const fl = Math.max(b.eHit > 0 ? b.eHit / 14 * 0.7 : 0, die > 0 ? Math.min(1, die / 10) : 0);
-        if (fl > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= fl * 0.75; ctx.drawImage(eImg, eX - sz / 2, gy - sz, sz, sz); }
+        if (fl > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= fl * 0.75; ctx.drawImage(eImg, eX + ed.offX * k - sz / 2, gy - sz, sz, sz); }
         ctx.restore();
     } else if (!eImg || eImg.error) {
         const enColor = gameState.currentFloor % 10 === 0 ? "#d32f2f" : "#388e3c";
