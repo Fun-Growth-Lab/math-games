@@ -590,9 +590,18 @@ class TypingEngine {
             gameState.typingScore += gainedGold;
             gameState.typing.roundGold = (gameState.typing.roundGold || 0) + gainedGold;
             if (gainedGold > 0) (gameState.typing.pops = gameState.typing.pops || []).push({ text: `+${gainedGold} G`, t0: performance.now() });
-            fxBurst(GW / 2, typingLayout().kanaY - 20, { n: 22, type: 'star', colors: ["#fff3b0", "#ffd54f", "#ffffff"], speed: 8, size: 8, life: 34, g: 0.08, jx: 120 });
-            fxRing(GW / 2, typingLayout().kanaY - 20, "#ffe36e", 30, 260, 22, 8);
-            if (gainedGold > 0) fxCoins(GW / 2, typingLayout().kanaY - 20, Math.min(10, 2 + Math.floor(n / 2)));
+            // エフェクトは 文字に かぶらないよう、まどの 左右の はしから 外へ 出す
+            {
+                const [wx, wy, ww, wh] = typingLayout().w;
+                const sy = wy + wh / 2;
+                const opt = { n: 18, type: 'star', colors: ["#fff3b0", "#ffd54f", "#ffffff"], speed: 10, size: 11, life: 34, g: 0.06, jy: wh * 0.3, spread: 0.9 };
+                fxBurst(wx + 14, sy, { ...opt, dir: Math.PI });
+                fxBurst(wx + ww - 14, sy, { ...opt, dir: 0 });
+                fxRing(wx + 14, sy, "#ffe36e", 16, 110, 20, 6);
+                fxRing(wx + ww - 14, sy, "#ffe36e", 16, 110, 20, 6);
+                gameState.typing.winGlow = 1;
+                if (gainedGold > 0) fxCoins(wx + ww - 40, wy + 10, Math.min(10, 2 + Math.floor(n / 2)));
+            }
             this.nextWord();
         }
     }
@@ -1621,7 +1630,7 @@ function drawStatusBar() {
     const X0 = SHOP_ITEM_X;   // ショップの 行と 同じ x に そろえる
     const rows = [
         { kind: 'w', item: w, val: Math.floor(w.atk * getPlusMultiplier(w.plus)), base: p.atk, k1: '攻',
-          s: [['会', w.crit], ['命', w.hit]], label: "こうげき", tag: "ぶき", col: "#ffb199", y: stY + 32 },
+          s: [['命', w.hit], ['会', w.crit]], label: "こうげき", tag: "ぶき", col: "#ffb199", y: stY + 32 },
         { kind: 'a', item: a, val: Math.floor(a.def * getPlusMultiplier(a.plus)), base: p.def, k1: '防',
           s: [['半', a.guardHalf], ['完', a.guardFull]], label: "ぼうぎょ", tag: "ぼうぐ", col: "#8fe3f0", y: stY + 74 }
     ];
@@ -1636,33 +1645,37 @@ function drawStatusBar() {
     });
 
     // 式: [じぶん 12] × [ぶき 19] ＝ こうげき 228
-    // 式は 左から、＝は 2行で 同じ x、答えは 右はしに 右そろえ。入りきらないときは 文字を 小さくする
+    // チップの はばは 2行で そろえるので ×・＝・答えの 右はしが 2行で 同じ x になる。
+    // 答えは ＝の すぐ右(答えの 長い方に 合わせて 右そろえ)。式ぜんたいは 右がわの 場所の まん中に おく
     const L = DIV + 18, R = stX + stW - 16;
     let k = 1;
     const sz = n => Math.round(n * k);
     const chipW = (lab, num) => textWidth(lab, sz(14)) + textWidth(`${num}`, sz(20)) + 18;
-    const lhsW = r => chipW("じぶん", r.base) + textWidth("×", sz(20)) + 10 + chipW(r.tag, r.val);
-    const rhsW = r => textWidth(r.label, sz(15)) + 8 + textWidth(`${r.base * r.val}`, sz(26));
-    const eqW = () => textWidth("＝", sz(20)) + 14;
-    const need = () => Math.max(...rows.map(lhsW)) + eqW() + Math.max(...rows.map(rhsW));
-    while (need() > R - L && k > 0.6) k -= 0.05;
-    const eqX = L + Math.max(...rows.map(lhsW)) + 8;
+    const c1W = () => Math.max(...rows.map(r => chipW("じぶん", r.base)));
+    const c2W = () => Math.max(...rows.map(r => chipW(r.tag, r.val)));
+    const xW = () => textWidth("×", sz(20)) + 10;
+    const eqW = () => textWidth("＝", sz(20)) + 16;
+    const ansW = () => Math.max(...rows.map(r => textWidth(r.label, sz(15)) + 8 + textWidth(`${r.base * r.val}`, sz(26))));
+    const need = () => c1W() + xW() + c2W() + 8 + eqW() + ansW();
+    while (need() > R - L && k > 0.5) k -= 0.05;
+    const x0 = L + Math.max(0, (R - L - need()) / 2);
+    const eqX = x0 + c1W() + xW() + c2W() + 8;
+    const ansR = eqX + eqW() + ansW();
     rows.forEach(r => {
-        let x = L;
-        const chip = (lab, num) => {
-            const tw = chipW(lab, num);
+        let x = x0;
+        const chip = (lab, num, tw) => {
             ctx.save(); ctx.fillStyle = "rgba(255,255,255,0.1)"; rrPath(x, r.y - 22, tw, 29, 7); ctx.fill(); ctx.restore();
             drawText(lab, x + 7, r.y - 2, sz(14), "#cdbfae");
             drawText(`${num}`, x + tw - 7, r.y, sz(20), "#fff", "right");
             x += tw;
         };
-        chip("じぶん", r.base);
-        drawText("×", x + 5, r.y, sz(20), "#cdbfae"); x += textWidth("×", sz(20)) + 10;
-        chip(r.tag, r.val);
+        chip("じぶん", r.base, c1W());
+        drawText("×", x + 5, r.y, sz(20), "#cdbfae"); x += xW();
+        chip(r.tag, r.val, c2W());
         drawText("＝", eqX, r.y, sz(20), "#cdbfae");
         const total = `${r.base * r.val}`;
-        drawText(total, R, r.y + 1, sz(26), r.col, "right");
-        drawText(r.label, R - textWidth(total, sz(26)) - 8, r.y - 1, sz(15), "#e8dcc6", "right");
+        drawText(total, ansR, r.y + 1, sz(26), r.col, "right");
+        drawText(r.label, ansR - textWidth(total, sz(26)) - 8, r.y - 1, sz(15), "#e8dcc6", "right");
     });
 }
 
@@ -2061,7 +2074,28 @@ function drawTitleContent() {
         drawText("タイピング・サーガ", 480, 205, 30, "#5d4037", "center", "DotGothic16", false);
 
         // 冒険者の名前(えらんでいれば 顔も)
-        const advName = currentAdventurer ? currentAdventurer.name : "冒険者はまだ現れていない";
+        if (!currentAdventurer) {
+            // まだ えらんでいない: クリーム色の ふきだしが ふわふわ 上下する
+            const msg = "冒険者を えらんでね！";
+            const bob = Math.sin(performance.now() / 380) * 5;
+            const mw = textWidth(msg, 22) + 56, mh = 40, mx0 = 480 - mw / 2, my0 = 216 + bob;
+            ctx.save();
+            ctx.shadowColor = "rgba(0,0,0,0.35)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
+            ctx.fillStyle = "#fff4d8";
+            rrPath(mx0, my0, mw, mh, 12); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(480 - 10, my0 + mh - 1); ctx.lineTo(480, my0 + mh + 11); ctx.lineTo(480 + 10, my0 + mh - 1); ctx.closePath(); ctx.fill();
+            ctx.shadowColor = "transparent";
+            ctx.lineWidth = 3; ctx.strokeStyle = "#e08a2c"; rrPath(mx0, my0, mw, mh, 12); ctx.stroke();
+            ctx.restore();
+            drawText(msg, 480, my0 + 28, 22, "#6b3a12", "center", undefined, false);
+            const tw = (performance.now() / 600) % (Math.PI * 2);
+            ctx.save(); ctx.globalAlpha = 0.5 + 0.5 * Math.sin(tw);
+            drawText("✦", mx0 + 16, my0 + 27, 16, "#f0a500", "center", undefined, false);
+            ctx.globalAlpha = 0.5 + 0.5 * Math.sin(tw + Math.PI);
+            drawText("✦", mx0 + mw - 16, my0 + 27, 16, "#f0a500", "center", undefined, false);
+            ctx.restore();
+        } else {
+        const advName = currentAdventurer.name;
         const face = currentAdventurer ? charImages[currentAdventurer.imgId] : null;
         const fw = face ? 34 : 0;
         const advW = textWidth(advName, 22) + 40 + fw;
@@ -2073,6 +2107,7 @@ function drawTitleContent() {
         ctx.restore();
         if (face) drawFace(face, bx + 8, 222, 34);
         drawText(advName, bx + 20 + fw, 246, 22, "#fff", "left");
+        }
     }
 
     const btnBg = "#4e342e";
@@ -2334,6 +2369,17 @@ function drawTyping() {
     const WX = L.w[0] + Math.sin(sh * 2.2) * sh * 0.9, WY = L.w[1], WW = L.w[2], WH = L.w[3];
     const midY = WY + WH / 2;
     drawMcWindow(WX, WY, WW, WH);
+    // ことばを うちおえたら まどの ふちが 金色に 光る(中の 文字には かからない)
+    if (gameState.typing.winGlow > 0.02) {
+        const g = gameState.typing.winGlow;
+        ctx.save();
+        ctx.globalAlpha = g;
+        ctx.shadowColor = "#ffd54f"; ctx.shadowBlur = 26 * g;
+        ctx.lineWidth = 5; ctx.strokeStyle = "#ffe36e";
+        rrPath(WX - 3, WY - 3, WW + 6, WH + 6, 14); ctx.stroke();
+        ctx.restore();
+        gameState.typing.winGlow *= 0.93;
+    }
     const mx = WX + WW / 2;
 
     if (gameState.typing.isWaitingForStart) {
@@ -2450,10 +2496,10 @@ function drawTyping() {
 }
 
 // ショップ: 左に ぶき・ぼうぐ(はば 850)、右に 強化 8こ
-const SHOP_ITEM_X = 50, SHOP_ITEM_W = 850, SHOP_W_Y = 92, SHOP_A_Y = 352, SHOP_ITEM_GAP = 56, SHOP_ITEM_H = 46;
+const SHOP_ITEM_X = 50, SHOP_ITEM_W = 850, SHOP_W_Y = 92, SHOP_A_Y = 366, SHOP_ITEM_GAP = 62, SHOP_ITEM_H = 50;
 // 行の 中の x(行の 左はしから): 絵 30 / なまえ 56 / 攻 330 / ▲ 400 / 会・命 490・620
 const SC = { icon: 30, name: 56, val: 330, diff: 400, m1: 490, m2: 620 };
-const SHOP_COL_X = 920, SHOP_COL_W = 330, SHOP_ROW_H = 50, SHOP_BATTLE_Y = 498;
+const SHOP_COL_X = 920, SHOP_COL_W = 330, SHOP_ROW_H = 55, SHOP_ROW_BH = 46, SHOP_BATTLE_Y = 536;
 const FRUIT_COLOR = { HP: "#4fb04a", ATK: "#e0503a", DEF: "#3f8fd5", W_UP: "#b05fd0", A_UP: "#7a65d5" };
 function fruitEffect(type) {
     const tier = Math.floor((gameState.currentFloor - 1) / 10) + 1;
@@ -2479,7 +2525,19 @@ function drawFruitBadge(type, cx, cy, muted) {
         ctx.moveTo(cx, cy + 8); ctx.bezierCurveTo(cx - 12, cy - 1, cx - 7, cy - 11, cx, cy - 4); ctx.bezierCurveTo(cx + 7, cy - 11, cx + 12, cy - 1, cx, cy + 8);
         ctx.fill(); ctx.restore();
     } else if (type === 'ATK') drawItemIcon({ name: "鋼鉄の剣" }, 'w', cx, cy, 24, muted);
-    else if (type === 'DEF') drawItemIcon({ name: "至高の盾" }, 'a', cx, cy, 24, muted);
+    else if (type === 'DEF') {
+        // 白い 盾 + 青い 上むき 矢じるし
+        ctx.save(); if (muted) ctx.globalAlpha = 0.45;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 10); ctx.lineTo(cx + 9, cy - 7); ctx.lineTo(cx + 9, cy - 1);
+        ctx.quadraticCurveTo(cx + 8, cy + 7, cx, cy + 11); ctx.quadraticCurveTo(cx - 8, cy + 7, cx - 9, cy - 1);
+        ctx.lineTo(cx - 9, cy - 7); ctx.closePath();
+        ctx.fillStyle = "#fff"; ctx.fill();
+        ctx.fillStyle = shadeColor(FRUIT_COLOR.DEF, -0.2);
+        ctx.beginPath(); ctx.moveTo(cx, cy - 5); ctx.lineTo(cx + 5, cy + 1); ctx.lineTo(cx + 2, cy + 1); ctx.lineTo(cx + 2, cy + 6);
+        ctx.lineTo(cx - 2, cy + 6); ctx.lineTo(cx - 2, cy + 1); ctx.lineTo(cx - 5, cy + 1); ctx.closePath(); ctx.fill();
+        ctx.restore();
+    }
     else {
         drawItemIcon(type === 'W_UP' ? { name: "鉄の剣" } : { name: "騎士の鎧" }, type === 'W_UP' ? 'w' : 'a', cx - 2, cy + 1, 22, muted);
         drawText("+", cx + 9, cy - 1, 16, "#fff59d", "center");
@@ -2500,8 +2558,8 @@ function drawShopItem(it, x, y, kind) {
     if (!canBuy) { ctx.fillStyle = "rgba(0,0,0,0.35)"; rrPath(x, y, W, H, 10); ctx.fill(); }
 
     const mute = "#8a7d70";
-    const ty = y + 31;
-    drawItemIcon(it, kind, x + SC.icon, y + H / 2, 36, !canBuy);
+    const ty = y + H / 2 + 8;
+    drawItemIcon(it, kind, x + SC.icon, y + H / 2, 38, !canBuy);
     drawText(it.name, x + SC.name, ty, 20, canBuy ? (isRare ? "#e6b3ff" : "#fff") : mute);
     if (it.plus > 0) drawText(`+${it.plus}`, x + SC.name + 2 + textWidth(it.name, 20), ty, 20, canBuy ? "#ffd700" : mute);
 
@@ -2512,14 +2570,14 @@ function drawShopItem(it, x, y, kind) {
     const col = kind === 'w' ? "#ffb199" : "#8fe3f0";
     const k1 = kind === 'w' ? '攻' : '防';
     drawText(`${k1}${val}`, x + SC.val, ty, 20, canBuy ? col : mute);
-    addTip(k1, x + SC.val - 4, y + 6, 66, 34);
+    addTip(k1, x + SC.val - 4, y + 8, 66, 34);
     // いまの そうびと くらべて
     const d = val - curVal;
     const dTxt = d > 0 ? `▲${d}` : (d < 0 ? `▼${-d}` : "±0");
     const dCol = d > 0 ? "#8ef08e" : (d < 0 ? "#ff8a80" : "#b8aa98");
     drawText(dTxt, x + SC.diff, ty, 17, canBuy ? dCol : mute);
 
-    const st = kind === 'w' ? [['会', it.crit], ['命', it.hit]] : [['半', it.guardHalf], ['完', it.guardFull]];
+    const st = kind === 'w' ? [['命', it.hit], ['会', it.crit]] : [['半', it.guardHalf], ['完', it.guardFull]];
     drawStat(st[0][0], st[0][1], x + SC.m1, ty, !canBuy);
     drawStat(st[1][0], st[1][1], x + SC.m2, ty, !canBuy);
 
@@ -2553,7 +2611,7 @@ function drawShop() {
     const x = SHOP_COL_X, w = SHOP_COL_W;
     head("きょうか", x, SHOP_W_Y - 8, w);
     gameState.shop.fruits.forEach((f, i) => {
-        const y = SHOP_W_Y + i * SHOP_ROW_H, h = 42;
+        const y = SHOP_W_Y + i * SHOP_ROW_H, h = SHOP_ROW_BH;
         if (f.sold) {
             drawMcButton(x, y, w, h, "うりきれ", "#2e2621", "#7d7268", false);
             return;
@@ -2568,9 +2626,9 @@ function drawShop() {
         }
         drawFruitBadge(f.type, x + 26, y + h / 2, !canBuy);
         const [lb, val] = fruitEffect(f.type);
-        drawText(lb, x + 50, y + 28, 19, canBuy ? "#fff" : "#8a7d70");
-        drawText(val, x + 56 + textWidth(lb, 19), y + 28, 19, canBuy ? "#fff59d" : "#8a7d70");
-        drawText(free ? "むりょう" : `${f.price} G`, x + w - 14, y + 28, 19, free ? "#7dff7d" : (canBuy ? "#ffe36e" : "#c76a5f"), "right");
+        drawText(lb, x + 50, y + h / 2 + 7, 19, canBuy ? "#fff" : "#8a7d70");
+        drawText(val, x + 56 + textWidth(lb, 19), y + h / 2 + 7, 19, canBuy ? "#fff59d" : "#8a7d70");
+        drawText(free ? "むりょう" : `${f.price} G`, x + w - 14, y + h / 2 + 7, 19, free ? "#7dff7d" : (canBuy ? "#ffe36e" : "#c76a5f"), "right");
     });
 
     drawMcButton(SHOP_COL_X, SHOP_BATTLE_Y, SHOP_COL_W, 66, "", BTN.main);
@@ -3325,7 +3383,7 @@ function handleShopClick(x, y) {
     // 強化
     gameState.shop.fruits.forEach((f, i) => {
         const by = SHOP_W_Y + i * SHOP_ROW_H;
-        if (x > SHOP_COL_X && x < SHOP_COL_X + SHOP_COL_W && y > by && y < by + 42) buyFruit(f);
+        if (x > SHOP_COL_X && x < SHOP_COL_X + SHOP_COL_W && y > by && y < by + SHOP_ROW_BH) buyFruit(f);
     });
 }
 // かったときの キラキラ(行 と 下の バー)
@@ -3340,7 +3398,7 @@ function buyFruit(f) {
     if (!f.sold && canBuy) {
         if (f.price > 0) gameState.player.gold -= f.price;
         f.sold = true; SFX.play('buy');
-        { const i = gameState.shop.fruits.indexOf(f); if (i >= 0) fxBuy(SHOP_COL_X + 26, SHOP_W_Y + i * SHOP_ROW_H + 21); }
+        { const i = gameState.shop.fruits.indexOf(f); if (i >= 0) fxBuy(SHOP_COL_X + 26, SHOP_W_Y + i * SHOP_ROW_H + SHOP_ROW_BH / 2); }
 
         // 階層基準価格 (基本強化用)
         let basePrice = f.price;
@@ -3400,7 +3458,7 @@ function startTutorial() {
     const btnsR = () => { const b = typingLayout().btn; return cv(b[0][0], b[0][1], b[2][0] + b[2][2] - b[0][0], b[0][3]); };
     const weaponsR = () => cv(SHOP_ITEM_X, SHOP_W_Y - 14, SHOP_ITEM_W, 4 * SHOP_ITEM_GAP + 4);
     const armorsR = () => cv(SHOP_ITEM_X, SHOP_A_Y - 14, SHOP_ITEM_W, 4 * SHOP_ITEM_GAP + 4);
-    const freeR = () => cv(SHOP_COL_X, SHOP_W_Y, SHOP_COL_W, 42);
+    const freeR = () => cv(SHOP_COL_X, SHOP_W_Y, SHOP_COL_W, SHOP_ROW_BH);
     const fruitsR = () => cv(SHOP_COL_X, SHOP_W_Y - 14, SHOP_COL_W, 8 * SHOP_ROW_H + 6);
     const battleBtnR = () => cv(SHOP_COL_X, SHOP_BATTLE_Y, SHOP_COL_W, 66);
     const statusR = () => cv(20, 620, 1240, 88);
