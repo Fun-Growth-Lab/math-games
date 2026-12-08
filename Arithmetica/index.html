@@ -486,6 +486,8 @@
         .dmg-skill  { color:var(--gold); font-size:2.1rem; }
         .dmg-shield { color:#7aa4ff; font-size:2.1rem; }
         .dmg-heal   { color:#7ae07a; font-size:2.1rem; }
+        .dmg-poison { color:#e0a0ff; font-size:2.1rem; }
+        .dmg-para   { color:#ffe14a; font-size:2.1rem; }
         @keyframes dmgUp {
             0%  { opacity:0; transform:translateY(10px) scale(0.3); }
             14% { opacity:1; transform:translateY(-6px) scale(1.5); }
@@ -523,6 +525,17 @@
             background:radial-gradient(circle, rgba(122,164,255,0) 45%, rgba(122,164,255,0.55) 80%, rgba(200,220,255,0.95) 100%);
             animation:fxHex 0.75s ease-out forwards; }
         @keyframes fxHex { 0%{ transform:scale(0.4); opacity:0; } 30%{ transform:scale(1.05); opacity:1; } 60%{ transform:scale(1); opacity:0.9; } 100%{ transform:scale(1.2); opacity:0; } }
+        .fx-bubble { position:absolute; left:0; top:0; width:var(--sz,16px); height:var(--sz,16px); margin:calc(var(--sz,16px) / -2) 0 0 calc(var(--sz,16px) / -2); border-radius:50%;
+            background:radial-gradient(circle at 35% 30%, #fff 0 12%, var(--c,#b45cff) 40%, rgba(90,20,140,0.9) 100%); box-shadow:0 0 12px var(--c,#b45cff);
+            animation:fxRise var(--d,1s) ease-out forwards; }
+        .fx-bolt { position:absolute; left:0; top:0; width:var(--len,120px); height:8px; margin:-4px 0 0 0; transform-origin:0 50%;
+            background:linear-gradient(90deg, #fff, #ffe14a 40%, rgba(255,225,74,0)); clip-path:polygon(0 30%,30% 0,45% 60%,70% 10%,100% 50%,70% 90%,45% 100%,30% 45%,0 70%);
+            filter:drop-shadow(0 0 6px #ffe14a); transform:rotate(var(--r,0deg)) scaleX(0); animation:fxBolt 0.42s ease-out forwards; }
+        @keyframes fxBolt { 0%{ transform:rotate(var(--r)) scaleX(0); opacity:1; } 35%{ transform:rotate(var(--r)) scaleX(1); opacity:1; } 60%{ opacity:0.3; } 75%{ opacity:1; } 100%{ transform:rotate(var(--r)) scaleX(1); opacity:0; } }
+        .fx-poison-img { animation:fxPoisonImg 0.7s ease-out; }
+        @keyframes fxPoisonImg { 0%,45%{ filter:sepia(1) saturate(5) hue-rotate(230deg) brightness(0.95); } 100%{ filter:none; } }
+        .fx-para-img { animation:fxParaImg 0.5s steps(6); }
+        @keyframes fxParaImg { 0%{ filter:brightness(2.2) sepia(1) saturate(4) hue-rotate(5deg); } 50%{ filter:brightness(1); } 70%{ filter:brightness(2) sepia(1) saturate(4); } 100%{ filter:none; } }
         .fx-flash-img { animation:fxFlashImg 0.28s ease-out; }
         @keyframes fxFlashImg { 0%{ filter:brightness(3.2) saturate(0); } 100%{ filter:brightness(1) saturate(1); } }
         .fx-hurt-img { animation:fxHurtImg 0.45s ease-out; }
@@ -723,6 +736,15 @@
         .rank-score { font-weight:800; font-size:1.2rem; color:#ffab88; white-space:nowrap; }
         .rank-date  { color:var(--text-dim); font-size:0.95rem; white-space:nowrap; }
         .rank-empty { text-align:center; color:var(--text-dim); padding:20px 0; font-size:1.05rem; }
+        /* ランキングの字を大きく(すごろく・かけざんダンジョンなみ) */
+        .rank-box { max-width:1060px; }
+        .rank-toggle-btn { font-size:1.2rem; }
+        .rank-list li { font-size:1.4rem; gap:16px; }
+        .rank-num  { width:42px; font-size:1.25rem; }
+        .rank-num.top3 { font-size:1.55rem; }
+        .rank-score { font-size:1.45rem; font-weight:900; }
+        .rank-date  { font-size:1rem; }
+        .rank-empty { font-size:1.25rem; }
 
         /* ==================== プレイヤー選択 ==================== */
         #player-mgr { position:absolute; top:0; left:0; width:100%; height:100%;
@@ -4263,7 +4285,7 @@ function doAttack(){
                     // 毒はシールドを無視してHPに直接ダメージ
                     const net=G.ePoisonStacks;
                     G.eHP=Math.max(0,G.eHP-net);
-                    showDmg(net,'enemy-wrap','dmg-skill');
+                    showDmg(net,'enemy-wrap','dmg-poison');
                     setMsg(t('msgPoisonDmgEnemy').replace('{n}',net));
                     updateHP();
                     if(G.eHP<=0){hideEnemyNow(); setTimeout(()=>showVictory(),900); return;}
@@ -4307,7 +4329,7 @@ function applyNextSkillEffect(list, idx, done, boostMult=1){
         } else if(isPoisonSkill(sk)){
             const amt=Math.floor(skillEffect(sk)*boostMult);
             G.ePoisonStacks=(G.ePoisonStacks||0)+amt;
-            showDmg(`☠️+${amt}`,'enemy-wrap','dmg-skill');
+            showDmg(`☠️+${amt}`,'enemy-wrap','dmg-poison');
             const note=boostMult>1?` （🔮${_mFmt(boostMult)}）`:'';
             setMsg(t('msgPoisonApply').replace('{n}',amt).replace('{total}',G.ePoisonStacks).replace('{note}',note));
             updateEnemyPoisonDisplay();
@@ -4315,7 +4337,7 @@ function applyNextSkillEffect(list, idx, done, boostMult=1){
             let amt=Math.floor(paralyzeAmtForSkill(sk)*boostMult);
             if((G.eParalyzeResistTurns||0)>0) amt=Math.floor(amt/2);
             G.eParalyzeStacks=(G.eParalyzeStacks||0)+amt;
-            showDmg(`💫+${amt}%`,'enemy-wrap','dmg-skill');
+            showDmg(`💫+${amt}%`,'enemy-wrap','dmg-para');
             const note=boostMult>1?` （🔮${_mFmt(boostMult)}）`:'';
             setMsg(t('msgParalyzeApply').replace('{n}',amt).replace('{total}',G.eParalyzeStacks).replace('{note}',note));
             updateStatus();
@@ -4396,6 +4418,7 @@ function enemyTurn(){
     G.eParalyzeStacks = Math.floor(paraStack / 2);
     updateStatus();
     if(isParalyzed){
+        FX.paraEnemy();
         setMsg(t('msgParalyzed').replace('{name}',tEnemyName(G.eIdx)));
         updateHP(); renderSkills(); G.turn++; G.totalTurns++;
         endEnemyTurn();
@@ -4607,6 +4630,8 @@ function showDmg(amount,targetId,cls){
         if(cls==='dmg-enemy') FX.hitEnemy(big);
         else if(cls==='dmg-skill') FX.skillEnemy();
         else if(cls==='dmg-shield') FX.debuffEnemy();
+        else if(cls==='dmg-poison') FX.poisonEnemy();
+        else if(cls==='dmg-para') FX.paraEnemy();
     } else if(targetId==='hero-wrap' && cls==='dmg-player'){
         FX.hitHero(typeof amount==='number' ? amount : 0);
     }
@@ -4684,6 +4709,32 @@ const FX = {
         this._screen('gold',0.4);
         shakeEnemy();
     },
+    // 毒をあたえた・毒のダメージ
+    poisonEnemy(){
+        const c=this._center('enemy-wrap', 0.62); if(!c) return;
+        const L=this._layer(c, 1600);
+        this._add(L,'fx-ring',{c:'#b45cff', s:5, d:'0.6s', bw:'7px'});
+        for(let i=0;i<14;i++){
+            this._add(L,'fx-bubble',{
+                dx:((Math.random()-0.5)*190).toFixed(0)+'px', dy:(-60-Math.random()*130).toFixed(0)+'px',
+                c:i%2?'#c77dff':'#9b4dff', sz:(12+Math.random()*16).toFixed(0)+'px', d:(0.8+Math.random()*0.5).toFixed(2)+'s'
+            });
+        }
+        this._imgFx('enemy-img','fx-poison-img',720);
+        shakeEnemy();
+    },
+    // まひをあたえた・まひで動けない
+    paraEnemy(){
+        const c=this._center('enemy-wrap', 0.62); if(!c) return;
+        const L=this._layer(c);
+        this._add(L,'fx-ring',{c:'#ffe14a', s:5, d:'0.5s', bw:'6px'});
+        for(let i=0;i<7;i++){
+            this._add(L,'fx-bolt',{ r:(i*51+Math.random()*20).toFixed(0)+'deg', len:(90+Math.random()*70).toFixed(0)+'px' });
+        }
+        this._burst(L, 12, ['#fff6a0','#ffe14a'], 130, 9, 0.5);
+        this._imgFx('enemy-img','fx-para-img',520);
+        shakeEnemy();
+    },
     // 敵の毒・力をけした
     debuffEnemy(){
         const c=this._center('enemy-wrap', 0.62); if(!c) return;
@@ -4738,9 +4789,11 @@ const FX = {
 
 function shakeEnemy(){
     const el=document.getElementById('enemy-wrap');
+    if(el._defeating) return; // 撃破の演出中はゆらさない
     el.style.animation='none'; void el.offsetWidth;
     el.style.animation='shakeE 0.35s ease-in-out';
-    setTimeout(()=>{el.style.animation='';},400);
+    // 撃破の演出(enemyDefeat)に切りかわっていたら消さない
+    setTimeout(()=>{ if(el.style.animation.indexOf('shakeE')>=0) el.style.animation=''; },400);
 }
 
 function hideEnemyNow(){
