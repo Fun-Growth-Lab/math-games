@@ -796,6 +796,19 @@ function drawHpBar(m, size, z) {
     ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(s[0] - w / 2 - 1, s[1] - 1, w + 2, 7);
     ctx.fillStyle = r > .5 ? '#6ad05a' : r > .25 ? '#ffc23c' : '#ff5a5a'; ctx.fillRect(s[0] - w / 2, s[1], w * r, 5);
 }
+const holeCache = new Map();
+function holeSprite(R, k) {
+    const key = R * 10 + Math.round(k * 9);
+    let cv = holeCache.get(key);
+    if (cv) return cv;
+    cv = mkCanvas(R * 2, R * 2);
+    const g = cv.getContext('2d'), gr = g.createRadialGradient(R, R, R * .3, R, R, R);
+    gr.addColorStop(0, 'rgba(0,0,0,' + k + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, R * 2, R * 2);
+    if (holeCache.size > 200) holeCache.clear();
+    holeCache.set(key, cv);
+    return cv;
+}
 function drawDark(lights, now) {
     if (VIEW.title) return;
     const f = S.f;
@@ -809,13 +822,24 @@ function drawDark(lights, now) {
     dctx.fillStyle = 'rgba(' + col + ',' + a + ')';
     dctx.fillRect(0, 0, dark.width, dark.height);
     dctx.globalCompositeOperation = 'destination-out';
+    // 光の丸は 半径と濃さごとに 1回だけ作った絵を 使い回す(マグマなど 明かりが何百もあると グラデーションを毎回作るのが 重い)
+    const W2 = dark.width, H2 = dark.height;
     const hole = (x, y, r, k) => {
-        const s = toScreen(x, y), R = r * TW * .5, gx = s[0] / 2, gy = s[1] / 2, g = dctx.createRadialGradient(gx, gy, R * .3, gx, gy, R);
-        g.addColorStop(0, 'rgba(0,0,0,' + (k || 1) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)');
-        dctx.fillStyle = g; dctx.beginPath(); dctx.arc(gx, gy, R, 0, 7); dctx.fill();
+        const s = toScreen(x, y), R = Math.round(r * TW * .5), gx = s[0] / 2, gy = s[1] / 2;
+        if (gx + R < 0 || gy + R < 0 || gx - R > W2 || gy - R > H2) return;   // 画面の外
+        dctx.drawImage(holeSprite(R, k || 1), Math.round(gx - R), Math.round(gy - R));
     };
     hole(P.rx + .5, P.ry + .5, playerR, isCave(f) ? .22 : 1);   // 地下では 主人公のまわりは ほぼ真っ暗(明るくするのは松明)
-    for (const l of lights) if (l[2] >= 2) hole(l[0], l[1], l[2] + (isCave(f) ? .5 : 1));
+    // 近くの明かり(2x2マス)は 1つに まとめる(いちばん強い光を そのまとまりの まん中に)
+    const cell = new Map();
+    for (const l of lights) {
+        if (l[2] < 2) continue;
+        const k = (Math.floor(l[0] / 2) * 4096) + Math.floor(l[1] / 2), c = cell.get(k);
+        if (!c) cell.set(k, [l[0], l[1], l[2], 1]);
+        else { c[0] += l[0]; c[1] += l[1]; c[3]++; if (l[2] > c[2]) c[2] = l[2]; }
+    }
+    const add = isCave(f) ? .5 : 1;
+    for (const c of cell.values()) hole(c[0] / c[3], c[1] / c[3], c[2] + add + (c[3] > 1 ? .4 : 0));
     ctx.drawImage(dark, 0, 0, VW, VH);
 }
 function drawFx(dt, now) {
