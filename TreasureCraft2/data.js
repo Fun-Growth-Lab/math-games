@@ -536,15 +536,31 @@ const CROWN = (() => {
     a.push([.46, .27, 1.29, .54, .29, 1.34, r], [.46, .71, 1.29, .54, .73, 1.34, r], [.25, .46, 1.29, .27, .54, 1.34, r], [.73, .46, 1.29, .75, .54, 1.34, r]);
     return a;
 })();
-function makeLook(o, crown) {
+// 防具の色 [明るい色, こい色]
+const GEAR_COL = { hide: ['#9a6a3c', '#64421f'], copper: ['#d07a40', '#8a4a22'], iron: ['#c4ccd4', '#7a828a'], star: ['#5ac8f0', '#2a8ac0'], demon: ['#9a3aac', '#5c1c6c'] };
+// 防具の部品。l = いっしょに動く体の部品(0,1 = 足 / 3,4 = 腕)
+function gearBoxes(g) {
+    const out = [], P = (b, c, l) => { const q = b.concat([c]); if (l !== undefined) q.l = l; out.push(q); };
+    if (g.boot && GEAR_COL[g.boot]) { const [c, d] = GEAR_COL[g.boot]; P([.28, .37, 0, .46, .63, .17], c, 0); P([.54, .37, 0, .72, .63, .17], c, 1); P([.28, .37, .13, .46, .63, .17], d, 0); P([.54, .37, .13, .72, .63, .17], d, 1); }
+    if (g.glove && GEAR_COL[g.glove]) { const [c] = GEAR_COL[g.glove]; P([.14, .4, .42, .3, .6, .57], c, 3); P([.7, .4, .42, .86, .6, .57], c, 4); }
+    if (g.armor && GEAR_COL[g.armor]) { const [c, d] = GEAR_COL[g.armor]; P([.27, .36, .48, .73, .64, .86], c); P([.27, .36, .4, .73, .64, .48], d); P([.12, .37, .74, .32, .63, .9], c, 3); P([.68, .37, .74, .88, .63, .9], c, 4); P([.46, .64, .56, .54, .65, .8], d); }
+    if (g.helm && GEAR_COL[g.helm]) { const [c, d] = GEAR_COL[g.helm]; P([.27, .31, 1.13, .73, .74, 1.33], c); P([.26, .31, .9, .31, .74, 1.13], c); P([.69, .31, .9, .74, .74, 1.13], c); P([.27, .3, .9, .73, .35, 1.13], c); P([.27, .73, 1.11, .73, .77, 1.16], d); P([.46, .4, 1.33, .54, .66, 1.42], d); }
+    return out;
+}
+// gear: { helm, armor, glove, boot } = 防具の素材(なければ null)。かぶと(王冠もふくむ)を かぶっていれば 帽子は かくす
+function makeLook(o, gear) {
+    if (gear === true) gear = { helm: 'king' };
+    gear = gear || {};
+    const crown = gear.helm === 'king';
     let l = humanoid(o.body, SKIN, o.leg, EYE, o.arm || o.body).slice();
     if (o.hair) l = l.concat(HAIR[o.style || 'short'](o.hair));
     if (o.skirt) l.push([.25, .35, .28, .75, .65, .5, o.skirt]);
     if (o.cape) l.push([.24, .28, .3, .76, .34, 1.0, o.cape]);
     if (o.scarf) l.push([.27, .36, .78, .73, .65, .88, o.scarf]);
     if (o.belt) l.push([.28, .38, .5, .72, .62, .56, o.belt]);
-    if (o.hat && !crown) l = l.concat(typeof HATS[o.hat] === 'function' ? HATS[o.hat](o.hatc) : HATS[o.hat]);
+    if (o.hat && !gear.helm) l = l.concat(typeof HATS[o.hat] === 'function' ? HATS[o.hat](o.hatc) : HATS[o.hat]);
     if (crown) l = l.concat(CROWN);
+    l = l.concat(gearBoxes(gear));
     return withPose(l, 'h');
 }
 const LOOKS = [
@@ -570,7 +586,15 @@ const LOOK_KEY = 'tc2_look';
 function lookId() { try { const v = localStorage.getItem(LOOK_KEY); if (LOOKS.some(o => o.id === v)) return v; } catch (e) { } return 'b1'; }
 const curLook = () => LOOKS.find(o => o.id === lookId());
 // 画面に出す主人公(魔王の王冠をかぶっていれば 王冠つき)
-const heroLook = () => { const o = curLook(); return typeof hasCrown === 'function' && hasCrown() ? (o.kl || (o.kl = { id: o.id + '_k', n: o.n, box: makeLook(o, true) })) : o; };
+const heroLook = () => {
+    const o = curLook();
+    if (typeof equipped !== 'function' || !S) return o;
+    const g = {}; for (const k of ['helm', 'armor', 'glove', 'boot']) { const t = equipped(k); g[k] = t ? t.a : null; }
+    const sig = g.helm + '.' + g.armor + '.' + g.glove + '.' + g.boot;
+    if (sig === 'null.null.null.null') return o;
+    o.gl = o.gl || {};
+    return o.gl[sig] || (o.gl[sig] = { id: o.id + '_g' + sig, n: o.n, box: makeLook(o, g) });
+};
 const PLAYER_BOX = LOOKS[0].box;
 
 // 動物を飼う: 好きな食べ物と、ときどき落とす物

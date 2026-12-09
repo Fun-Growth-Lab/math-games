@@ -565,7 +565,7 @@ function drawMake() {
         const known = !st || Object.keys(r.need).some(k => S.got[k] || count(k) > 0);
         if (!known) return '<div class="rec off"><div class="ic" style="font-size:30px;color:#a89878">？</div><div class="tx"><div class="nm">？？？</div><div class="nd">まだ材料を見つけていない</div></div></div>';
         const ok = hasAll(r.need), desc = ITEM[r.out];
-        return '<div class="rec' + (ok ? '' : ' off') + '" id="rec-' + r.out + '"><div class="ic">' + iconHtml(r.out) + '</div><div class="tx"><div class="nm">' + desc.n + (r.n ? ' ×' + r.n : '') + ' <small class="own">持っている ' + count(r.out) + '</small>' + (desc.food ? ' <small>満腹+' + desc.food + '</small>' : '') + (desc.heal ? ' <small>HP+' + desc.heal + '</small>' : '') + '</div>' + (desc.desc ? '<div class="nd" style="color:#6a4c2c">' + desc.desc + '</div>' : '') + '<div class="nd">' + needHtml(r.need) + (r.t > 1 ? ' <span style="color:#6a4c2c">(' + r.t + 'ターン)</span>' : '') + '</div></div><button class="wbtn' + (ok ? ' go' : ' no') + ' mk" data-out="' + r.out + '" data-rec="' + RECIPES.indexOf(r) + '">つくる</button></div>';
+        return '<div class="rec' + (ok ? '' : ' off') + '" id="rec-' + r.out + '"><div class="ic">' + iconHtml(r.out) + '</div><div class="tx"><div class="nm">' + desc.n + (r.n ? ' ×' + r.n : '') + ' <small class="own">持っている ' + count(r.out) + '</small>' + (desc.food ? ' <small>満腹+' + desc.food + '</small>' : '') + (desc.heal ? ' <small>HP+' + desc.heal + '</small>' : '') + '</div>' + (desc.desc ? '<div class="nd" style="color:#6a4c2c">' + desc.desc + '</div>' : '') + '<div class="nd">' + needHtml(r.need) + (r.t > 1 ? ' <span style="color:#6a4c2c">(' + r.t + 'ターン)</span>' : '') + '</div></div><button class="wbtn' + (ok ? ' go' : ' no') + ' mk" data-out="' + r.out + '" data-rec="' + RECIPES.indexOf(r) + '">つくる</button>' + (ok && makeTimes(r) >= FAST_MAKE_MIN ? '<button class="wbtn blue mkf" data-rec="' + RECIPES.indexOf(r) + '">⏩高速</button>' : '') + '</div>';
     };
     // 作り直す前の スクロール位置(同じ場所のレシピ一覧なら そのまま残す)
     const old = $('pbody').querySelector('.list.mklist'), keep = old && old.dataset.st === st + ':' + cat ? old.scrollTop : 0;
@@ -573,9 +573,9 @@ function drawMake() {
     if (!st) h += '<div class="sec off" style="font-size:16px">作業台・かまどに ぶつかると、そこでつくれる物が出ます</div>';
     $('pbody').innerHTML = h + '</div>';
     if (keep) $('pbody').querySelector('.mklist').scrollTop = keep;
-    $('pbody').querySelectorAll('.mk').forEach(b => {
+    $('pbody').querySelectorAll('.mk, .mkf').forEach(b => {
         b.onclick = () => { if (makeHold.fired) { makeHold.fired = false; return; } makeOnce(+b.dataset.rec, st); };
-        b.onpointerdown = () => startMakeHold(+b.dataset.rec, st);
+        b.onpointerdown = () => startMakeHold(+b.dataset.rec, st, b.classList.contains('mkf'));
     });
 }
 // つくるボタン: 1回つくる。押しっぱなしなら 少し待ってから くり返す(ターンは ふつうに進む)
@@ -586,23 +586,28 @@ function panelToast(msg) {
     el.textContent = tr(msg); el.classList.add('show');
     clearTimeout(panelToast.t); panelToast.t = setTimeout(() => el.classList.remove('show'), 1600);
 }
-function makeOnce(idx, st) {
+function makeOnce(idx, st, noDraw) {
     const msg = craftRecipe(RECIPES[idx], st);
     if (msg) { SFX.play('error'); H.log(msg, 'warn'); panelToast(msg); }
+    if (noDraw && !msg) return true;   // 高速: まとめて作り、画面は最後に1回だけ描きなおす
     lastHot = ''; if (S.hp > 0) drawPanel();
     return !msg;
 }
 const makeHold = { timer: 0, fired: false };
+// 材料が 10回分以上あるときは「高速」ボタン(押しっぱなしで ふつうの5倍: 0.1秒ごとに 5回まとめて作る)
+const FAST_MAKE_MIN = 10, MAKE_MS = 100, FAST_MAKE_N = 5;
+const makeTimes = r => Math.min(...Object.keys(r.need).map(k => Math.floor(count(k) / r.need[k])));
 function stopMakeHold() { clearTimeout(makeHold.timer); makeHold.timer = 0; }
-function startMakeHold(idx, st) {
+function startMakeHold(idx, st, fast) {
     stopMakeHold(); makeHold.fired = false;
     const tick = () => {
         if ($('panel').classList.contains('hidden') || S.hp <= 0) return stopMakeHold();
         makeHold.fired = true;
-        if (!makeOnce(idx, st)) return stopMakeHold();
-        makeHold.timer = setTimeout(tick, 100);
+        const n = fast ? FAST_MAKE_N : 1;
+        for (let i = 0; i < n; i++) if (!makeOnce(idx, st, i < n - 1)) return stopMakeHold();
+        makeHold.timer = setTimeout(tick, MAKE_MS);
     };
-    makeHold.timer = setTimeout(tick, 300);
+    makeHold.timer = setTimeout(tick, fast ? 150 : 300);
 }
 ['pointerup', 'pointercancel', 'blur'].forEach(ev => addEventListener(ev, stopMakeHold));
 const mobIconCache = {};

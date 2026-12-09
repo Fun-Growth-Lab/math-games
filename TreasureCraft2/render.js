@@ -569,7 +569,7 @@ function actorSprite(key, box, face, flash, opt) {
 function walkBox(box, ph) {
     const s = ph === 1 ? .13 : -.13, out = box.map(b => b.slice());
     const shift = (i, v) => { out[i][1] += v; out[i][4] += v; };
-    if (box.pose === 'h') { shift(0, s); shift(1, -s); shift(3, -s * .7); shift(4, s * .7); }
+    if (box.pose === 'h') { shift(0, s); shift(1, -s); shift(3, -s * .7); shift(4, s * .7); const v = { 0: s, 1: -s, 3: -s * .7, 4: s * .7 }; box.forEach((b, i) => { if (i > 4 && b.l !== undefined) shift(i, v[b.l]); }); }
     else if (box.pose === 'q') { shift(0, s); shift(3, s); shift(1, -s); shift(2, -s); }
     return out;
 }
@@ -577,6 +577,33 @@ function poseSprite(key, box, face, flash, ph) {
     if (!ph || !box.pose) return actorSprite(key, box, face, flash);
     const k = key + '_w' + ph, id = k + '_' + face + (flash ? '_f' : '');
     return mobCache[id] || actorSprite(k, walkBox(box, ph), face, flash);
+}
+// 手に持つ道具: 行動したときだけ 現れて動く(剣・斧・つるはし・クワ=ふりおろす / スコップ=つき出す / 弓=かまえる / 釣り竿=釣りのあいだ)
+const TOOL_ANIM = { img: null, kind: '', t0: -1e9 }, toolImgCache = {};
+function toolImage(url) { let im = toolImgCache[url]; if (!im) { im = new Image(); im.src = url; toolImgCache[url] = im; } return im; }
+H.toolAnim = (t, kind) => { if (!t) return; TOOL_ANIM.img = toolImage(toolIconUrl(t)); TOOL_ANIM.kind = kind || 'swing'; TOOL_ANIM.t0 = performance.now(); VIEW.needDraw = true; };
+function drawHeldTool(now, behind) {
+    let img = null, kind = '', p = 0;
+    if (fishing) { img = toolImage(iconUrl('rod')); kind = 'rod'; }
+    else { const dt = now - TOOL_ANIM.t0, dur = TOOL_ANIM.kind === 'bow' ? 380 : 300; if (dt < dur && TOOL_ANIM.img) { img = TOOL_ANIM.img; kind = TOOL_ANIM.kind; p = dt / dur; VIEW.needDraw = true; } }
+    if (!img || !img.complete) return;
+    const c = toScreen(P.rx + .5, P.ry + .5, .62), f = toScreen(P.rx + .5 + S.face[0] * .5, P.ry + .5 + S.face[1] * .5, .62);
+    const vx = f[0] - c[0], vy = f[1] - c[1];
+    if ((vy < -2) !== behind) return;   // むこう向きのときは 体の うしろに描く
+    const flip = vx < -1 || (Math.abs(vx) <= 1 && vy < 0);
+    const e = 1 - Math.pow(1 - p, 3), sz = 44;
+    let ang = 0, push = 0, sc = 1;
+    if (kind === 'swing') ang = -1.25 + e * 2.1;             // 上から 前へ ふりおろす
+    else if (kind === 'dig') { ang = .55; push = Math.sin(p * Math.PI) * 10; }
+    else if (kind === 'bow') { ang = -.78; sc = 1 + Math.sin(p * Math.PI) * .12; }
+    else if (kind === 'rod') ang = -.35;
+    ctx.save();
+    ctx.translate(c[0] + vx * .55 + (flip ? -6 : 6) + vx * push / 30, c[1] + vy * .55 + 4 + vy * push / 30);
+    if (flip) ctx.scale(-1, 1);
+    ctx.rotate(ang); ctx.scale(sc, sc);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, -sz * .2, -sz * .8, sz, sz);   // 持つところ(左下)を 手に
+    ctx.restore();
 }
 const stepInfo = (o, x, y) => { const mv = Math.hypot(x - o.rx, y - o.ry); return mv > .02 ? { ph: 1 + ((x + y) & 1), hop: Math.sin(Math.min(mv, 1) * Math.PI) * .09 } : { ph: 0, hop: 0 }; };
 const BOSS_OPT = { size: 3, w: 400, h: 460, ox: 150, oy: 340 };
@@ -742,7 +769,9 @@ function render(now) {
                 ctx.beginPath(); ctx.ellipse(wl[0], wl[1] + 2, 22, 8, 0, 0, 7); ctx.stroke();
             } else {
                 if (S.ride) { const a = anchor(P.rx, P.ry); ctx.drawImage(CART_SPR.cv, Math.round(a[0] - CART_SPR.ox), Math.round(a[1] - CART_SPR.oy)); }
+                drawHeldTool(now, true);
                 drawActor(spr, P.rx, P.ry, P.ax, P.ay, w.hop + (S.ride ? .26 : 0));
+                drawHeldTool(now, false);
             }
         }
     }

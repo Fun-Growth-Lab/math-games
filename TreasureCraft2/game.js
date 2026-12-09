@@ -5,7 +5,7 @@ const AIR_MAX = 40;   // 息が続くターン数。泳ぎは歩きの半分の�
 const DAY_LEN = 960, DAY_LIGHT = 640, CROP_TIME = 1920, INV_SIZE = 64, HOT_SIZE = 8, STACK = 99, SAVE_KEY = 'tc2_save';
 const H = {
     log() { }, float() { }, chips() { }, shake() { }, sfx() { }, slash() { }, shot() { }, refresh() { }, banner() { }, floorFx() { },
-    achieve() { }, seen() { }, victory() { }, dead() { }, openCraft() { }, openChest() { }, openBed() { }, openTrade() { }, openTurn() { }, stopHold() { }, clearPath() { }, gain() { }, rideAuto() { }
+    achieve() { }, seen() { }, victory() { }, dead() { }, openCraft() { }, openChest() { }, openBed() { }, openTrade() { }, openTurn() { }, stopHold() { }, clearPath() { }, gain() { }, rideAuto() { }, toolAnim() { }
 };
 let S = null;
 // 回路モード: 自由に回路をつくるモード。おなか・HPがへらない、敵が出ない、回路の部品などが ∞。セーブは別
@@ -727,6 +727,7 @@ function playerAttack(m) {
     if (st.burn) dmg += 5;
     dmg += enchV(w, 'fire');
     H.slash(m.x, m.y, crit); if (crit) { H.sfx('crit'); H.shake(4); }
+    if (w) H.toolAnim(w, 'swing');
     wear(w, 1);
     lastAttack = 'melee'; attackTool = w;
     damageMob(m, dmg, crit);
@@ -1475,7 +1476,7 @@ function hitTile(x, y, t) {
     const key = exKey(S.f, x, y);
     S.dmg[key] = (S.dmg[key] || 0) + power; S.dmgT[key] = S.T;
     H.chips(x, y, chipColor(t)); H.sfx('tick');
-    if (tool) wear(tool, 1);
+    if (tool) { H.toolAnim(tool, tool.k === 'shovel' ? 'dig' : 'swing'); wear(tool, 1); }
     if (S.dmg[key] >= d.hp) { delete S.dmg[key]; breakTile(x, y, t, tool); }
     pruneDmg();
     endTurn(1);
@@ -1838,7 +1839,7 @@ function buildActions() {
     if (s.tool) {
         const tillOk = S.f === 0 && (t === T.GRASS || t === T.GRASS2 || t === T.FLOWER || t === T.DIRT) && !fm;
         if (s.tool.k === 'hoe') return out([{ l: 'たがやす', no: !tillOk, run: () => {
-            if (S.f === 0 && (t === T.GRASS || t === T.GRASS2 || t === T.FLOWER || t === T.DIRT) && !fm) { setT(S.f, x, y, T.FARM); wear(s.tool, 1); H.sfx('tick'); endTurn(1); return; }
+            if (S.f === 0 && (t === T.GRASS || t === T.GRASS2 || t === T.FLOWER || t === T.DIRT) && !fm) { setT(S.f, x, y, T.FARM); H.toolAnim(s.tool, 'swing'); wear(s.tool, 1); H.sfx('tick'); endTurn(1); return; }
             H.log('ここは たがやせないようだ', '');
         } }]);
         if (s.tool.k === 'bow') return out([{ l: 'うつ', run: () => fireBow(s.tool) }]);
@@ -1908,6 +1909,7 @@ function fireBow(bow) {
     const arrow = count('arrow_fe') > 0 ? 'arrow_fe' : 'arrow';
     if (count(arrow) < 1) { H.sfx('error'); H.log('矢がない', 'warn'); return; }
     const st = toolStats(bow), dx = S.face[0], dy = S.face[1];
+    H.toolAnim(bow, 'bow');
     let x = S.x, y = S.y, hit = null;
     for (let i = 1; i <= st.range; i++) {
         const nx = S.x + dx * i, ny = S.y + dy * i;
