@@ -530,6 +530,7 @@ function groundSprite(t, f, x, y) {
 const underCache = new Map();
 function underSprite(f, x, y) {
     { const u = S && S.under && S.under[exKey(f, x, y)]; if (u !== undefined) { const g = groundSprite(u, f, x, y); if (g) return g; } }   // 置いた物の下の床
+    { const e = S && S.ex && S.ex[exKey(f, x, y)]; if (e && e.items && e.base !== undefined && e.base !== T.GRAVE && getT(f, x, y) === T.GRAVE) { const g = groundSprite(e.base, f, x, y); if (g) return g; } }   // 落とした荷物の下は 置いたときの床
     const k = f * 1000000 + y * 1000 + x;
     let t = underCache.get(k);
     if (t === undefined) {

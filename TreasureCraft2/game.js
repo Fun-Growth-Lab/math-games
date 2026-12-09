@@ -318,7 +318,7 @@ function dropPile(x, y, items, kind) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
         const nx = x + dx, ny = y + dy, t = getT(S.f, nx, ny);
         if (t === T.GRAVE && S.ex[exKey(S.f, nx, ny)]) { if (r <= 2) crowd++; if (r < nd) { nd = r; near = [nx, ny]; } }
-        else if (!spot && (TILE[t].ground || (!death && TILE[t].belt)) && t !== T.RAIL && !(nx === S.x && ny === S.y) && !mobAt(nx, ny)) spot = [nx, ny];
+        else if (!spot && (pileOk(t) || (!death && TILE[t].belt)) && !(nx === S.x && ny === S.y) && !mobAt(nx, ny)) spot = [nx, ny];
     }
     if (near && (crowd >= 6 || !spot)) {
         const e = S.ex[exKey(S.f, near[0], near[1])];
@@ -793,11 +793,13 @@ function addToBelt(x, y, items) {
     e.items = mergeInto(e.items || [], items); Object.assign(e, { t: S.T, f: S.f, x, y, drop: 1 });
 }
 // 荷物を (x,y) へ。動く床なら床にのせ、荷物があれば まとめ、地面なら 新しい荷物にする。置けたら true
+// 荷物を置ける床: 地面と 置いた床(木の床・石畳・カーペットなど)。畑と線路は のぞく
+const pileOk = t => (TILE[t].ground || (TILE[t].floorlike && t !== T.FARM)) && t !== T.RAIL;
 function putPileAt(x, y, items) {
     const t = getT(S.f, x, y), k = exKey(S.f, x, y);
     if (TILE[t].belt) { addToBelt(x, y, items); return true; }
     if (t === T.GRAVE && S.ex[k] && S.ex[k].items) { mergeInto(S.ex[k].items, items); S.ex[k].t = S.T; return true; }
-    if (!TILE[t].ground || t === T.RAIL || mobAt(x, y)) return false;
+    if (!pileOk(t) || mobAt(x, y)) return false;
     setT(S.f, x, y, T.GRAVE); S.ex[k] = { base: t, items, t: S.T, f: S.f, x, y, drop: 1 };
     return true;
 }
