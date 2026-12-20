@@ -87,7 +87,7 @@ const I18N_DICT=[
 ['貫通','かんつう','Pierce'],['攻撃するとき、相手の防御を{n}無視する','こうげきする とき、あいての ぼうぎょを {n} へらして かんがえる',"When attacking, ignore {n} of the foe's Defense"],
 ['逆境','ぎゃっきょう','Comeback'],['HPが半分以下の間、攻撃+{n}','HPが はんぶん いかの あいだ、こうげき+{n}','At half HP or less: Attack +{n}'],
 ['背水','はいすい','Last Stand'],['HPが半分以下の間、攻撃+{n}、防御+{d}','HPが はんぶん いかの あいだ、こうげき+{n}、ぼうぎょ+{d}','At half HP or less: Attack +{n}, Defense +{d}'],
-['捨て身','すてみ','Reckless'],['HPが半分以下の間、攻撃+{n}。攻撃するとき相手の防御をすべて無視する','HPが はんぶん いかの あいだ、こうげき+{n}。あいての ぼうぎょは ぜんぶ きかない','At half HP or less: Attack +{n}, and attacks ignore all Defense'],
+['捨て身','すてみ','Reckless'],['攻撃+{n}。攻撃したあと、このユニットも{d}ダメージを受ける（HP1は残る）','こうげき+{n}。こうげきの あと、このユニットも {d} ダメージ（HP1は のこる）','Attack +{n}. After attacking, this unit takes {d} damage (stays at 1 HP or more)'],
 ['渇き','かわき','Thirst'],['HPが半分以下の間、攻撃で与えたダメージの分、HPを回復する','HPが はんぶん いかの あいだ、あたえた ダメージの ぶん、HPが かいふくする','At half HP or less: heal by the damage this deals'],
 ['声援','せいえん','Cheer'],['HPが半分以下でベンチにいる間、味方のバトルのユニットの攻撃+{n}','HPが はんぶん いかで ベンチに いる あいだ、バトルの なかまの こうげき+{n}','On the Bench at half HP or less: your Battle unit gets Attack +{n}'],
 ['遺志','いし','Legacy'],['倒されたとき、ベンチの味方すべての攻撃+{n}','たおされた とき、ベンチの なかま みんなの こうげき+{n}',"When KO'd: all your Bench units get Attack +{n}"],
@@ -138,7 +138,7 @@ const I18N_DICT=[
 ['ベンチと入れ替え','ベンチと いれかえ','Swap with the Bench'],['ベンチの仲間と、<em>いつでも</em>入れ替えられる。','ベンチの なかまと、<em>いつでも</em> いれかえられる。','Swap with a Bench unit <em>at any time</em> on your turn.'],
 ['武器とアイテム','ぶきと アイテム','Weapons and items'],['<em>武器</em>はユニットにつけて強くする。<em>アイテム</em>は使うと効果が出る。','<em>ぶき</em>は ユニットに つけて つよくする。<em>アイテム</em>は つかうと いいことが おきる。','Equip <em>weapons</em> to make units stronger. Use <em>items</em> for special effects.'],
 ['毒・石化・麻痺','どく・いし・しびれ','Poison, Petrify, Numb'],['<em>毒</em>は毎ターンその数だけダメージ。<em>石化</em>は防御、<em>麻痺</em>は攻撃が、その数だけ下がる。','<em>どく</em>は まいターン その かずだけ ダメージ。<em>いし</em>は ぼうぎょ、<em>しびれ</em>は こうげきが、その かずだけ さがる。','<em>Poison</em> deals that much damage each turn. <em>Petrify</em> lowers Defense and <em>Numb</em> lowers Attack by that much.'],
-['勝ってデッキを強くする','かって デッキを つよくする','Win and build your deck'],['勝つと<em>カードパック</em>と<em>ジェム</em>。残ったコイン1枚で、ジェム +1（10まで）。ボスをたおせばクリア！ <em>3回</em>負けるとゲームオーバー。','かつと <em>カードパック</em>と <em>ジェム</em>。のこった コイン 1まいで、ジェム +1（10まで）。ボスを たおせば クリア！ <em>3かい</em> まけると ゲームオーバー。',"Win <em>card packs</em> and <em>gems</em>. Each leftover coin gives +1 gem (up to 10). Beat the boss to clear! Lose <em>3 times</em> and it's game over."],
+['勝ってデッキを強くする','かって デッキを つよくする','Win and build your deck'],['勝つと<em>カードパック</em>と<em>ジェム</em>。残ったコイン1枚で、ジェム +1（10まで）。ボスをたおせばクリア！ <em>3回</em>負けるとゲームオーバー。デッキに同じカードは<em>3枚</em>まで。','かつと <em>カードパック</em>と <em>ジェム</em>。のこった コイン 1まいで、ジェム +1（10まで）。ボスを たおせば クリア！ <em>3かい</em> まけると ゲームオーバー。デッキに おなじ カードは <em>3まい</em>まで。',"Win <em>card packs</em> and <em>gems</em>. Each leftover coin gives +1 gem (up to 10). Beat the boss to clear! Lose <em>3 times</em> and it's game over. Up to <em>3 copies</em> of a card per deck."],
 // ---- チュートリアル
 ['ヴィオラ',null,'Viola'],['光っているところを さわってみてくださいね','ひかっている ところを さわってみてくださいね','Please try touching the glowing spot.'],
 ['はじめまして。ヴィオラと申します。\n今日は「アビスラビリンス」から出張で、\nこのゲームのご案内にまいりました。','はじめまして。ヴィオラです。\nきょうは「アビスラビリンス」から きました。\nこの ゲームの あそびかたを おしえますね。','Nice to meet you. I am Viola.\nI came from "Abyss Labyrinth" today\nto show you how this game works.'],

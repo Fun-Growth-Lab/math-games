@@ -1646,7 +1646,7 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 <script src="../fgl-name.js?v=20261104a"></script>
 <script src="../fgl-bgm.js?v=20261123a"></script>
 <script src="../tutorial-engine.js?v=20261204a"></script>
-<script src="i18n-dict.js?v=20261220a"></script>
+<script src="i18n-dict.js?v=20261220c"></script>
 <script src="i18n.js?v=20261220a"></script>
 <script>
 'use strict';
@@ -1755,7 +1755,7 @@ const SK={
   kantsu: {nm:'貫通',ch:'貫',g:'b',col:'#c2410c',tx:'攻撃するとき、相手の防御を{n}無視する',v:5},
   gyakkyo:{nm:'逆境',ch:'逆',g:'b',col:'#dc2626',tx:'HPが半分以下の間、攻撃+{n}',v:6},
   haisui: {nm:'背水',ch:'背',g:'b',col:'#047857',tx:'HPが半分以下の間、攻撃+{n}、防御+{d}',v:6},
-  sutemi: {nm:'捨て身',ch:'捨',g:'b',col:'#9a3412',tx:'HPが半分以下の間、攻撃+{n}。攻撃するとき相手の防御をすべて無視する',v:6},
+  sutemi: {nm:'捨て身',ch:'捨',g:'b',col:'#9a3412',tx:'攻撃+{n}。攻撃したあと、このユニットも{d}ダメージを受ける（HP1は残る）',v:6},
   kawaki: {nm:'渇き',ch:'渇',g:'b',col:'#881337',tx:'HPが半分以下の間、攻撃で与えたダメージの分、HPを回復する',v:6},
   seien:  {nm:'声援',ch:'声',g:'s',col:'#0e6ba8',tx:'HPが半分以下でベンチにいる間、味方のバトルのユニットの攻撃+{n}',v:6},
   isi:    {nm:'遺志',ch:'遺',g:'s',col:'#0369a1',tx:'倒されたとき、ベンチの味方すべての攻撃+{n}',v:5},
@@ -1787,14 +1787,14 @@ const skPool=a=>{const out=[],seen=new Set();for(const id of a){if(STACK.has(id)
 const stoned=c=>!!(c&&c.stone>0);
 const SK_IDS=Object.keys(SK);
 // スキルの数値：[決まった数, そのユニットのRANK1つにつき]。2026-12-19 1種ずつの自動対戦で決めた（防御は攻撃の半分）
-const SKV={teppeki:[0,1],kantsu:[0,1],gyakkyo:[0,2],haisui:[0,2],haisuiD:[0,1],seien:[0,4],sutemi:[0,2],isi:[0,5],psnA:[0,1],petA:[0,2],parA:[0,2],tousi:[0,1],saisei:[0,3],gekoku:[4,0],taiki:[0,1],hangeki:[0,1],todome:[0,3],sensei:[0,1],ouen:[0,2],syugo:[0,1],iyashi:[0,3],gourei:[0,4],
+const SKV={teppeki:[0,1],kantsu:[0,1],gyakkyo:[0,2],haisui:[0,2],haisuiD:[0,1],seien:[0,4],sutemi:[0,2],sutemiD:[0,3],isi:[0,5],psnA:[0,1],petA:[0,2],parA:[0,2],tousi:[0,1],saisei:[0,3],gekoku:[4,0],taiki:[0,1],hangeki:[0,1],todome:[0,3],sensei:[0,1],ouen:[0,2],syugo:[0,1],iyashi:[0,3],gourei:[0,4],
   keisyo:[0,1],syonin:[2,0],curse:[0,2],hunt:[0,2],mage:[0,1],dragon:[0,1]};
 const skv=(c,id)=>SKV[id][0]+SKV[id][1]*c.rank;
 // 説明文の {n} に、そのユニットのRANKで計算した数を入れる（ユニットが決まっていないときは式だけ）
 function skTx(id,c){
   const t=tr((SK[id]||SPECIAL[id]).tx);if(!SKV[id])return t;
   const num=k=>{const v=SKV[k],f=v[1]?'RANK'+(v[1]>1?'×'+v[1]:''):'';return !f?v[0]:c?(LANG==='en'?`${skv(c,k)} (${f})`:`${skv(c,k)}（${f}）`):f;};
-  return trOut(t.replace('{n}',()=>num(id)).replace('{d}',()=>num(id+'D'))); // {d}＝防御の分（背水）
+  return trOut(t.replace('{n}',()=>num(id)).replace('{d}',()=>num(id+'D'))); // {d}＝2つめの数（背水の防御・捨て身で受けるダメージ）
 }
 // この攻撃でつく状態の数（武器＋スキル）
 const inflict=(c,k)=>((c.wp&&c.wp.fx[k])||0)+(c.sk.includes(k+'A')?skv(c,k+'A'):0)+(uqOf(c)==='curse'?skv(c,'curse'):0);
@@ -1855,7 +1855,7 @@ const MY_ITEMS=['ひらめき','いれかえの風'];
 function makeDeck(fixed,me){
   // 最初のデッキ（14枚）：ユニット10（RANKの枚数は DECK_PAT からくじ）、装備2（RANK制限なしの5種からくじ）、アイテム2。ユニットはスキルなし（ショップ・パックのユニットは1〜2つ）
   const comp=(fixed?DECK_PAT[0]:pick(DECK_PAT)).map((n,i)=>[i+1,n]),ts=Object.keys(TYPES),d=[];
-  for(const[r,n]of comp)for(let i=0;i<n;i++)d.push(makeUnit(fixed?ts[(i+r)%ts.length]:pick(ts),r,[]));   // タイプもくじ
+  for(const[r,n]of comp)for(let i=0;i<n;i++)d.push(makeUnit(fixed?ts[(i+r)%ts.length]:pick(ts.filter(t=>d.filter(c=>c.type===t&&c.rank===r).length<SAME_MAX)),r,[]));   // タイプもくじ（同じカードは3枚まで）
   (fixed?['ショートソード','バックラー'].map(n=>WEAPONS.find(w=>w.nm===n)):shuffle(WEAPONS.filter(w=>!w.minR)).slice(0,2)).forEach(w=>d.push(makeItem('weapon',w)));
   (fixed?['やくそう','ひらめき'].map(n=>ITEMS.find(x=>x.nm===n)):me?shuffle(ITEMS.filter(x=>!MY_ITEMS.includes(x.nm))).slice(0,1):shuffle([...ITEMS]).slice(0,2)).forEach(it=>d.push(makeItem('item',it)));
   if(me)for(const n of MY_ITEMS)if(!d.some(c=>c.nm===n))d.push(makeItem('item',ITEMS.find(x=>x.nm===n)));
@@ -1882,7 +1882,7 @@ function st(p,c,k){
     if(has(c,'taiki')&&c.rank>=4)v+=skv(c,'taiki');
     if(has(c,'gekoku')&&c.rank<=3)v+=skv(c,'gekoku');
     if(has(c,'sensei')&&c.enter===G.turn)v+=skv(c,'sensei');
-    if(has(c,'sutemi')&&isHalf(c))v+=skv(c,'sutemi');
+    if(has(c,'sutemi'))v+=skv(c,'sutemi');
     if(has(c,'gyakkyo')&&isHalf(c))v+=skv(c,'gyakkyo');
     if(has(c,'todome')&&inB){const D=opp(p).z.b;if(alive(D)&&D.hp*2<=D.maxHp)v+=skv(c,'todome');}
   }
@@ -1901,7 +1901,7 @@ function st(p,c,k){
 }
 
 // 攻撃 A を受けるときの防御（貫通の分だけ無視する）
-const defVs=(o,D,A)=>has(A,'sutemi')&&isHalf(A)?0:Math.max(0,st(o,D,'def')-(has(A,'kantsu')?skv(A,'kantsu'):0));
+const defVs=(o,D,A)=>Math.max(0,st(o,D,'def')-(has(A,'kantsu')?skv(A,'kantsu'):0));
 function log(t,cls){G.log.unshift({t,cls});if(G.log.length>150)G.log.pop();}
 function draw(p){
   if(!p.deck.length&&p.discard.length){p.deck=shuffle(p.discard);p.discard=[];log(`${p.name}：捨て札を山にもどした`);}
@@ -1937,7 +1937,18 @@ let RUN=null;
 const DECK_MIN=10,DECK_MAX=Infinity,PACK_N=3,RANK_MAX=10,RARE_P=.3,MERGE_MIN=2;
 const deckN=()=>RUN.col.filter(c=>c.inDeck).length;
 // 新しいカード：デッキが上限ならはずしたまま入れる
-function addCol(c){c.inDeck=deckN()<DECK_MAX;c.isNew=true;RUN.col.push(c);}
+// 同じ名前のカードは、デッキに3枚まで（スキルがちがっても同じカード）。持つだけなら何枚でもよい
+const SAME_MAX=3,sameKey=c=>isUnit(c)?unitFace(c):c.nm;
+const sameFull=c=>RUN.col.filter(x=>x!==c&&x.inDeck&&sameKey(x)===sameKey(c)).length>=SAME_MAX;
+// デッキに入れられる枚数の上限（4枚目からは数えない）
+function deckable(col){const m={};for(const c of col)m[sameKey(c)]=(m[sameKey(c)]||0)+1;return Object.values(m).reduce((a,n)=>a+Math.min(n,SAME_MAX),0);}
+const canSell=c=>deckable(RUN.col.filter(x=>x!==c))>=DECK_MIN;
+// 4枚以上入っているとき、多い分をはずす（スキルの多いカードを残す）
+function trimSame(col){
+  const m={};for(const c of col)if(c.inDeck)(m[sameKey(c)]=m[sameKey(c)]||[]).push(c);
+  for(const a of Object.values(m))if(a.length>SAME_MAX)a.sort((x,y)=>(y.perm||[]).length-(x.perm||[]).length).slice(SAME_MAX).forEach(c=>c.inDeck=false);
+}
+function addCol(c){c.inDeck=deckN()<DECK_MAX&&!sameFull(c);c.isNew=true;RUN.col.push(c);}
 // RUN の種類（行）と難易度＝ステージ数（列）。アリスメティカと同じ表で選ぶ
 // RUN＝系統ごと。最後のボスはその系統の「顔のユニット」（3ステージ→R6・6→R8・9→R10）を山札の組み方だけで出しやすくしてある（ずるなし）
 const RUNS=[
@@ -2000,7 +2011,8 @@ const foeHp=st=>bossAt(st)?bossAt(st).hp:HERO_HP+(RUN&&RUN.endless?4*Math.max(0,
 // ボスの山札の組み方（テストプレイで決めた値）。face＝顔のユニットのまい数、pack＝ふつうのパックのまい数、mat＝合体の材料にするユニットのRANK
 // 2026-12-17 テストプレイ（プレイヤー役CPU 100戦ずつ）で決めた：パックは入れず、R1〜4の材料10まい＋顔のユニット。顔が出た割合 R6 81%・R8 51%・R10 34%
 const BOSS_CORE=[1,1,2,2,2,3,3,3,4,4];
-let BOSS_CFG={6:{face:4,pack:0,mat:[],core:BOSS_CORE},8:{face:4,pack:0,mat:[],core:BOSS_CORE},10:{face:3,pack:0,mat:[],core:BOSS_CORE}};
+// 2026-12-20 同じカードは3枚までにしたので、顔を4→3まい。RANK6のボスは材料のR1を1まい減らすと、勝率が前と同じ（79→77%）。RANK8はそのまま（83→86%）
+let BOSS_CFG={6:{face:3,pack:0,mat:[],core:BOSS_CORE.slice(1)},8:{face:3,pack:0,mat:[],core:BOSS_CORE},10:{face:3,pack:0,mat:[],core:BOSS_CORE}};
 function bossDeck(stage,type,fr){
   const g=BOSS_CFG[fr],ts=Object.keys(TYPES);
   // core があれば山札の土台をそのRANKのユニットで作る（タイプはまぜる・スキルは1つ）＋武器1まいと命の天秤。なければ最初のデッキ
@@ -2085,7 +2097,7 @@ function saveGame(g){
 // なくしたスキルは近い働きのものに置きかえる（セーブを読むとき）。JSON.parse の第2引数に渡す
 const OLD_SK={ougon:'syonin',ikenie:'keisyo',kizuna:'gekoku'};
 const fixSk=(k,v)=>(k==='perm'||k==='sk')&&Array.isArray(v)&&v.some(x=>OLD_SK[x])?v.map(x=>OLD_SK[x]||x).filter((x,i,a)=>STACK.has(x)||a.indexOf(x)===i):v;
-function loadSave(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null',fixSk);return d&&d.v===1&&d.RUN?fixSave(d):null;}catch(e){return null;}}
+function loadSave(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null',fixSk);if(!(d&&d.v===1&&d.RUN))return null;const x=fixSave(d);if(x&&x.RUN&&x.RUN.col)trimSame(x.RUN.col);return x;}catch(e){return null;}}
 // 前の版のセーブ：なくなったカード（場・といしなど）を取りのぞき、アイテムと武器の数値を今のものにする
 function fixCards(cs){
   return(cs||[]).filter(c=>isUnit(c)||c.eff==='book'||cardDef(c)).map(refresh);
@@ -2451,6 +2463,10 @@ async function attack(p){
     floatText(slotEl(pi,'b'),'-'+d,'phys');log(`${o.name}：${SK.hangeki.nm} ${d}`);
     if(!alive(A)&&!reviveCheck(p,A))await onKill(o,D,p,A);
   }
+  if(has(A,'sutemi')&&alive(A)&&o.hp>0){   // 捨て身：攻撃のあと自分も傷つく（HP1は残る）
+    const d=Math.min(A.hp-1,skv(A,'sutemiD'));
+    if(d>0){await sleep(350);A.hp-=d;render();floatText(slotEl(pi,'b'),'-'+d,'phys');log(`${p.name}：${SK.sutemi.nm} ${d}`);}
+  }
   await sleep(550);render();
   if(o.hp<=0)gameOver(p);
 }
@@ -2541,6 +2557,7 @@ function openEndless(edit){
   const col=[...makeDeck(true,true),...mine],off=new Set(endOff());
   col.forEach((c,i)=>c.inDeck=!off.has(i));
   if(col.filter(c=>c.inDeck).length<DECK_MIN)col.forEach(c=>c.inDeck=true);
+  trimSame(col);
   RUN={stage:1,run:'endless',endless:true,len:0,col,books:[]};if(edit===true)RUN.edit=true;
   showPrep();
 }
@@ -2769,11 +2786,10 @@ function renderPrep(){
   if(RUN.stage===1&&PREP.tab==='shop')PREP.tab='deck';box.classList.toggle('noshop',RUN.stage===1);box.classList.toggle('t-shop',PREP.tab==='shop');box.classList.toggle('selling',PREP.sell);
   document.getElementById('btnSell').classList.toggle('on',PREP.sell);
   if(PREP.tab==='shop')renderShop();
-  const canSell=RUN.col.length>DECK_MIN;
   box.querySelector('.pcol').innerHTML=Object.keys(KORD).map(k=>{
     const cs=list.filter(c=>c.kind===k);if(!cs.length)return'';
     return `<div class="pgrp"><div class="pgh"><b>${KNAME[k]}</b><span>${cs.filter(c=>c.inDeck).length}<small>/${cs.length}</small></span></div><div class="pgc">`
-      +cs.map(c=>`<div class="pc${c.inDeck?'':' out'}">${cardHTML(c,{cost:c.kind!=='unit',extra:(c.inDeck?'':'out')+(bk&&isUnit(c)&&!has(c,bk)?' bt':''),attrs:`data-cid="${c.id}"`})}${gradeTag(c)}${c.isNew?`<i class="newb ${c.kind==='unit'?'nr':'nl'}">NEW!!</i>`:''}${c.inDeck||PREP.sell?'':'<i class="oxb">はずす</i>'}${PREP.sell?`<i class="sellp${canSell?'':' ng'}"><i class="gm"></i>${sellPrice(c)}</i>`:''}</div>`).join('')+'</div></div>';
+      +cs.map(c=>`<div class="pc${c.inDeck?'':' out'}">${cardHTML(c,{cost:c.kind!=='unit',extra:(c.inDeck?'':'out')+(bk&&isUnit(c)&&!has(c,bk)?' bt':''),attrs:`data-cid="${c.id}"`})}${gradeTag(c)}${c.isNew?`<i class="newb ${c.kind==='unit'?'nr':'nl'}">NEW!!</i>`:''}${c.inDeck||PREP.sell?'':'<i class="oxb">はずす</i>'}${PREP.sell?`<i class="sellp${canSell(c)?'':' ng'}"><i class="gm"></i>${sellPrice(c)}</i>`:''}</div>`).join('')+'</div></div>';
   }).join('');
   box.querySelector('.pfoot').classList.toggle('nob',!RUN.books.length);
   box.querySelector('.pbooks').innerHTML=RUN.books.map((id,i)=>bookHTML(id,i).replace('class="book','class="book'+(PREP.book===i?' on':''))).join('');
@@ -2794,7 +2810,7 @@ document.querySelector('#prep .pcol').onclick=e=>{
   const el=e.target.closest('.card');if(!el||lpShown)return;
   const c=RUN.col.find(x=>x.id===+el.dataset.cid);if(!c)return;
   if(PREP.sell){
-    if(RUN.col.length<=DECK_MIN)return;
+    if(!canSell(c))return;
     RUN.gems=(RUN.gems||0)+sellPrice(c);RUN.col.splice(RUN.col.indexOf(c),1);SFX.play('coin');saveGame(null);renderPrep();return;
   }
   if(PREP.book!=null){
@@ -2804,7 +2820,7 @@ document.querySelector('#prep .pcol').onclick=e=>{
     if(c.perm.length>2)openSkillPick(c,[...c.perm],()=>{c.perm=[...c.sk];renderPrep();},null);
     renderPrep();return;
   }
-  if(!c.inDeck&&deckN()>=DECK_MAX){el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');return;}
+  if(!c.inDeck&&(deckN()>=DECK_MAX||sameFull(c))){el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');return;}
   c.inDeck=!c.inDeck;endSaveOff();renderPrep();
 };function endTurn(){
   if(G.over)return;
@@ -3332,7 +3348,7 @@ function howRows(t){
   ],[
     ['#94a3b8',g('ショートソード')+g('バックラー')+op('／')+g('やくそう')+g('ひのたま'),'武器とアイテム','<em>武器</em>はユニットにつけて強くする。<em>アイテム</em>は使うと効果が出る。'],
     ['#a855f7',tl(3,'毒',STS.psn.col)+tl(3,'石化','#78716c')+tl(3,'麻痺','#b8860b'),'毒・石化・麻痺','<em>毒</em>は毎ターンその数だけダメージ。<em>石化</em>は防御、<em>麻痺</em>は攻撃が、その数だけ下がる。'],
-    ['#e6c46a',`<div class="pack pkA" style="--k:#e6c46a">${P}</div>`+op('▶')+g('ロングソード')+op('▶')+u(...HOW_BOSS,'up'),'勝ってデッキを強くする','勝つと<em>カードパック</em>と<em>ジェム</em>。残ったコイン1枚で、ジェム +1（10まで）。ボスをたおせばクリア！ <em>3回</em>負けるとゲームオーバー。'],
+    ['#e6c46a',`<div class="pack pkA" style="--k:#e6c46a">${P}</div>`+op('▶')+g('ロングソード')+op('▶')+u(...HOW_BOSS,'up'),'勝ってデッキを強くする','勝つと<em>カードパック</em>と<em>ジェム</em>。残ったコイン1枚で、ジェム +1（10まで）。ボスをたおせばクリア！ <em>3回</em>負けるとゲームオーバー。デッキに同じカードは<em>3枚</em>まで。'],
   ]][t];
 }
 const HOW_BOSS=['atk',10];
