@@ -1989,7 +1989,8 @@ function cpuDeck(stage){
   return shuffle(foeDeck(stage));
 }
 // ===== ショップ（ジェム：勝つ・カードを売ると増える。バトル中のコインとは別） =====
-const winGems=stage=>20+5*stage;
+const COIN_GEM_MAX=10; // 勝ったとき残っていたコイン：1枚につきジェム1、ここまで（長引かせてためるのを防ぐ）
+const winGems=(stage,coins=0)=>20+5*stage+Math.min(COIN_GEM_MAX,Math.max(0,coins));
 function cardPrice(c){
   if(isUnit(c))return Math.round((8+3*c.rank+c.rank*c.rank/2)*(c.sp?2:1)*(c.rare?1.5:1));   // R1=12 R5=36 R10=88、スキル2つ×1.5、特別×2
   if(c.kind==='weapon')return 8+4*c.cost+(c.only?6:0);
@@ -2590,7 +2591,7 @@ function openClearPick(done){
 function showReward(){
   if(RUN.endless){endlessNext();return;}
   if(RUN.stage>=lastStage()){runClear();return;}
-  const pack=Array.from({length:PACK_N},()=>packCard(RUN.stage+1)),gem=winGems(RUN.stage);
+  const pack=Array.from({length:PACK_N},()=>packCard(RUN.stage+1)),gem=winGems(RUN.stage,G.p[0].coins);
   pack.forEach(addCol);RUN.stage++;RUN.gems=(RUN.gems||0)+gem;RUN.shop=makeShop(RUN.stage);
   saveGame(null);
   openPack(pack,{title:'勝利！',sub:`ステージ ${RUN.stage-1} クリア`,gem,next:'つぎへ',onNext:showPrep});
@@ -3289,7 +3290,7 @@ function howRows(t){
   ],[
     ['#94a3b8',g('ショートソード')+g('バックラー')+op('／')+g('やくそう')+g('ひのたま'),'武器とアイテム','<em>武器</em>はユニットにつけて強くする。<em>アイテム</em>は使うと効果が出る。'],
     ['#a855f7',tl(3,'毒',STS.psn.col)+tl(3,'石化','#78716c')+tl(3,'麻痺','#b8860b'),'毒・石化・麻痺','<em>毒</em>は毎ターンその数だけダメージ。<em>石化</em>は防御、<em>麻痺</em>は攻撃が、その数だけ下がる。'],
-    ['#e6c46a',`<div class="pack pkA" style="--k:#e6c46a">${P}</div>`+op('▶')+g('ロングソード')+op('▶')+u(...HOW_BOSS,'up'),'勝ってデッキを強くする','勝つと<em>カードパック</em>。ボスをたおせばクリア！ <em>3回</em>負けるとゲームオーバー。'],
+    ['#e6c46a',`<div class="pack pkA" style="--k:#e6c46a">${P}</div>`+op('▶')+g('ロングソード')+op('▶')+u(...HOW_BOSS,'up'),'勝ってデッキを強くする','勝つと<em>カードパック</em>と<em>ジェム</em>。残ったコイン1枚で、ジェム +1（10まで）。ボスをたおせばクリア！ <em>3回</em>負けるとゲームオーバー。'],
   ]][t];
 }
 const HOW_BOSS=['atk',10];
@@ -4023,10 +4024,11 @@ function startTutorial(){
     ...hit('grin','さあ、とどめの「攻撃」です！'),
     run(async()=>{op.hp=0;G.over=true;render();await sleep(500);}),
     say('smile','勝ちました！　お見事です！',{target:null,pos:'middle',overview:true}),
-    run(()=>{T.hide();RUN.stage=2;RUN.gems=winGems(1);prize.forEach(addCol);openPack(prize,{title:'勝利！',sub:'ステージ 1 クリア',gem:winGems(1),next:'つぎへ',onNext:showPrep});}),
+    run(()=>{T.hide();RUN.stage=2;RUN.gems=winGems(1,me.coins);prize.forEach(addCol);openPack(prize,{title:'勝利！',sub:'ステージ 1 クリア',gem:winGems(1,me.coins),next:'つぎへ',onNext:showPrep});}),
     act('grin','勝つと、カードパックがもらえます。\nタップして、ひらいてみましょう！',()=>el('pack').classList.contains('open'),{target:'#pack',pos:'side',only:{from:'#pack'}}),
     run(async()=>{T.hide();if(!el('pack').classList.contains('open'))el('pack').onclick();await T.wait(()=>!el('btnPrep').classList.contains('hidden'),6000);await sleep(300);}),
     say('surprise','まあ、すてきなカードばかり！\nこの3枚は、あなたのものです。',{target:'#reward .rp',pos:'top'}),
+    say('grin','お買い物に使う「ジェム」も、もらえました。\n残ったコイン1枚につき、ジェムが1つふえますよ。\nふえるのは、10こまでです。',{target:'#reward .rgem',pos:'bottom'}),
     act('smile','「つぎへ」を押してください。',()=>!el('prep').classList.contains('hidden'),{target:'#btnPrep',pos:'top',only:{from:'#btnPrep'}}),
     run(()=>{if(el('prep').classList.contains('hidden'))showPrep();}),
     say('normal','ここは「拠点」です。\n手に入れたカードで、デッキを強くできますよ。',{target:null,pos:'middle',overview:true}),
