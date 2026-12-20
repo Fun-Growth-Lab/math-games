@@ -1672,7 +1672,7 @@ const SK={
   taiki:  {nm:'大器',ch:'器',g:'b',col:'#9f1239',tx:'RANK4以上の間、攻撃+{n}',v:5},
   hangeki:{nm:'反撃',ch:'反',g:'b',col:'#ea580c',tx:'バトルで攻撃されると、攻撃してきたユニットに{n}ダメージ（防御は無視する）',v:6},
   kyusyu: {nm:'吸収',ch:'吸',g:'b',col:'#b45309',tx:'攻撃で与えたダメージの半分、HPを回復する',v:7},
-  fukutsu:{nm:'不屈',ch:'屈',g:'b',col:'#4d7c0f',tx:'攻撃でHPが0になるとき、1度だけHP1で耐える（あふれたダメージは自分が受ける）',v:4},
+  fukutsu:{nm:'不屈',ch:'屈',g:'b',col:'#4d7c0f',tx:'HPが満タンのとき、攻撃で倒されずHP1で耐える（あふれたダメージは自分が受ける）',v:4},
   todome: {nm:'とどめ',ch:'刃',g:'b',col:'#be185d',tx:'バトルの相手のHPが半分以下のとき、攻撃+{n}',v:6},
   sensei: {nm:'先制',ch:'先',g:'b',col:'#f43f5e',tx:'召喚したターンだけ、攻撃+{n}',v:7},
   ouen:   {nm:'応援',ch:'応',g:'s',col:'#0891b2',tx:'ベンチにいる間、味方のバトルのユニットの攻撃+{n}',v:7},
@@ -1695,7 +1695,7 @@ const skPool=a=>{const out=[],seen=new Set();for(const id of a){if(STACK.has(id)
 const stoned=c=>!!(c&&c.stone>0);
 const SK_IDS=Object.keys(SK);
 // スキルの数値：[決まった数, そのユニットのRANK1つにつき]。2026-12-19 1種ずつの自動対戦で決めた（防御は攻撃の半分）
-const SKV={teppeki:[0,1],kantsu:[0,2],gyakkyo:[0,3],haisui:[0,2],haisuiD:[0,1],seien:[0,4],sutemi:[0,2],isi:[0,5],psnA:[0,2],petA:[0,2],parA:[0,2],tousi:[0,1],saisei:[0,3],gekoku:[4,0],taiki:[0,1],hangeki:[0,1],todome:[0,3],sensei:[0,1],ouen:[0,2],syugo:[0,1],iyashi:[0,3],gourei:[0,4],
+const SKV={teppeki:[0,1],kantsu:[0,1],gyakkyo:[0,2],haisui:[0,2],haisuiD:[0,1],seien:[0,4],sutemi:[0,2],isi:[0,5],psnA:[0,1],petA:[0,2],parA:[0,2],tousi:[0,1],saisei:[0,3],gekoku:[4,0],taiki:[0,1],hangeki:[0,1],todome:[0,3],sensei:[0,1],ouen:[0,2],syugo:[0,1],iyashi:[0,3],gourei:[0,4],
   keisyo:[0,1],syonin:[2,0],curse:[0,2],hunt:[0,2],mage:[0,1],dragon:[0,1]};
 const skv=(c,id)=>SKV[id][0]+SKV[id][1]*c.rank;
 // 説明文の {n} に、そのユニットのRANKで計算した数を入れる（ユニットが決まっていないときは式だけ）
@@ -1709,7 +1709,7 @@ const inflict=(c,k)=>((c.wp&&c.wp.fx[k])||0)+(c.sk.includes(k+'A')?skv(c,k+'A'):
 const noSt=c=>{for(const k of STK)c[k]=0;};
 const has=(c,id)=>isUnit(c)&&c.sk.includes(id);
 // 強化（スキル・アイテムで足した分）は、召喚・合体で消える
-function resetBuffs(c){noSt(c);c.buf={atk:0,def:0};c.fury=0;c.fkUsed=false;c.svUsed=false;}
+function resetBuffs(c){noSt(c);c.buf={atk:0,def:0};c.fury=0;c.svUsed=false;}
 
 // ===== 特別ユニット：各RANKに1枚ずつのレアカード。強さはそのRANKの1.25倍（HP＋攻撃×2＋防御×3）。
 // 固有スキル(c.sp)は、ほかのカードに移らない（そのカードが主のときだけ選べる）
@@ -2288,7 +2288,7 @@ function pickMine(keys,label){
 function applyDmg(o,d){
   const D=o.z.b;let toCard=0,toHero=d,endure=false;
   if(alive(D)){
-    if(d>=D.hp&&has(D,'fukutsu')&&!D.fkUsed){D.fkUsed=true;endure=true;toCard=D.hp-1;toHero=d-D.hp;D.hp=1;}
+    if(d>=D.hp&&has(D,'fukutsu')&&D.hp>=D.maxHp){endure=true;toCard=D.hp-1;toHero=d-D.hp;D.hp=1;}
     else{toCard=Math.min(D.hp,d);D.hp-=toCard;toHero=d-toCard;if(D.hp<=0)reviveCheck(o,D);}
   }
   o.hp=Math.max(0,o.hp-toHero);return{toCard,toHero,endure};
@@ -3417,7 +3417,7 @@ function dmgPreview(){
   const me=G.p[0],o=G.p[1],A=me.z.b;if(!alive(A))return null;
   const D=o.z.b,has_=alive(D),atk=st(me,A,'atk'),def=has_?defVs(o,D,A):0,d=Math.max(0,atk-def);
   let toCard=0,toHero=d,endure=false;
-  if(has_){if(d>=D.hp&&has(D,'fukutsu')&&!D.fkUsed){endure=true;toCard=D.hp-1;toHero=d-D.hp;}else{toCard=Math.min(D.hp,d);toHero=d-toCard;}}
+  if(has_){if(d>=D.hp&&has(D,'fukutsu')&&D.hp>=D.maxHp){endure=true;toCard=D.hp-1;toHero=d-D.hp;}else{toCard=Math.min(D.hp,d);toHero=d-toCard;}}
   return{atk,def,d,toCard,toHero,has_,ko:has_&&!endure&&toCard>=D.hp,endure,win:toHero>=o.hp};
 }
 function dmgHTML(v){
