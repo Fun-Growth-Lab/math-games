@@ -1655,7 +1655,7 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 <script src="../fgl-name.js?v=20261104a"></script>
 <script src="../fgl-bgm.js?v=20261220a"></script>
 <script src="../tutorial-engine.js?v=20261204a"></script>
-<script src="i18n-dict.js?v=20261221a"></script>
+<script src="i18n-dict.js?v=20261221b"></script>
 <script src="i18n.js?v=20261220a"></script>
 <script>
 'use strict';
@@ -1785,6 +1785,8 @@ const SK={
   sdraw:  {nm:'召喚ドロー',ch:'引',g:'c',col:'#2563eb',tx:'コインで召喚したとき、山札からカードを1枚引く',v:7},
   okimi:  {nm:'置きみやげ',ch:'置',g:'c',col:'#4338ca',tx:'倒されたとき、山札からカードを1枚引く',v:6},
   gousei: {nm:'大合体',ch:'合',g:'f',col:'#7c3aed',tx:'合体すると、RANKがさらに1上がる',v:4},
+  nagare: {nm:'流れ矢',ch:'流',g:'b',col:'#a3471a',tx:'攻撃すると、相手のベンチユニットでHPがいちばん少ない1枚にも{n}ダメージ（防御は無視する）',v:5},
+  harai:  {nm:'なぎ払い',ch:'払',g:'b',col:'#7c2d12',tx:'攻撃すると、相手のベンチユニットすべてにも{n}ダメージ（防御は無視する）',v:5},
   sekika: {nm:'封印',ch:'封',g:'b',col:'#475569',tx:'倒した相手を封印する。1ターンの間、材料にすることも片付けることもできない',v:5},
 };
 // 同じスキルを2つ持てる（効果が重なる）
@@ -1796,7 +1798,7 @@ const skPool=a=>{const out=[],seen=new Set();for(const id of a){if(STACK.has(id)
 const stoned=c=>!!(c&&c.stone>0);
 const SK_IDS=Object.keys(SK);
 // スキルの数値：[決まった数, そのユニットのRANK1つにつき]。2026-12-19 1種ずつの自動対戦で決めた（防御は攻撃の半分）
-const SKV={teppeki:[0,1],kantsu:[0,1],gyakkyo:[0,2],haisui:[0,2],haisuiD:[0,1],seien:[0,4],sutemi:[0,2],sutemiD:[0,2],isi:[0,5],psnA:[0,1],petA:[0,2],parA:[0,2],tousi:[0,1],saisei:[0,3],gekoku:[4,0],taiki:[0,1],hangeki:[0,1],todome:[0,3],sensei:[0,1],ouen:[0,2],syugo:[0,1],iyashi:[0,3],gourei:[0,4],
+const SKV={nagare:[0,2],harai:[0,1],bard:[0,1],teppeki:[0,1],kantsu:[0,1],gyakkyo:[0,2],haisui:[0,2],haisuiD:[0,1],seien:[0,4],sutemi:[0,2],sutemiD:[0,2],isi:[0,5],psnA:[0,1],petA:[0,2],parA:[0,2],tousi:[0,1],saisei:[0,3],gekoku:[4,0],taiki:[0,1],hangeki:[0,1],todome:[0,3],sensei:[0,1],ouen:[0,2],syugo:[0,1],iyashi:[0,3],gourei:[0,4],
   keisyo:[0,1],syonin:[2,0],curse:[0,2],hunt:[0,2],mage:[0,1],dragon:[0,1]};
 const skv=(c,id)=>SKV[id][0]+SKV[id][1]*c.rank;
 // 説明文の {n} に、そのユニットのRANKで計算した数を入れる（ユニットが決まっていないときは式だけ）
@@ -1815,7 +1817,7 @@ function resetBuffs(c){noSt(c);c.buf={atk:0,def:0};c.fury=0;c.svUsed=false;}
 // ===== 特別ユニット：各RANKに1枚ずつのレアカード。強さはそのRANKの1.25倍（HP＋攻撃×2＋防御×3）。
 // 固有スキル(c.sp)は、ほかのカードに移らない（そのカードが主のときだけ選べる）
 const SPECIAL={
-  bard:  {nm:'吟遊詩人',r:1, type:'tuf',hp:16,atk:7, def:3, sn:'旋律',  tx:'攻撃するとき、50%で相手の防御を無視する'},
+  bard:  {nm:'吟遊詩人',r:1, type:'tuf',hp:16,atk:7, def:3, sn:'旋律',  tx:'ベンチエリアにいると、自分のターンのはじめに味方のバトルユニットの攻撃と防御が{n}ずつ上がる'},
   curse: {nm:'呪い師',  r:2, type:'bal',hp:24,atk:12,def:4, sn:'呪い',  tx:'攻撃すると、相手のバトルユニットに毒・石化・麻痺を{n}ずつつける'},
   alch:  {nm:'錬金術師',r:3, type:'bal',hp:36,atk:13,def:6, sn:'錬成',  tx:'召喚したとき、ほかの味方1枚を選び、RANKを1上げる'},
   hunt:  {nm:'狩人',    r:4, type:'atk',hp:36,atk:20,def:8, sn:'狙撃',  tx:'自分のターンのはじめに、相手のバトルユニットに{n}ダメージ（ベンチエリアからでも・防御は無視する）'},
@@ -2244,6 +2246,8 @@ function turnSkills(p){
     if(has(c,'saisei')&&c.hp<c.maxHp){const n=skv(c,'saisei');c.hp=Math.min(c.maxHp,c.hp+n);fx.push([k,'+'+n,'heal']);}
     if(k==='b'&&has(c,'tousi')){const n=skv(c,'tousi');c.fury+=n;fx.push([k,'攻+'+n,'up']);}
     if(k==='b'&&has(c,'syonin')){const n=skv(c,'syonin');p.coins+=n;fx.push(['hero','+'+n,'coin']);}
+    // 吟遊詩人：ベンチエリアから、バトルユニットの攻撃と防御を毎ターン上げる（上がった分は残る。召喚・合体の材料になると消える）
+    if(k!=='b'&&hasU(c,'bard')){const B=p.z.b;if(alive(B)){const n=skv(c,'bard');B.buf.atk+=n;B.buf.def+=n;fx.push(['b','攻防+'+n,'up']);}}
     if(k!=='b'&&has(c,'iyashi'))for(const x of KEYS){const a=p.z[x];if(alive(a)&&a.hp<a.maxHp){const n=skv(c,'iyashi');a.hp=Math.min(a.maxHp,a.hp+n);fx.push([x,'+'+n,'heal']);}}
   }
   return fx;
@@ -2444,9 +2448,7 @@ async function attack(p){
   if(el){el.classList.remove('lunge-up','lunge-dn');void el.offsetWidth;el.classList.add(pi?'lunge-dn':'lunge-up');}
   await sleep(200);
   const D=o.z.b,wasAlive=alive(D);
-  const ign=hasU(A,'bard')&&alive(D)&&Math.random()<.5;
-  const phys=Math.max(0,st(p,A,'atk')-(ign?0:defVs(o,D,A)));   // 防御のほうが高ければ0（最低1はなし）
-  if(ign){floatText(slotEl(1-pi,'b'),'防御無視','buff');log(`${p.name}：${SPECIAL.bard.sn}で防御無視`);}
+  const phys=Math.max(0,st(p,A,'atk')-defVs(o,D,A));   // 防御のほうが高ければ0（最低1はなし）
   if(!p.cpu&&RUN&&phys>runStat().max)runStat().max=phys;
   const r1=applyDmg(o,phys);render();showHits(1-pi,r1,'phys',phys,pi);
   log(`${p.name}：${cname(A)}で攻撃 ${phys}（カード-${r1.toCard} 主人公-${r1.toHero}）`);
@@ -2458,6 +2460,9 @@ async function attack(p){
   }
   if(wasAlive&&!alive(D))await onKill(p,A,o,D);
   else if(wasAlive)giveStates(p,A,o,D);
+  // 流れ矢・なぎ払い：相手のベンチユニットにもダメージ
+  if(has(A,'nagare')&&o.hp>0){const ks=['n0','n1','n2','n3'].filter(k=>alive(o.z[k])).sort((a,b)=>o.z[a].hp-o.z[b].hp);if(ks.length){await sleep(300);log(`${p.name}：${SK.nagare.nm} ${skv(A,'nagare')}`);await directHit(p,A,o,ks[0],skv(A,'nagare'));}}
+  if(has(A,'harai')&&o.hp>0&&['n0','n1','n2','n3'].some(k=>alive(o.z[k]))){await sleep(300);log(`${p.name}：${SK.harai.nm} ${skv(A,'harai')}`);for(const k of ['n0','n1','n2','n3'])if(alive(o.z[k]))await directHit(p,A,o,k,skv(A,'harai'));}
   if(hasU(A,'dragon')&&o.hp>0){await sleep(350);const d=Math.min(o.hp,skv(A,'dragon'));o.hp-=d;render();showHits(1-pi,{toCard:0,toHero:d},'phys');log(`${p.name}：${SPECIAL.dragon.sn} 主人公-${d}`);}
   if(hasU(A,'dual')&&alive(A)&&o.hp>0){
     await sleep(450);const D2=o.z.b,a2=alive(D2),d2=Math.floor(phys/2);
