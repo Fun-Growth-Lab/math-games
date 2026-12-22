@@ -55,6 +55,12 @@
         /* スマホ(Android Chrome)では、クリック処理のある要素をタッチするたびに既定のタップ強調（青い半透明）が出る。
            会話劇の全画面をタッチするたびに画面が青くなるのを防ぐため、全体で無効にする */
         * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        /* スクロールバー：白いOS標準ではなく、金色の細い棒にする。上下に余白を取り、ポップアップの丸い角からはみ出さないようにする */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; margin: 18px 0; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,214,120,0.5); border-radius: 4px; }
+        ::-webkit-scrollbar-corner { background: transparent; }
+        @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: rgba(255,214,120,0.5) transparent; } }
         body {
             overflow: hidden;
             background: var(--bg-page);
@@ -408,6 +414,7 @@
         .modal-box {
             background: linear-gradient(180deg, rgba(40,26,54,0.97), rgba(22,14,32,0.98)); border: 2px solid rgba(255,214,120,0.55); border-radius: 22px;
             padding: 28px 38px; text-align: center; min-width: 320px; max-width: 520px;
+            word-break: auto-phrase; text-wrap: pretty;
             box-shadow: 0 18px 44px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.12), inset 0 0 0 1px rgba(10,5,16,0.7);
         }
         /* 長いポップアップの見出し：スクロールしても上に残り、右に「✕」で閉じられる */
@@ -439,9 +446,15 @@
         .hatch-result-row { font-size: 1.0rem; font-weight:700; padding: 6px 0; color: var(--ink); }
         .hatch-result-row b { color: var(--gold); margin-left: 6px; }
         .rare-hatch-title { color: var(--gold); }
-        .rare-hatch-row { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:10px; background:rgba(255,201,92,0.08); border:1px solid rgba(255,201,92,0.35); margin-bottom:4px; }
-        .rare-hatch-equip { margin-left:auto; display:flex; align-items:center; gap:4px; font-size:0.8rem; font-weight:700; color:var(--teal); }
-        .rare-hatch-equip .item-img { width:18px; height:18px; }
+        .hatch-grid { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; padding:4px; }
+        .hatch-card { position:relative; width:138px; display:flex; flex-direction:column; align-items:center; gap:4px; padding:10px 6px 8px; border-radius:14px;
+            background:radial-gradient(circle at 50% 38%, rgba(255,226,150,0.24), rgba(14,9,24,0.7) 70%); border:2px solid var(--card-bdr); animation:hatchPop 0.35s ease-out both; }
+        .hatch-card.rare { border-color:var(--gold); box-shadow:0 0 12px rgba(255,201,92,0.4); }
+        @keyframes hatchPop { from { transform:scale(0.7); opacity:0; } 70% { transform:scale(1.06); } to { transform:none; opacity:1; } }
+        .hatch-name { font-size:0.88rem; font-weight:800; line-height:1.25; color:var(--ink); word-break:keep-all; overflow-wrap:anywhere; text-wrap:balance; }
+        .hatch-count { position:absolute; top:6px; right:9px; font-size:1.25rem; font-weight:900; color:var(--gold); text-shadow:0 1px 2px #000, 0 0 4px #000; }
+        .hatch-equip { display:flex; align-items:center; gap:4px; font-size:0.72rem; font-weight:700; color:var(--teal); }
+        .hatch-equip .item-img { width:18px; height:18px; }
         .toast {
             position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%);
             background: rgba(20,14,10,0.95); border: 2px solid var(--danger); color: #ffdcd8;
@@ -513,6 +526,12 @@
         }
         .gcell { position:absolute; background: var(--cell-empty); border: 1px solid var(--cell-bdr); box-sizing:border-box; display:flex; align-items:center; justify-content:center; }
         .gcell.alt { background: var(--cell-empty2); }
+        /* エリアごとの地下の色（素の黄・青・紫・赤が見分けられるよう、暗めで淡い色にする） */
+        #grid[data-area="forest"]   { --cell-empty:#43523a; --cell-empty2:#3a4831; --cell-bdr:#1d2817; --cell-wall:#121a0d; }
+        #grid[data-area="spring"]   { --cell-empty:#3c5559; --cell-empty2:#334a4f; --cell-bdr:#17282c; --cell-wall:#0c191c; }
+        #grid[data-area="mountain"] { --cell-empty:#5b5d64; --cell-empty2:#4f5158; --cell-bdr:#2a2b30; --cell-wall:#191a1e; }
+        #grid[data-area="town"]     { --cell-empty:#6b4b3e; --cell-empty2:#5e4035; --cell-bdr:#341e16; --cell-wall:#21110b; }
+        #grid[data-area="castle"]   { --cell-empty:#4b4358; --cell-empty2:#40394c; --cell-bdr:#221c2c; --cell-wall:#140f1c; }
         .gcell.corridor-row { background: var(--bg-grad1); border: 1px dashed rgba(255,207,107,0.25); }
         .gcell.corridor-row.attach-cell { background: var(--bg-grad2); }
         .gcell.in-room .gem-wrap { opacity: 0.3; }
@@ -520,7 +539,7 @@
            （err_spaceの判定と同じ「周囲1マスの余白が必要」というルール）。レンガ状の陰影で「壁」だと
            一目で分かるようにする。既にそこにある素・卵は薄く沈んで見せ、「あるが手が届かない」ことを示す */
         .gcell.wall-zone {
-            background-color: #1c130c;
+            background-color: var(--cell-wall, #1c130c);
             background-image:
                 linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.3)),
                 repeating-linear-gradient(0deg, rgba(0,0,0,0.55) 0 2px, transparent 2px 13px),
@@ -569,9 +588,11 @@
             padding:8px 4px; cursor:pointer; text-align:center;
         }
         .item-grid-btn:hover { border-color: var(--accent); }
+        .item-grid-btn:disabled { opacity:0.45; cursor:default; }
+        .stone-exchange-left { margin-bottom:10px; font-size:1.05rem; font-weight:800; color:var(--gold); }
         .item-grid-btn .item-img { width:48px; height:48px; filter:drop-shadow(0 2px 4px rgba(0,0,0,0.6)); }
         .item-grid-btn .item-slot-icon-emoji { font-size:2.2rem; line-height:1; }
-        .item-grid-btn .item-slot-name { color:var(--rar, var(--ink)); font-size:0.9rem; margin-top:2px; }
+        .item-grid-btn .item-slot-name { word-break:keep-all; overflow-wrap:anywhere; color:var(--rar, var(--ink)); font-size:0.9rem; margin-top:2px; }
         .item-grid-btn .item-slot-effect { font-size:0.78rem; color:var(--teal); }
         .item-grid-btn .item-slot-count { font-size:0.85rem; color:var(--gold); font-weight:800; }
         .item-grid-btn[class*="rarity-"] { border-color:var(--rar); }
@@ -999,7 +1020,7 @@
         .floating-damage.dmg-mid   { font-size:0.95rem; color:#fff2b0; text-shadow: 0 1px 3px rgba(0,0,0,0.85); }
         .floating-damage.dmg-big   { font-size:1.2rem; color:#ff9838; text-shadow: 0 0 6px rgba(255,152,56,0.85), 0 1px 3px rgba(0,0,0,0.85); }
         .floating-damage.dmg-heal  { font-size:1rem; color:#6ff08a; text-shadow: 0 0 6px rgba(111,240,138,0.8), 0 1px 3px rgba(0,0,0,0.85); }
-        .floating-damage.dmg-skill { font-size:0.85rem; color:#7fe3ff; text-shadow: 0 0 6px rgba(127,227,255,0.8), 0 1px 3px rgba(0,0,0,0.85); }
+        .floating-damage.dmg-skill { z-index:7; font-size:0.85rem; color:#a5ecff; text-shadow: 1px 0 #06202b, -1px 0 #06202b, 0 1px #06202b, 0 -1px #06202b, 1px 1px #06202b, -1px -1px #06202b, 1px -1px #06202b, -1px 1px #06202b, 0 0 4px #000; }
         .floating-damage.dmg-huge  { font-size:1.55rem; color:#ff3b3b; letter-spacing:0.5px; text-shadow: 0 0 8px rgba(255,59,59,0.9), 0 1px 3px rgba(0,0,0,0.85); }
         .projectile-fx {
             position:absolute; width: 30px; height: 30px; display:flex; align-items:center; justify-content:center;
@@ -1173,7 +1194,6 @@
         #room-detail-panel.solo { flex:1; min-height:0; display:flex; flex-direction:column; }
         #room-detail-panel.solo #room-detail-body {
             flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding-right:4px;
-            scrollbar-width: thin; scrollbar-color: var(--card-bdr) transparent;
         }
         #room-detail-panel.solo #room-detail-body::-webkit-scrollbar { width: 6px; }
         #room-detail-panel.solo #room-detail-body::-webkit-scrollbar-track { background: transparent; }
@@ -1256,8 +1276,8 @@
         .rank-badge.rank-F  { background: linear-gradient(135deg,#8a8378,#55504a); }
         .rank-badge.rank-G  { background: linear-gradient(135deg,#6b5644,#3a2c1e); }
         /* マップ上のモンスターアイコン左上に出す縮小版ランクバッジ（建設フェーズのみ表示） */
-        .map-lv-badge { position:absolute; top:-4px; right:-4px; z-index:3; padding:0 3px; font-size:0.5rem; font-weight:800; line-height:1.3; border-radius:4px; color:var(--gold); background:rgba(0,0,0,0.7); text-shadow:0 1px 1px #000; pointer-events:none; }
-        .map-rank-badge { position:absolute !important; top:-4px; left:-4px; z-index:3 !important; min-width:0; padding:0 3px; font-size:0.52rem; line-height:1.3; border-radius:4px; }
+        .map-lv-badge { position:absolute; top:-7px; right:-5px; z-index:3; padding:0 3px; font-size:0.84rem; font-weight:800; line-height:1.3; border-radius:4px; color:var(--gold); background:rgba(0,0,0,0.7); text-shadow:0 1px 1px #000; pointer-events:none; }
+        .map-rank-badge { position:absolute !important; top:-7px; left:-5px; z-index:3 !important; min-width:0; padding:0 3px; font-size:0.72rem; line-height:1.3; border-radius:4px; }
         .monster-list-hp { flex:0 0 auto; width:66px; color: var(--ink); font-weight:700; font-size:0.68rem; text-align:right; white-space:nowrap; }
         .monster-list-equip { flex:0 0 auto; width:100px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color: var(--ink-dim); font-size:0.68rem; text-align:right; }
         .monster-stat-line { display:flex; flex-wrap:wrap; gap: 8px; color: var(--ink-dim); margin-top: 3px; font-size: 0.72rem; }
@@ -1284,7 +1304,14 @@
         #battle-confirm-hero-grid {
             display:flex; flex-wrap:wrap; justify-content:center; gap:8px;
         }
-        #battle-confirm-hero-grid .monster-picker-btn { flex:0 0 128px; }
+        .hero-preview-card { position:relative; flex:0 0 206px; display:flex; flex-direction:column; align-items:center; gap:5px; padding:12px 8px 10px;
+            background:rgba(14,9,24,0.78); border:2px solid var(--card-bdr); border-radius:14px; color:var(--ink); }
+        .hero-preview-card .hero-preview-sprite { width:92px; height:92px; }
+        .hero-preview-card.boss { border-color:var(--gold); }
+        .hero-preview-card .boss-tag { position:absolute; top:8px; left:8px; }
+        .hero-preview-count { position:absolute; top:4px; right:12px; font-size:1.7rem; font-weight:900; color:var(--gold); text-shadow:0 2px 3px #000; }
+        .hero-preview-skill { width:100%; margin-top:3px; padding-top:6px; border-top:1px dashed var(--card-bdr); font-size:0.82rem; font-weight:700; line-height:1.4; color:var(--ink-dim); text-align:center; }
+        .hero-preview-skill b { display:block; font-size:0.95rem; color:#a5ecff; }
         .hero-preview-lv { color:var(--gold); }
         .monster-picker-btn {
             display:flex; flex-direction:column; align-items:center; gap:4px; text-align:center;
@@ -1421,16 +1448,16 @@
         .sc-card { background:rgba(255,255,255,0.03); border:1px solid var(--card-bdr); border-radius:10px; padding:8px 10px; text-align:left; }
         .sc-card-title { font-size:0.85rem; font-weight:800; color:var(--gold); margin-bottom:8px; padding-bottom:4px; border-bottom:2px solid var(--card-bdr); }
         .sc-chip-grid { display:flex; flex-wrap:wrap; gap:8px; }
-        .sc-chip { position:relative; display:flex; flex-direction:column; align-items:center; width:58px; text-align:center; }
+        .sc-chip { position:relative; display:flex; flex-direction:column; align-items:center; width:84px; text-align:center; }
         .sc-chip-icon { width:36px; height:36px; display:flex; align-items:center; justify-content:center; font-size:1.5rem; }
         .sc-chip-icon .item-img { width:36px; height:36px; }
-        .sc-chip-label { font-size:0.64rem; font-weight:700; color:var(--ink-dim); line-height:1.2; width:100%; overflow-wrap:break-word; }
+        .sc-chip-label { font-size:0.68rem; font-weight:700; color:var(--ink-dim); line-height:1.2; width:100%; word-break:keep-all; overflow-wrap:anywhere; text-wrap:balance; }
         /* 名前の上に付ける固定1行のラベル（Lv表示など）。名前が何行に折り返しても、これ自体は常に同じ高さなので、
            横に並ぶチップどうしでラベルの位置がずれない（名前を先に置くと、名前の行数によってズレてしまうため） */
-        .sc-chip.has-top { width:78px; }
+        .sc-chip.has-top { width:88px; }
         .sc-chip-top { font-size:0.62rem; font-weight:800; color:var(--gold); white-space:nowrap; margin-bottom:2px; }
         .sc-chip-badge {
-            position:absolute; top:-5px; right:0; min-width:16px; padding:0 4px; background:#e0473c; color:#fff;
+            position:absolute; top:-5px; right:14px; min-width:16px; padding:0 4px; background:#e0473c; color:#fff;
             font-size:0.62rem; font-weight:800; border-radius:8px; line-height:1.4; box-shadow:0 1px 3px rgba(0,0,0,0.5);
         }
         .stage-clear-empty { grid-column:1/-1; text-align:center; color:var(--ink-dim); font-size:0.85rem; padding:6px 0; }
@@ -1451,6 +1478,7 @@
 <script src="../fgl-bgm.js?v=20261220a"></script>
 <script src="../fgl-icons.js?v=20261108f"></script>
 <script src="../fgl-howto.js?v=20261104a"></script>
+<script src="i18n-names.js?v=20261222a"></script>
 <script src="../tutorial-engine.js?v=20261204a"></script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "アビスラビリンス", "url": "https://fun-growth-lab.github.io/math-games/ChimyakuDungeon/index.html", "description": "魔王になって、地下に部屋と通路をつくり、魔物を育てて、攻めてくる勇者たちを迎えうとう！", "genre": ["Educational", "ダンジョン経営シミュレーション"], "inLanguage": "ja", "gamePlatform": "Web Browser", "applicationCategory": "EducationalApplication", "operatingSystem": "Any", "isAccessibleForFree": true, "isFamilyFriendly": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "JPY"}, "audience": {"@type": "EducationalAudience", "educationalRole": "student"}, "publisher": {"@type": "Organization", "name": "Fun & Growth Lab", "url": "https://fun-growth-lab.github.io/math-games/"}, "image": "https://fun-growth-lab.github.io/math-games/images/og/ChimyakuDungeon.jpg", "typicalAgeRange": "9-"}</script>
 </head>
@@ -1540,6 +1568,7 @@
         <div class="mn-body">
             <div class="mn-panel mn-wide">
                 <p class="mn-note" data-i18n="stageselect_desc">クリアしたエリアを個別に遊べます</p>
+                <button id="btn-practice-continue" class="btn btn-primary btn-sm hidden" style="width:100%; margin:0 0 14px;" onclick="continuePractice()"></button>
                 <div id="stageselect-list" class="stageselect-list"></div>
             </div>
         </div>
@@ -1716,9 +1745,9 @@
 
     <!-- ==================== HATCH RESULT ==================== -->
     <div id="hatch-result-modal" class="modal-backdrop hidden">
-        <div class="modal-box" style="min-width:320px;">
+        <div class="modal-box" style="min-width:320px; max-width:760px;">
             <div class="modal-title" id="hatch-result-title">🥚→👾</div>
-            <div id="hatch-result-body" style="max-height:50vh; overflow-y:auto; text-align:left;"></div>
+            <div id="hatch-result-body" style="max-height:440px; overflow-y:auto;"></div>
             <button class="btn btn-primary btn-sm" style="margin-top:14px;" data-i18n="btn_close" onclick="closeHatchResultModal()">とじる</button>
         </div>
     </div>
@@ -1793,7 +1822,10 @@
             <div class="modal-head"><div class="modal-title" data-i18n="item_inventory_title" style="margin-bottom:8px;">🎒 アイテム</div><button class="modal-x" aria-label="close" onclick="closeItemInventoryModal()">✕</button></div>
             <div class="side-panel-title" style="text-align:left; display:flex; align-items:center; justify-content:space-between; gap:8px;">
                 <span data-i18n="item_inventory_stones_title">進化の石</span>
-                <button class="btn btn-sm btn-purple" data-i18n="btn_auto_use_stones" onclick="autoUseAllStones()">🪄 一括使用</button>
+                <span style="display:flex; gap:6px;">
+                    <button class="btn btn-sm" data-i18n="btn_stone_exchange" onclick="openStoneExchange()">🔁 交換</button>
+                    <button class="btn btn-sm btn-purple" data-i18n="btn_auto_use_stones" onclick="autoUseAllStones()">🪄 一括使用</button>
+                </span>
             </div>
             <div id="item-inventory-stones" class="item-slot-grid"></div>
             <div class="side-panel-title" style="text-align:left; margin-top:8px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
@@ -1805,6 +1837,16 @@
             </div>
             <div id="item-inventory-equipment" class="item-slot-grid"></div>
             <button class="btn btn-sm" style="margin-top:10px; width:100%;" data-i18n="btn_close" onclick="closeItemInventoryModal()">とじる</button>
+        </div>
+    </div>
+
+    <!-- ==================== 進化の石の交換 ==================== -->
+    <div id="stone-exchange-modal" class="modal-backdrop hidden">
+        <div class="modal-box" style="width:620px; max-width:96%;">
+            <div class="modal-title" style="font-size:1.35rem; letter-spacing:1px;" data-i18n="stone_exchange_title">余った石3個 → 使える石1個</div>
+            <div id="stone-exchange-left" class="stone-exchange-left"></div>
+            <div id="stone-exchange-body" class="item-slot-grid" style="max-height:420px; overflow-y:auto; padding:3px;"></div>
+            <button class="btn btn-sm" style="width:100%;" data-i18n="btn_close" onclick="closeStoneExchange()">とじる</button>
         </div>
     </div>
 
@@ -2068,12 +2110,40 @@ let currentLang = (function(){
 function L(dict){ if (!dict) return ''; return dict[currentLang] || dict.ja || ''; }
 function TF(dict, ...args){ if (!dict) return ''; const fn = dict[currentLang] || dict.ja; return fn ? fn(...args) : ''; }
 function ui(key){ return L(UI_TEXT[key]); }
+// 名前・物語の訳（i18n-names.js）。日本語の文がそのまま見出し。[かんたんなにほんご, English]。訳が無い文は日本語のまま出し、ABYSS_I18N_MISS に記録する
+const ABYSS_I18N_MISS = new Set();
+function trText(s){
+    if (currentLang==='ja' || !s) return s || '';
+    const d = (window.ABYSS_I18N || {})[s];
+    if (!d){ ABYSS_I18N_MISS.add(s); return s; }
+    return currentLang==='en' ? d[1] : d[0];
+}
+// name_ja を持つ定義の一覧に、いまの言語の名前を返す .name を付ける
+function addLocalizedNames(list){ list.forEach(o => Object.defineProperty(o, 'name', { get(){ return trText(this.name_ja); }, enumerable:false, configurable:true })); }
 function uif(key, ...args){ return TF(UI_TEXT[key], ...args); }
 
 const UI_TEXT = {
+    btn_retry_stage: { ja: n => `🔁 ステージ${n}の準備からやり直す`, ja_easy: n => `🔁 ステージ${n}の じゅんびから やりなおす`, en: n => `🔁 Retry from Stage ${n} Prep` },
+    practice_continue: { ja: (a, n) => `▶ つづきから（${a}・ステージ${n}）`, ja_easy: (a, n) => `▶ つづきから（${a}・ステージ${n}）`, en: (a, n) => `▶ Continue (${a}, Stage ${n})` },
+    btn_stone_exchange: { ja: '🔁 交換', ja_easy: '🔁 こうかん', en: '🔁 Trade' },
+    stone_exchange_title: { ja: '余った石3個 → 使える石1個', ja_easy: 'あまった いし3こ → つかえる いし1こ', en: '3 Spare Stones → 1 Usable Stone' },
+    stone_exchange_left: { ja: n => `余った石 ${n}個`, ja_easy: n => `あまった いし ${n}こ`, en: n => `Spare stones: ${n}` },
+    stone_exchange_short: { ja: '余った石が3個いります', ja_easy: 'あまった いしが 3こ いるよ', en: 'You need 3 spare stones' },
+    stone_exchange_none: { ja: '進化できる魔物がいません', ja_easy: 'しんかできる まものが いないよ', en: 'No monster can evolve' },
+    hero_desc_strong: { ja: '1体に大ダメージ', ja_easy: '1たいに 大ダメージ', en: 'Heavy hit on one' },
+    hero_desc_charge: { ja: 'ねらって大ダメージ', ja_easy: 'ねらって 大ダメージ', en: 'Aimed heavy shot' },
+    hero_desc_all: { ja: '部屋の全員に魔法', ja_easy: 'へやの ぜんいんに まほう', en: 'Magic on whole room' },
+    hero_desc_heal: { ja: '仲間を回復', ja_easy: 'なかまを かいふく', en: 'Heals allies' },
+    hero_desc_poison: { ja: '毒にする', ja_easy: 'どくに する', en: 'Poisons' },
+    hero_desc_burn: { ja: 'まとめて火傷にする', ja_easy: 'まとめて やけどに する', en: 'Burns a group' },
+    hero_desc_freeze: { ja: 'まとめて凍らせる', ja_easy: 'まとめて こおらせる', en: 'Freezes a group' },
+    hero_desc_paralysis: { ja: '麻痺させる', ja_easy: 'まひさせる', en: 'Paralyzes' },
+    hero_desc_confusion: { ja: '部屋の全員を混乱', ja_easy: 'へやの ぜんいんを こんらん', en: 'Confuses whole room' },
+    hero_desc_taunt: { ja: '攻撃を引きつける', ja_easy: 'こうげきを ひきつける', en: 'Draws attacks' },
+    hero_desc_curse: { ja: '全員の攻撃を下げる', ja_easy: 'ぜんいんの こうげきを さげる', en: 'Lowers all ATK' },
     title_sub: { ja: 'ABYSS LABYRINTH', ja_easy: 'ABYSS LABYRINTH', en: 'ABYSS LABYRINTH' },
     btn_game_start: { ja: '▶ ストーリーモード', ja_easy: '▶ ストーリーモード', en: '▶ Story Mode' },
-    btn_stage_select: { ja: '🗺️ ステージ選択', ja_easy: '🗺️ ステージせんたく', en: '🗺️ Stage Select' },
+    btn_stage_select: { ja: '🗺️ エリア選択', ja_easy: '🗺️ エリアせんたく', en: '🗺️ Area Select' },
     btn_continue: { ja: '▶ つづきから', ja_easy: '▶ つづきから', en: '▶ Continue' },
     story_select_title: { ja: 'ストーリーを選ぶ', ja_easy: 'ストーリーを えらぶ', en: 'Choose a Story' },
     story_ep1_label: { ja: '第一話', ja_easy: '第一話', en: 'Episode 1' },
@@ -2087,7 +2157,7 @@ const UI_TEXT = {
     diff_legend_name: { ja: '伝説', ja_easy: 'でんせつ', en: 'LEGEND' },
     btn_start_over: { ja: 'はじめから', ja_easy: 'はじめから', en: 'Start Over' },
     confirm_start_over_msg: { ja: 'はじめから始めますか？　物語の進行状況も含めて、洞窟から最初にやり直しになります。', ja_easy: 'はじめから はじめますか？　ものがたりの すすみぐあいも ふくめて、どうくつから さいしょに なります。', en: 'Start over? Your story progress will also be reset, starting again from the cave.' },
-    stageselect_title: { ja: '🗺️ ステージ選択', ja_easy: '🗺️ ステージせんたく', en: '🗺️ Stage Select' },
+    stageselect_title: { ja: '🗺️ エリア選択', ja_easy: '🗺️ エリアせんたく', en: '🗺️ Area Select' },
     stageselect_desc: { ja: 'クリアしたエリアを個別に遊べます', ja_easy: 'クリアした エリアを こべつに あそべます', en: 'Replay any area you have cleared' },
     title_story_status_new: { ja: '洞窟から冒険スタート', ja_easy: 'どうくつから ぼうけんスタート', en: 'Start from the Cave' },
     title_story_status_continue: { ja: name => `つづき：${name}から`, ja_easy: name => `つづき：${name}から`, en: name => `Continue: ${name}` },
@@ -2226,10 +2296,10 @@ const UI_TEXT = {
     err_no_connector: { ja: 'この位置では既存の部屋とまっすぐ接続できません。位置を変えてください。', ja_easy: 'この いちでは いまある へやと まっすぐ つなげられないよ。いちを かえてね。', en: 'No straight corridor can connect this position to an existing room. Try a different spot.' },
     err_vitality: { ja: '活力が足りません', ja_easy: 'かつりょくが たりないよ', en: 'Not enough Vitality' },
     err_mana: { ja: '魔力が足りません', ja_easy: 'まりょくが たりないよ', en: 'Not enough Mana' },
-    err_corridor_starves_room: { ja: 'ここに通路を作るとモンスターを配置できません！', ja_easy: 'ここに つうろを つくると モンスターを おけなくなるよ！', en: 'Building a corridor here would leave no room for monsters!' },
+    err_corridor_starves_room: { ja: 'ここに通路を作ると魔物を配置できません！', ja_easy: 'ここに つうろを つくると まものを おけなくなるよ！', en: 'Building a corridor here would leave no room for monsters!' },
 
     cost_confirm_title: { ja: '建設確認', ja_easy: 'けんせつの かくにん', en: 'Confirm Construction' },
-    cost_expected_monsters: { ja: 'モンスターの最大収容数', ja_easy: 'モンスターの さいだい にんずう', en: 'Max Monster Capacity' },
+    cost_expected_monsters: { ja: '魔物の最大収容数', ja_easy: 'まものの さいだい にんずう', en: 'Max Monster Capacity' },
     enhance_max_count_label: { ja: '強化装置の最大数', ja_easy: 'きょうかそうちの さいだいすう', en: 'Max Enhancement Devices' },
     trap_max_count_label: { ja: '罠の最大数', ja_easy: 'わなの さいだいすう', en: 'Max Traps' },
     cost_room: { ja: '部屋の建設費', ja_easy: 'へやの けんせつひ', en: 'Room cost' },
@@ -2256,7 +2326,7 @@ const UI_TEXT = {
     roomtype_summon: { ja: '召喚部屋', ja_easy: 'しょうかんべや', en: 'Summoning Room' },
     roomtype_attack: { ja: '攻撃部屋', ja_easy: 'こうげきべや', en: 'Attack Room' },
     roomtype_tool: { ja: '掘削部屋', ja_easy: 'くっさくべや', en: 'Excavation Room' },
-    roomtype_hint_summon: { ja: 'ステージクリアごとに、素の数と部屋レベルに応じた数のモンスターを召喚する', ja_easy: 'ステージクリアごとに、もとの かずと へやレベルに あわせた かずの モンスターを しょうかんする', en: 'Summons monsters after every stage clear (count depends on element count and room level)' },
+    roomtype_hint_summon: { ja: 'ステージクリアごとに、素の数と部屋レベルに応じた数の魔物を召喚する', ja_easy: 'ステージクリアごとに、もとの かずと へやレベルに あわせた かずの まものを しょうかんする', en: 'Summons monsters after every stage clear (count depends on element count and room level)' },
     roomtype_hint_attack: { ja: '戦闘中、部屋にいる勇者全員に定期的に攻撃する', ja_easy: 'せんとうちゅう、へやに いる ゆうしゃ ぜんいんに ていきてきに こうげきする', en: 'Periodically attacks every hero in the room during battle' },
     roomtype_hint_tool: { ja: 'ステージクリアごとに、素の数と部屋レベルに応じた数の装備品を掘削する', ja_easy: 'ステージクリアごとに、もとの かずと へやレベルに あわせた かずの そうびひんを くっさくする', en: 'Excavates equipment after every stage clear (count depends on element count and room level)' },
     roomtype_confirm_msg: { ja: 'これでいいですか？', ja_easy: 'これで いい？', en: 'Is this OK?' },
@@ -2289,7 +2359,7 @@ const UI_TEXT = {
     stat_summon: { ja: '強化の素', ja_easy: 'きょうかの もと', en: 'Enhancement Essence' },
     stat_attack: { ja: '攻撃の素', ja_easy: 'こうげきの もと', en: 'Attack Essence' },
 
-    hatch_result_msg: { ja: n => `${n}体のモンスターが生まれました！`, ja_easy: n => `${n}たいの モンスターが うまれたよ！`, en: n => `${n} monster(s) were born!` },
+    hatch_result_msg: { ja: n => `${n}体の魔物が生まれました！`, ja_easy: n => `${n}たいの まものが うまれたよ！`, en: n => `${n} monster(s) were born!` },
     loot_found_title: { ja: '🎁 戦利品', ja_easy: '🎁 せんりひん', en: '🎁 Spoils' },
     rare_egg_hatch_title: { ja: '✨ レア卵から誕生', ja_easy: '✨ レアな たまごから うまれたよ', en: '✨ Hatched from a Rare Egg' },
     loot_section_stone: { ja: '獲得したアイテム', ja_easy: 'てに いれた アイテム', en: 'Items Obtained' },
@@ -2343,19 +2413,19 @@ const UI_TEXT = {
     btn_open_items: { ja: '🎒 アイテム', ja_easy: '🎒 アイテム', en: '🎒 Items' },
     btn_open_monsters: { ja: '👾 魔物', ja_easy: '👾 まもの', en: '👾 Monsters' },
     monster_list_modal_title: { ja: '👾 魔物一覧', ja_easy: '👾 まものの いちらん', en: '👾 Monster List' },
-    monster_list_modal_empty: { ja: '（モンスターがいません）', ja_easy: '（モンスターが いないよ）', en: '(No monsters)' },
+    monster_list_modal_empty: { ja: '（魔物がいません）', ja_easy: '（まものが いないよ）', en: '(No monsters)' },
     item_inventory_title: { ja: '🎒 アイテム', ja_easy: '🎒 アイテム', en: '🎒 Items' },
     item_inventory_stones_title: { ja: '進化の石', ja_easy: 'しんかの いし', en: 'Evolution Stones' },
     item_inventory_equip_title: { ja: '装備', ja_easy: 'そうび', en: 'Equipment' },
     item_target_picker_title: { ja: '対象を選んでください', ja_easy: 'たいしょうを えらんでね', en: 'Choose a target' },
     item_inventory_empty: { ja: '（アイテムがありません）', ja_easy: '（アイテムが ないよ）', en: '(No items)' },
-    err_no_eligible_monster: { ja: '使えるモンスターがいません', ja_easy: 'つかえる モンスターが いないよ', en: 'No eligible monster' },
+    err_no_eligible_monster: { ja: '使える魔物がいません', ja_easy: 'つかえる まものが いないよ', en: 'No eligible monster' },
     btn_auto_use_stones: { ja: '🪄 一括使用', ja_easy: '🪄 まとめて つかう', en: '🪄 Use All' },
     btn_auto_equip_items: { ja: '⚔️ 一括装備', ja_easy: '⚔️ まとめて そうび', en: '⚔️ Equip All' },
     btn_unequip_all: { ja: '🔓 一括解除', ja_easy: '🔓 まとめて はずす', en: '🔓 Unequip All' },
     status_unequip_all_done: { ja: n => `${n}体の装備を外し、倉庫に戻しました`, ja_easy: n => `${n}たいの そうびを はずして、そうこに もどしたよ`, en: n => `Unequipped ${n} monster(s), returned to storage` },
-    status_unequip_all_none: { ja: '装備しているモンスターがいません', ja_easy: 'そうびしている モンスターが いないよ', en: 'No monster has anything equipped' },
-    status_auto_stone_done: { ja: n => `より強いモンスターを優先して、進化の石を${n}個使いました`, ja_easy: n => `つよい モンスターから じゅんばんに、しんかの いしを ${n}こ つかったよ`, en: n => `Used ${n} evolution stone(s), prioritizing the strongest monsters` },
+    status_unequip_all_none: { ja: '装備している魔物がいません', ja_easy: 'そうびしている まものが いないよ', en: 'No monster has anything equipped' },
+    status_auto_stone_done: { ja: n => `より強い魔物を優先して、進化の石を${n}個使いました`, ja_easy: n => `つよい まものから じゅんばんに、しんかの いしを ${n}こ つかったよ`, en: n => `Used ${n} evolution stone(s), prioritizing the strongest monsters` },
     status_auto_stone_none: { ja: '使える進化の石がありません', ja_easy: 'つかえる しんかの いしが ないよ', en: 'No evolution stones can be used' },
     status_auto_equip_done: { ja: n => `効果が高い組み合わせを優先して、装備を${n}個つけました`, ja_easy: n => `こうかが たかい くみあわせから、そうびを ${n}こ つけたよ`, en: n => `Equipped ${n} item(s), prioritizing the biggest gains` },
     status_auto_equip_none: { ja: 'いま装備した方が良いアイテムがありません', ja_easy: 'いま そうびした ほうが いい アイテムが ないよ', en: 'No item would currently be an upgrade' },
@@ -2380,8 +2450,8 @@ const UI_TEXT = {
     result_final_score_note: { ja: t => `ストーリー通算の得点 ${t}点（全エリア制圧ボーナス込み）`, ja_easy: t => `ストーリーの ごうけい ${t}てん（ぜんぶ せいあつ ボーナス こみ）`, en: t => `Story total ${t} pts (incl. full-clear bonus)` },
     result_score_note_area: { ja: a => `このエリアの得点 ${a}点`, ja_easy: a => `この エリアの とくてん ${a}てん`, en: a => `Area score ${a} pts` },
     score_modal_title: { ja: '📊 成績', ja_easy: '📊 せいせき', en: '📊 Score' },
-    score_monster_count: { ja: 'モンスターの数', ja_easy: 'モンスターの かず', en: 'Monster Count' },
-    score_avg_level: { ja: 'モンスターの平均レベル', ja_easy: 'モンスターの へいきん レベル', en: 'Average Monster Level' },
+    score_monster_count: { ja: '魔物の数', ja_easy: 'まものの かず', en: 'Monster Count' },
+    score_avg_level: { ja: '魔物の平均レベル', ja_easy: 'まものの へいきん レベル', en: 'Average Monster Level' },
     score_equip_count: { ja: '装備の数', ja_easy: 'そうびの かず', en: 'Equipment Count' },
     score_max_damage: { ja: '最大ダメージ', ja_easy: 'さいだい ダメージ', en: 'Max Damage' },
     score_vit_production: { ja: '活力生産量', ja_easy: 'かつりょく せいさんりょう', en: 'Vitality Production' },
@@ -2416,20 +2486,20 @@ const UI_TEXT = {
     btn_heal_all_amount: { ja: 'ALL', en: 'ALL' },
     btn_heal_all: { ja: '全員回復', ja_easy: 'みんな かいふく', en: 'Heal Everyone' },
     btn_heal_this: { ja: '回復', ja_easy: 'かいふく', en: 'Heal' },
-    heal_none_msg: { ja: '回復が必要なモンスターはいません', ja_easy: 'かいふくが ひつような モンスターは いないよ', en: 'No one needs healing' },
+    heal_none_msg: { ja: '回復が必要な魔物はいません', ja_easy: 'かいふくが ひつような まものは いないよ', en: 'No one needs healing' },
     btn_heal_individual: { ja: '🎯 個別回復', ja_easy: '🎯 こべつ かいふく', en: '🎯 Heal Individually' },
     heal_individual_title: { ja: '💊 個別回復', ja_easy: '💊 こべつ かいふく', en: '💊 Individual Heal' },
     btn_auto_heal_off: { ja: '自動回復：OFF', ja_easy: 'じどう かいふく：OFF', en: 'Auto Heal: OFF' },
     btn_auto_heal_on: { ja: '自動回復：ON', ja_easy: 'じどう かいふく：ON', en: 'Auto Heal: ON' },
     status_pick_trap_cell: { ja: '罠を置くマスをクリックしてください', ja_easy: 'わなを おく マスを クリックしてね', en: 'Click a cell to place the trap' },
-    status_move_monster: { ja: 'モンスターを移動させる先のマスをクリックしてください（他の部屋もOK。モンスターがいるマスなら入れ替わります）', ja_easy: 'モンスターを うごかす さきの マスを クリックしてね（ほかの へやも OK。モンスターが いる マスなら いれかわるよ）', en: 'Click a cell to move the monster to (other rooms OK — clicking an occupied cell swaps places)' },
+    status_move_monster: { ja: '魔物を移動させる先のマスをクリックしてください（他の部屋もOK。魔物がいるマスなら入れ替わります）', ja_easy: 'まものを うごかす さきの マスを クリックしてね（ほかの へやも OK。まものが いる マスなら いれかわるよ）', en: 'Click a cell to move the monster to (other rooms OK — clicking an occupied cell swaps places)' },
     status_move_demonlord: { ja: '魔王を移動させる先のマスをクリックしてください（同じ部屋の中のみ）', ja_easy: 'まおうを うごかす さきの マスを クリックしてね（おなじ へやの なかだけ）', en: "Click a cell to move the Demon Lord to (same room only)" },
     err_doorway_blocked: { ja: '通路の出入口には配置できません', ja_easy: 'つうろの でいりぐちには おけないよ', en: 'Cannot be placed at a corridor entrance' },
     err_row0_no_room: { ja: 'この列は通路専用です。部屋は作れません', ja_easy: 'この れつには へやを つくれないよ', en: 'This row is corridor-only. Rooms cannot be built here' },
     err_cell_occupied: { ja: 'そのマスには既に何かいます', ja_easy: 'そのマスには もう なにかが いるよ', en: 'That cell is already occupied' },
     err_trap_limit: { ja: 'これ以上罠は設置できません（攻撃の素の数まで）', ja_easy: 'もう わなは おけないよ（こうげきのもとの かずまで）', en: 'No more traps can be placed (limited by Attack Essence count)' },
     err_trap_wrong_room: { ja: 'この部屋には設置できません', ja_easy: 'この へやには おけないよ', en: 'Cannot place in this room' },
-    err_room_full_need_trade: { ja: 'この部屋は満員です。モンスターがいるマスをクリックすると入れ替えられます', ja_easy: 'この へやは まんいんだよ。モンスターの いる マスを クリックすると いれかえられるよ', en: 'This room is full. Click a cell with a monster to swap places with it' },
+    err_room_full_need_trade: { ja: 'この部屋は満員です。魔物がいるマスをクリックすると入れ替えられます', ja_easy: 'この へやは まんいんだよ。まものの いる マスを クリックすると いれかえられるよ', en: 'This room is full. Click a cell with a monster to swap places with it' },
     err_cannot_swap_demonlord: { ja: '魔王とは入れ替えられません', ja_easy: 'まおうとは いれかえられないよ', en: 'Cannot swap places with the Demon Lord' },
     room_capacity_full_note: { ja: '※これ以上配置できません', ja_easy: '※これいじょう おけないよ', en: '※ No more can be placed here' },
 
@@ -2440,7 +2510,7 @@ const UI_TEXT = {
     battle_stage_label: { ja: n => `⚔️ ステージ${n}`, ja_easy: n => `⚔️ ステージ${n}`, en: n => `⚔️ Stage ${n}` },
     hud_stage_label: { ja: n => `ステージ ${n}`, ja_easy: n => `ステージ ${n}`, en: n => `Stage ${n}` },
     story_btn_skip: { ja: 'スキップ', ja_easy: 'スキップ', en: 'Skip' },
-    stage_title_num_label: { ja: n => `ステージ${n}`, ja_easy: n => `ステージ${n}`, en: n => `Stage ${n}` },
+    stage_title_num_label: { ja: n => `エリア${n}`, ja_easy: n => `エリア${n}`, en: n => `Area ${n}` },
     stage_title_name_label: { ja: name => `${name}の迷宮`, ja_easy: name => `${name}の めいきゅう`, en: name => `${name} Labyrinth` },
     story_speaker_maou: { ja: '魔王', ja_easy: 'まおう', en: 'Demon Lord' },
     battle_log_enter: { ja: (heroLabel,name) => `${heroLabel}が${name}に突入！`, ja_easy: (heroLabel,name) => `${heroLabel}が ${name}に とつにゅう！`, en: (heroLabel,name) => `${heroLabel} entered ${name}!` },
@@ -2486,7 +2556,7 @@ const UI_TEXT = {
     btn_restart_dungeon: { ja: '🔄 ステージ1から作り直す', ja_easy: '🔄 ステージ1から つくりなおす', en: '🔄 Rebuild from Stage 1' },
     demonlord_here_label: { ja: '👑 この部屋に魔王がいます', ja_easy: '👑 この へやに まおうが いるよ', en: '👑 The Demon Lord is here' },
 
-    monster_list_title: { ja: '部屋のモンスター', ja_easy: 'へやの モンスター', en: 'Monsters in this room' },
+    monster_list_title: { ja: '部屋の魔物', ja_easy: 'へやの まもの', en: 'Monsters in this room' },
     unit_stat_atk: { ja: '攻撃', en: 'ATK' },
     unit_stat_def: { ja: '防御', en: 'DEF' },
     unit_stat_magatk: { ja: '魔攻', en: 'M.ATK' },
@@ -2626,13 +2696,13 @@ const UI_TEXT = {
     status_deploy_stocked: { ja: '配置する部屋のマスをクリックしてください', ja_easy: 'はいちする へやの マスを クリックしてね', en: 'Click a cell in the room to deploy this monster' },
     err_deploy_build_only: { ja: 'ダンジョン作成中のみ操作できます', ja_easy: 'ダンジョンを つくっている ときだけ できるよ', en: 'You can only do this while building the dungeon' },
     btn_auto_deploy: { ja: '🏠 自動配置', ja_easy: '🏠 じどう はいち', en: '🏠 Auto-deploy' },
-    btn_auto_rearrange: { ja: '💪 強い魔物を配置', ja_easy: '💪 つよい モンスターを はいち', en: '💪 Deploy Strongest' },
+    btn_auto_rearrange: { ja: '💪 強い魔物を配置', ja_easy: '💪 つよい まものを はいち', en: '💪 Deploy Strongest' },
     btn_retrieve_all: { ja: '📦 全回収', ja_easy: '📦 ぜんぶ かいしゅう', en: '📦 Retrieve All' },
     status_auto_deploy_done: { ja: n => `${n}体を自動配置しました`, ja_easy: n => `${n}たいを じどうはいち したよ`, en: n => `Auto-deployed ${n} monster(s)` },
     status_auto_rearrange_done: { ja: n => `マップ上の総合戦闘力が高くなるよう、${n}体を入れ替えました`, ja_easy: n => `マップの うえの つよさが たかくなるように、${n}たいを いれかえたよ`, en: n => `Swapped ${n} monster(s) to maximize total power on the map` },
-    status_auto_rearrange_none: { ja: 'すでに最も強い魔物が配置されています', ja_easy: 'もう いちばん つよい モンスターが はいちされているよ', en: 'The strongest monsters are already deployed' },
+    status_auto_rearrange_none: { ja: 'すでに最も強い魔物が配置されています', ja_easy: 'もう いちばん つよい まものが はいちされているよ', en: 'The strongest monsters are already deployed' },
     status_retrieve_all_done: { ja: n => `${n}体をストックに回収しました`, ja_easy: n => `${n}たいを ストックに かいしゅう したよ`, en: n => `Retrieved ${n} monster(s) to stock` },
-    err_no_monster_to_retrieve: { ja: '配置されているモンスターがいません', ja_easy: 'はいちされている モンスターが いないよ', en: 'No monsters are currently deployed' },
+    err_no_monster_to_retrieve: { ja: '配置されている魔物がいません', ja_easy: 'はいちされている まものが いないよ', en: 'No monsters are currently deployed' },
     err_no_room_space: { ja: '配置できる空きのある部屋がありません', ja_easy: 'はいちできる あきの ある へやが ないよ', en: 'No room has space to deploy into' },
     role_melee: { ja: '近距離', ja_easy: 'きんきょり', en: 'Melee' },
     role_ranged: { ja: '中距離', ja_easy: 'ちゅうきょり', en: 'Mid-range' },
@@ -2666,7 +2736,7 @@ const UI_TEXT = {
     sort_magAtk: { ja: '魔法攻撃力', ja_easy: 'まほう こうげきりょく', en: 'Sp.ATK' },
     sort_room: { ja: '部屋', ja_easy: 'へや', en: 'Room' },
     sort_power: { ja: '総合力', ja_easy: 'そうごうりょく', en: 'Power' },
-    move_info_title: { ja: 'モンスター選択中', ja_easy: 'モンスターを えらんでいるよ', en: 'Monster Selected' },
+    move_info_title: { ja: '魔物選択中', ja_easy: 'まものを えらんでいるよ', en: 'Monster Selected' },
     move_info_title_demonlord: { ja: '魔王選択中', ja_easy: 'まおうを えらんでいるよ', en: 'Demon Lord Selected' },
     move_info_title_trap: { ja: '罠の設置中', ja_easy: 'わなを おいているよ', en: 'Placing Trap' },
     status_poison: { ja: '毒', ja_easy: 'どく', en: 'Poison' },
@@ -2805,7 +2875,7 @@ function goTo(id){
     document.querySelectorAll('.screen').forEach(el => el.classList.add('hidden'));
     document.getElementById(id).classList.remove('hidden');
 }
-function goToTitle(){ goTo('title-screen'); renderTitleStoryStatus(); }
+function goToTitle(){ loadStoryProgress(); goTo('title-screen'); renderTitleStoryStatus(); } // 練習で難易度が変わっていることがあるので、ストーリーの進み具合を読み直す
 // タイトル画面の「ストーリーモード」ボタン下に、いまどこまで進んでいるかを一言添える。
 // クリア済みなら「ステージ選択」ボタンも解放する
 function renderTitleStoryStatus(){
@@ -2822,7 +2892,7 @@ function renderTitleStoryStatus(){
 // エリアをクリアして次のエリアに入った直後は迷宮のセーブがまだ無い（新しい迷宮を作り始めるとセーブされる）が、
 // その状態でも「つづきから／はじめから」を選べるようにする
 function hasStoryProgress(){
-    return hasContinueSave() || storyAreaIndex>1 || storyCleared;
+    return hasContinueSave() || (storyAreaIndex>1 && !storyCleared); // 全クリアした周は終わっているので「つづき」は無い
 }
 // 「つづきから」：迷宮の途中セーブがあればそこから、なければ進行中のエリアの最初（導入の会話劇）から
 function continueStory(){
@@ -2832,7 +2902,7 @@ function continueStory(){
 // 開始ボタン：つづきがあれば確認を挟んでから始める（無ければそのままストーリーモードへ）
 function handleStartButtonClick(){
     if (hasStoryProgress()) requestStartOver();
-    else openDifficultySelect(false);
+    else openDifficultySelect(storyCleared); // 全クリア後は、新しい周として最初のエリアから始める
 }
 // 難易度選択画面。resetProgress=true（「はじめから」から来たとき）は、難易度を選んだ時点で物語の進行状況を初期化する
 // （選ばずに戻ったときは、これまでの進行状況を残す）
@@ -2897,10 +2967,17 @@ function openStageSelect(){
     wrap.innerHTML = AREA_TYPES.map((a, i) => `
         <button class="stageselect-btn" onclick="startPracticeArea(${i+1})">
             <span class="stageselect-icon">${a.icon}</span>
-            <span class="stageselect-name">${escapeHtml(a.name_ja)}</span>
-            <span class="stageselect-effect">${escapeHtml(a.effectDesc)}</span>
+            <span class="stageselect-name">${escapeHtml(a.name)}</span>
+            <span class="stageselect-effect">${escapeHtml(trText(a.effectDesc))}</span>
         </button>`).join('');
+    const saved = readSave(PRACTICE_SAVE_KEY), cont = document.getElementById('btn-practice-continue');
+    cont.classList.toggle('hidden', !saved);
+    if (saved) cont.textContent = uif('practice_continue', areaTypeAt(saved.currentAreaIndex||1).name, saved.stage||1);
     goTo('stageselect-screen');
+}
+function continuePractice(){
+    const saved = readSave(PRACTICE_SAVE_KEY);
+    if (saved) restoreGameFromData(saved);
 }
 function closeStageSelect(){ goToTitle(); }
 
@@ -3199,7 +3276,7 @@ function rankProgressLabel(stages){
     const total = AREA_TYPES.length * STAGE_FINAL;
     if (stages >= total) return { text: '🏆 ' + ui('rank_all_clear'), cleared: true };
     const area = Math.floor(stages / STAGE_FINAL) + 1, st = (stages % STAGE_FINAL) + 1;
-    return { text: uif('rank_progress_label', areaTypeAt(area).name_ja, st), cleared: false };
+    return { text: uif('rank_progress_label', areaTypeAt(area).name, st), cleared: false };
 }
 function renderRankList(rows){
     const list = document.getElementById('rank-list');
@@ -3516,6 +3593,8 @@ function resetRunLeftovers(){
 // 建設画面に入るときの共通処理（新規ダンジョン／セーブからの復元のどちらでも同じ）。
 // 「コア状態」（部屋・モンスター・資源など）は呼び出し側で先にセットしておくこと
 function enterBuildScreen(){
+    // 迎撃確認を開いた瞬間に勇者の絵が出るよう、このエリアの勇者の絵を先に読み込んでおく
+    (STORY_PARTY[currentAreaIndex] || []).forEach(k => { const h = STORY_SPEAKERS[k].hero; new Image().src = `images/yuusya/${h.classKey}_${h.gender}.webp`; });
     gamePhase = 'build';
     resetRunLeftovers();
     trapPlaceMode = null; equipModalMonsterId = null;
@@ -3539,7 +3618,19 @@ function enterBuildScreen(){
 // 建設フェーズでの主要な操作のたびに現在のダンジョン全体をlocalStorageへ保存する。
 // タイトルの「つづきから」で、閉じる直前の状態にそのまま戻れるようにするための仕組み
 // ============================================================
+// ストーリーと、エリア選択からの練習は、別の場所に保存する（練習を始めても、ストーリーの作りかけの迷宮は消えない）
 const DUNGEON_SAVE_KEY = 'chimyaku_dungeon_save_v1';
+const PRACTICE_SAVE_KEY = 'chimyaku_dungeon_save_practice_v1';
+function currentSaveKey(){ return playMode==='practice' ? PRACTICE_SAVE_KEY : DUNGEON_SAVE_KEY; }
+// 分ける前の版で、ストーリーの場所に練習の迷宮が入っていたら、練習の場所へ移す
+function movePracticeSave(){
+    const d = readSave(DUNGEON_SAVE_KEY);
+    if (!d || d.playMode!=='practice') return;
+    try {
+        if (!localStorage.getItem(PRACTICE_SAVE_KEY)) localStorage.setItem(PRACTICE_SAVE_KEY, JSON.stringify(d));
+        localStorage.removeItem(DUNGEON_SAVE_KEY);
+    } catch(e){}
+}
 function hasContinueSave(){
     try { return !!localStorage.getItem(DUNGEON_SAVE_KEY); } catch(e){ return false; }
 }
@@ -3559,18 +3650,20 @@ function buildSaveData(){
 function saveGameState(){
     if (gamePhase!=='build') return;
     try {
-        localStorage.setItem(DUNGEON_SAVE_KEY, JSON.stringify(buildSaveData()));
+        localStorage.setItem(currentSaveKey(), JSON.stringify(buildSaveData()));
     } catch(e){ /* 保存容量オーバーなどは静かに諦める（ゲーム進行自体は止めない） */ }
 }
-function loadGameSave(){
+function loadGameSave(){ return readSave(DUNGEON_SAVE_KEY); }
+function readSave(key){
     try {
-        const raw = localStorage.getItem(DUNGEON_SAVE_KEY);
+        const raw = localStorage.getItem(key);
         return raw ? JSON.parse(raw) : null;
     } catch(e){ return null; }
 }
 function clearGameSave(){
-    try { localStorage.removeItem(DUNGEON_SAVE_KEY); } catch(e){}
+    try { localStorage.removeItem(currentSaveKey()); } catch(e){}
 }
+movePracticeSave();
 function resetPendingState(){
     mode = 'idle'; anchorCell = null; hoverCell = null; pendingRect = null;
     pendingCandidates = []; pendingEntranceCandidates = []; pendingConnector = null; pendingEntranceCol = null; pendingCorridorCells = null;
@@ -3665,6 +3758,7 @@ function setupGridDom(prebuiltDom){
     gridEl = document.getElementById('grid');
     gridEl.style.width = (GRID_COLS*CELL) + 'px';
     gridEl.style.height = (GRID_ROWS*CELL) + 'px';
+    gridEl.dataset.area = currentAreaType().key; // 床の色をエリアごとに変える
     gridEl.innerHTML = '';
     gridEl.appendChild(prebuiltDom || buildGridDom(grid));
     gridEl.onclick = onGridClick;
@@ -5046,6 +5140,7 @@ MONSTER_SPECIES.forEach(sp => (sp.active||[]).forEach(a => {
 // 射程5マス・溜めなし。攻撃力補正は中距離(100%)と長距離魔法(75%)の中間の87.5%
 const LONGBOW_RANGE = 5, LONGBOW_ATK_MULT = 0.875, LONGBOW_SKILL_CHANCE = 0.25; // スキル発動確率は中距離30%と長距離魔法20%の中間
 ['undead_ranger','undead_hunter'].forEach(k => { const sp = MONSTER_SPECIES.find(x => x.key===k); sp.longBow = true; sp.rangeMult = LONGBOW_ATK_MULT; });
+addLocalizedNames(MONSTER_SPECIES);
 function speciesInfo(key){ return MONSTER_SPECIES.find(s=>s.key===key); }
 const STAGE1_SPECIES = MONSTER_SPECIES.filter(s=>s.stage===1);
 // 卵から生まれる系統／召喚される系統（互いに排他）。進化分岐の有無で区別する：
@@ -5116,7 +5211,7 @@ const STACKING_STATUS_TYPES = ['poison','burn'];
 const STATUS_STACK_MAX = 5; // 毒・火傷の重ねがけ上限（毒は最大12、火傷は最大18ダメージ/ターン）
 const STATUS_EMOJI_MAP = { poison:'☠️', burn:'🔥', paralysis:'💫', confusion:'❓', freeze:'🧊' };
 function monsterDisplayName(m){
-    return speciesInfo(m.speciesKey).name_ja;
+    return speciesInfo(m.speciesKey).name;
 }
 // 状態異常を付与。毒・火傷は重ねがけ可能（回数に応じてダメージが増える）、それ以外は同種を重ねがけせず残りターン数を延長するだけ
 // 麻痺・凍結・混乱が解けた直後は、次の自分の手番＋敵の1巡ぶんは同じ状態異常にかからない（行動不能の連続を防ぐ）
@@ -5597,14 +5692,14 @@ function openRankUpModal(m, sp, candidates){
         const next = candidates[0];
         body.innerHTML = `
             <div style="text-align:center; margin:6px 0;">${monsterIconHtml(next, 64)}</div>
-            <p class="modal-msg" style="text-align:center;">${escapeHtml(uif('rankup_notice_msg', sp.name_ja, next.name_ja))}</p>
+            <p class="modal-msg" style="text-align:center;">${escapeHtml(uif('rankup_notice_msg', sp.name, next.name))}</p>
             <button class="btn btn-primary btn-sm" style="width:100%; margin-top:10px;" onclick="confirmRankUpChoice('${next.key}')">${ui('btn_ok')}</button>
         `;
     } else {
         body.innerHTML = `
-            <p class="modal-msg" style="text-align:center;">${escapeHtml(uif('rankup_choice_msg', sp.name_ja))}</p>
+            <p class="modal-msg" style="text-align:center;">${escapeHtml(uif('rankup_choice_msg', sp.name))}</p>
             <div class="btn-row" style="flex-wrap:wrap; justify-content:center;">
-                ${candidates.map(c => `<button class="btn btn-sm" style="flex:1 1 45%;" onclick="confirmRankUpChoice('${c.key}')">${monsterIconHtml(c)} ${escapeHtml(c.name_ja)}</button>`).join('')}
+                ${candidates.map(c => `<button class="btn btn-sm" style="flex:1 1 45%;" onclick="confirmRankUpChoice('${c.key}')">${monsterIconHtml(c)} ${escapeHtml(c.name)}</button>`).join('')}
             </div>
         `;
     }
@@ -5618,9 +5713,9 @@ function confirmRankUpChoice(nextKey){
         const m = monsters.find(x=>x.id===info.monsterId);
         const next = MONSTER_SPECIES.find(s=>s.key===nextKey);
         if (m && next){
-            const fromName = speciesInfo(m.speciesKey).name_ja;
+            const fromName = speciesInfo(m.speciesKey).name;
             applyEvolution(m, next);
-            logBattle(uif('battle_log_evolved', fromName, next.name_ja));
+            logBattle(uif('battle_log_evolved', fromName, next.name));
             battleEvolutions.push({ m, fromName });
         }
     }
@@ -5736,7 +5831,7 @@ function monsterCardHtml(m, opts){
     // 「未配置」の表示と配置/回収ボタンは、行の縦幅が増えないよう名前のすぐ横（同じ行）に置く
     if (opts.detailed){
         const eq = m.equippedItem ? itemInfo(m.equippedItem.itemKey) : null;
-        const equipText = eq ? `${eq.icon} ${escapeHtml(eq.name_ja)}` : ui('equip_none_label');
+        const equipText = eq ? `${eq.icon} ${escapeHtml(eq.name)}` : ui('equip_none_label');
         const inlineTag = (statusMark || downedTag) ? ` ${statusMark?`<span>${statusMark}</span>`:''}${downedTag}` : '';
         const actionHtml = stocked
             ? `<span class="monster-list-unplaced">${escapeHtml(ui('monster_stocked_tag'))}</span><button class="btn btn-sm monster-list-action-btn deploy" onclick="event.stopPropagation(); deployStockedMonster(${m.id});">${ui('btn_deploy_stocked')}</button>`
@@ -5876,7 +5971,7 @@ function activeSkillText(sk){
     }
     if (sk.type==='buff'){
         const stat = ui('buff_stat_'+sk.category);
-        if (sk.name) return { name: uif('skill_buff_name2', sk.name, ui(sk.scope==='party' ? 'skill_scope_party' : 'skill_scope_self'), sk.turns || BUFF_DURATION), desc: uif('skill_buff_desc', ui(sk.scope==='party' ? 'skill_scope_party_long' : 'skill_scope_self'), stat, pctText(sk.value)) };
+        if (sk.name) return { name: uif('skill_buff_name2', trText(sk.name), ui(sk.scope==='party' ? 'skill_scope_party' : 'skill_scope_self'), sk.turns || BUFF_DURATION), desc: uif('skill_buff_desc', ui(sk.scope==='party' ? 'skill_scope_party_long' : 'skill_scope_self'), stat, pctText(sk.value)) };
         return { name: uif('skill_buff_name', stat, ui(sk.scope==='party' ? 'skill_scope_party' : 'skill_scope_self'), sk.turns || BUFF_DURATION), desc: uif('skill_buff_desc', ui(sk.scope==='party' ? 'skill_scope_party_long' : 'skill_scope_self'), stat, pctText(sk.value)) };
     }
     return { name: sk.type, desc: '' };
@@ -5977,7 +6072,7 @@ function monsterDetailCoreHtml(m, opts){
     const eq = m.equippedItem ? itemInfo(m.equippedItem.itemKey) : null;
     const eqRow = `<div class="unit-skill-row eq-row${eq ? ' rarity-'+eq.tier : ''}${interactive ? ' clickable-eq' : ''}"${interactive ? ` onclick="openEquipModal(${m.id});"` : ''}>
         ${eq ? itemImageHtml(eq) : ''}
-        <div class="unit-skill-name">${eq ? escapeHtml(eq.name_ja) : ui('equip_none_label')}${eq ? `<span class="unit-skill-inline">${itemBonusLabel(eq)}</span>` : ''}</div>
+        <div class="unit-skill-name">${eq ? escapeHtml(eq.name) : ui('equip_none_label')}${eq ? `<span class="unit-skill-inline">${itemBonusLabel(eq)}</span>` : ''}</div>
         ${interactive ? `<span class="eq-row-go">${ui('eq_change')} ›</span>` : ''}
     </div>`;
     const artClick = opts && opts.artClick;
@@ -6022,7 +6117,7 @@ let healAmount = 0;
 function getHealableUnits(){
     const list = monsters.filter(m=>m.hp<m.maxHp).map(m => ({
         ref:m, kind:'monster', id:m.id,
-        label: `${roomDisplayNameById(m.roomId)} ${speciesInfo(m.speciesKey).name_ja}`,
+        label: `${roomDisplayNameById(m.roomId)} ${speciesInfo(m.speciesKey).name}`,
         iconHtml: monsterIconHtml(speciesInfo(m.speciesKey)),
     }));
     if (demonLordCell && demonLordCell.hp!==undefined && demonLordCell.hp<demonLordCell.maxHp){
@@ -6264,12 +6359,8 @@ function resolveRoomHatchAndLoot(room){
 function rareHatchRowHtml(m){
     const sp = speciesInfo(m.speciesKey);
     const eq = m.equippedItem ? itemInfo(m.equippedItem.itemKey) : null;
-    return `<div class="hatch-result-row rare-hatch-row">
-        ${monsterIconHtml(sp, 28)}
-        <span style="color:${monsterNameColor(sp)};">${escapeHtml(sp.name_ja)}</span>
-        <b>Lv.${m.level}</b>
-        ${eq ? `<span class="rare-hatch-equip">${itemImageHtml(eq)}${escapeHtml(eq.name_ja)}</span>` : ''}
-    </div>`;
+    return `<div class="hatch-card rare">${monsterIconHtml(sp, 104)}<span class="hatch-name" style="color:${monsterNameColor(sp)};">${breakableName(escapeHtml(sp.name))}</span><b class="hatch-count">Lv.${m.level}</b>${
+        eq ? `<span class="hatch-equip">${itemImageHtml(eq)}${escapeHtml(eq.name)}</span>` : ''}</div>`;
 }
 function openHatchAndLootModal(room, born, itemKeys, rareBorn){
     const hasBorn = born.length>0, hasItems = (itemKeys||[]).length>0, hasRare = (rareBorn||[]).length>0;
@@ -6278,14 +6369,14 @@ function openHatchAndLootModal(room, born, itemKeys, rareBorn){
     if (hasBorn){
         const counts = {};
         born.forEach(m => { counts[m.speciesKey] = (counts[m.speciesKey]||0) + 1; });
-        body += Object.keys(counts).map(key => {
+        body += '<div class="hatch-grid">' + Object.keys(counts).map(key => {
             const sp = speciesInfo(key);
-            return `<div class="hatch-result-row">${monsterIconHtml(sp, 24)} ${escapeHtml(sp.name_ja)} <b>×${counts[key]}</b></div>`;
-        }).join('');
+            return `<div class="hatch-card">${monsterIconHtml(sp, 104)}<span class="hatch-name">${breakableName(escapeHtml(sp.name))}</span>${counts[key]>1 ? `<b class="hatch-count">×${counts[key]}</b>` : ''}</div>`;
+        }).join('') + '</div>';
     }
     if (hasRare){
         body += `<div class="side-panel-title rare-hatch-title" style="margin-top:8px;">${ui('rare_egg_hatch_title')}</div>`;
-        body += rareBorn.map(rareHatchRowHtml).join('');
+        body += '<div class="hatch-grid">' + rareBorn.map(rareHatchRowHtml).join('') + '</div>';
     }
     if (hasItems){
         if (hasBorn || hasRare) body += `<div class="side-panel-title" style="margin-top:8px;">${ui('loot_found_title')}</div>`;
@@ -6293,7 +6384,7 @@ function openHatchAndLootModal(room, born, itemKeys, rareBorn){
         itemKeys.forEach(k => { counts[k] = (counts[k]||0)+1; });
         body += Object.keys(counts).map(key => {
             const it = itemInfo(key);
-            return `<div class="hatch-result-row">${it.icon} ${escapeHtml(it.name_ja)} <b>×${counts[key]}</b></div>`;
+            return `<div class="hatch-result-row">${it.icon} ${escapeHtml(it.name)} <b>×${counts[key]}</b></div>`;
         }).join('');
     }
     document.getElementById('hatch-result-title').textContent = hasBorn ? uif('hatch_result_msg', born.length)
@@ -6353,6 +6444,7 @@ ITEM_SHAPES.forEach(shape => {
         EQUIPMENT_ITEMS.push({ key:`${shape.key}_${tierIdx}`, name_ja: ITEM_NAME_TABLE[shape.key][tierIdx], icon:shape.icon, shape:shape.key, tier:tierIdx, stats });
     });
 });
+addLocalizedNames(EQUIPMENT_ITEMS);
 function itemInfo(key){ return EQUIPMENT_ITEMS.find(it=>it.key===key); }
 const ITEM_STAT_LABEL_KEY = { atk:'monster_stat_atk', def:'monster_stat_def', magAtk:'monster_stat_magatk', magDef:'monster_stat_magdef' };
 function itemBonusLabel(it){
@@ -6411,7 +6503,7 @@ function rollEvolutionStone(){
 function stoneTargetSpeciesKey(stoneKey){ return stoneKey.replace(/_stone$/, ''); }
 function stoneName(stoneKey){
     const sp = speciesInfo(stoneTargetSpeciesKey(stoneKey));
-    return sp ? uif('evolve_stone_name', sp.name_ja) : stoneKey;
+    return sp ? uif('evolve_stone_name', sp.name) : stoneKey;
 }
 // ---- 進化の石の見た目（コードで描く仮デザインのSVG。絵が用意できたら画像に差し替える）----
 // 3つの要素を重ねて、38種類の石を描き分ける：
@@ -6503,7 +6595,7 @@ function autoUseAllStones(){
             const eligible = monstersEligibleForStone(stoneKey);
             if (eligible.length===0) break;
             const target = eligible.reduce((best,m) => powerScore(m)>powerScore(best) ? m : best);
-            const fromName = speciesInfo(target.speciesKey).name_ja;
+            const fromName = speciesInfo(target.speciesKey).name;
             if (!evolveMonsterWithStoneCore(target.id, stoneKey)) break;
             queue.push({ kind:'stone', monsterId: target.id, fromName });
         }
@@ -6518,7 +6610,7 @@ function autoUseAllStones(){
 function openEvolutionResultModal(m){
     SFX.play('levelup');
     const sp = speciesInfo(m.speciesKey);
-    document.getElementById('evolution-result-title').textContent = uif('evolution_result_title', sp.name_ja);
+    document.getElementById('evolution-result-title').textContent = uif('evolution_result_title', sp.name);
     document.getElementById('evolution-result-body').innerHTML = monsterDetailCoreHtml(m);
     document.getElementById('evolution-result-modal').classList.remove('hidden');
 }
@@ -6596,7 +6688,7 @@ function renderItemInventoryModal(){
             const usable = monstersEligibleForStone(sk).length>0;
             return `<button class="item-grid-btn${usable?' usable-glow':''}" onclick="pickStoneFromInventory('${sk}')">
                 <span class="item-slot-icon-emoji">${stoneIconHtml(sk, 44)}</span>
-                <span class="item-slot-name">${escapeHtml(stoneName(sk))}</span>
+                <span class="item-slot-name">${breakableName(escapeHtml(stoneName(sk)))}</span>
                 <span class="item-slot-count">×${stoneInventory[sk]}</span>
             </button>`;
         }).join('');
@@ -6609,12 +6701,40 @@ function renderItemInventoryModal(){
             const it = itemInfo(key);
             return `<button class="item-grid-btn rarity-${it.tier}" onclick="pickEquipFromInventory('${key}')">
                 ${itemImageHtml(it)}
-                <span class="item-slot-name">${escapeHtml(it.name_ja)}</span>
+                <span class="item-slot-name">${escapeHtml(it.name)}</span>
                 <span class="eq-stars">${'★'.repeat(it.tier+1)}</span>
                 <span class="item-slot-effect">${itemBonusLabel(it)}</span>
                 <span class="item-slot-count">×${grouped[key].length}</span>
             </button>`;
         }).join('');
+}
+// ---- 余った石（いまの魔物には使えない石）3個を、いま使える石1個に交換する ----
+const STONE_EXCHANGE_COST = 3;
+function spareStoneKeys(){ return Object.keys(stoneInventory).filter(sk => monstersEligibleForStone(sk).length===0); }
+function spareStoneCount(){ return spareStoneKeys().reduce((n, sk) => n + stoneInventory[sk], 0); }
+function openStoneExchange(){ renderStoneExchange(); document.getElementById('stone-exchange-modal').classList.remove('hidden'); }
+function closeStoneExchange(){ document.getElementById('stone-exchange-modal').classList.add('hidden'); }
+function renderStoneExchange(){
+    const enough = spareStoneCount() >= STONE_EXCHANGE_COST;
+    document.getElementById('stone-exchange-left').textContent = uif('stone_exchange_left', spareStoneCount());
+    const keys = [...new Set(monsters.flatMap(m => nextStageCandidates(m.speciesKey).map(c => c.key + '_stone')))];
+    document.getElementById('stone-exchange-body').innerHTML = keys.map(sk => `<button class="item-grid-btn" ${enough ? '' : 'disabled'} onclick="exchangeStones('${sk}')">
+            <span class="item-slot-icon-emoji">${stoneIconHtml(sk, 44)}</span><span class="item-slot-name">${breakableName(escapeHtml(stoneName(sk)))}</span></button>`).join('')
+        || `<div class="room-detail-row">${ui('stone_exchange_none')}</div>`;
+}
+function exchangeStones(wantKey){
+    if (gamePhase!=='build' || monstersEligibleForStone(wantKey).length===0) return;
+    if (spareStoneCount() < STONE_EXCHANGE_COST){ showToast(ui('stone_exchange_short')); return; }
+    // 数が多い石から使う（めずらしい石を残す）
+    for (let i=0; i<STONE_EXCHANGE_COST; i++){
+        const sk = spareStoneKeys().sort((a,b) => stoneInventory[b]-stoneInventory[a])[0];
+        if (--stoneInventory[sk] <= 0) delete stoneInventory[sk];
+    }
+    stoneInventory[wantKey] = (stoneInventory[wantKey]||0) + 1;
+    SFX.play('levelup');
+    saveGameState(); // 石を交換したとき
+    renderItemInventoryModal();
+    closeStoneExchange();
 }
 let pendingItemAction = null; // { kind:'stone'|'equip', keyOrId }（keyOrIdはstoneならstoneKey、equipならinventoryのid）
 // 候補が1体だけでも自動適用はせず、必ずピッカーで「このモンスターに使いますか？」を確認してから進化させる
@@ -6657,7 +6777,7 @@ function openItemTargetPicker(kind, keyOrId, candidateMonsters){
             const gain = Math.round(equipGainAmount(m, pickedItem.itemKey));
             gainHtml = `<span class="monster-picker-gain ${gain>=0?'up':'down'}">${ui('eq_gain_label')} ${gain>=0?'▲+':'▼'}${gain}</span>`;
             const curItem = m.equippedItem ? itemInfo(m.equippedItem.itemKey) : null;
-            equippedHtml = `<span class="monster-picker-equipped">${curItem ? escapeHtml(curItem.name_ja) : ui('eq_empty_slot')}</span>`;
+            equippedHtml = `<span class="monster-picker-equipped">${curItem ? escapeHtml(curItem.name) : ui('eq_empty_slot')}</span>`;
         }
         return `<button class="monster-picker-btn" onclick="confirmItemTargetPick(${m.id})">
             ${monsterIconHtml(sp, 40)}
@@ -6708,7 +6828,7 @@ function equipCardHtml(it, m, o){
     return `<${tagName} class="eq-card rarity-${it.tier}${o.cls ? ' '+o.cls : ''}"${o.onclick ? ` onclick="${o.onclick}"` : ''}>
         ${itemImageHtml(it)}
         <div class="eq-card-main">
-            <div class="eq-card-name">${escapeHtml(it.name_ja)}</div>
+            <div class="eq-card-name">${escapeHtml(it.name)}</div>
             <div><span class="eq-stars">${'★'.repeat(it.tier+1)}</span>${tags}</div>
             ${itemChipsHtml(it, m.speciesKey)}
         </div>
@@ -6877,11 +6997,11 @@ function showNextBatchResult(){
     if (!m){ showNextBatchResult(); return; } // 何らかの理由で対象が消えていたら飛ばす
     if (item.kind==='stone'){
         const sp = speciesInfo(m.speciesKey);
-        document.getElementById('batch-result-title').textContent = uif('evolution_result_title', sp.name_ja);
+        document.getElementById('batch-result-title').textContent = uif('evolution_result_title', sp.name);
         document.getElementById('batch-result-body').innerHTML = monsterDetailCoreHtml(m);
     } else {
         const it = itemInfo(item.itemKey);
-        document.getElementById('batch-result-title').textContent = uif('batch_equip_result_title', it.name_ja);
+        document.getElementById('batch-result-title').textContent = uif('batch_equip_result_title', it.name);
         const statRows = EQ_STAT_KEYS.map(([k,lk,cls], i) => {
             const before = item.before[i], after = item.after[i], d = after-before;
             return `<div class="eq-stat-row"><span class="unit-stat-label ${cls}">${ui(lk)}</span><span>${before}</span><span class="eq-arrow">▶</span><span class="eq-after">${after}</span><span class="eq-delta ${d>0?'up':d<0?'down':'same'}">${d>0?'▲+'+d:d<0?'▼'+d:'±0'}</span></div>`;
@@ -7211,19 +7331,20 @@ function trapAffectedCells(trap, room){
 // featureDesc：ステージ題名カードに出す特徴の一言（数値は出さず、定性的に言うだけ。無ければ何も出さない）。{gem}の位置に、featureGemの宝石（素の絵）を出す。featureToneは文字色（good=緑／bad=橙）。
 // elementProbMult：マップに出る素の出現確率の倍率（指定した素だけ。他の素の確率は変わらない）。山＝道具の素が半分、街＝召喚の素が半分
 const AREA_TYPES = [
-    { key:'cave',     name_ja:'洞窟', icon:'⛰️', effectDesc:'活力+20%', featureDesc:'このステージでは、{gem}活力の素が多い', featureGem:'gem-citrine', featureTone:'good',   mapImage:'images/map/map1.webp',
+    { key:'cave',     name_ja:'洞窟', icon:'⛰️', effectDesc:'活力+20%', featureDesc:'このエリアでは、{gem}活力の素が多い', featureGem:'gem-citrine', featureTone:'good',   mapImage:'images/map/map1.webp',
       vitMult:1.2,  manaMult:1,    roomCostMult:1 },
-    { key:'forest',   name_ja:'森',   icon:'🌲', effectDesc:'魔力+20%', featureDesc:'このステージでは、{gem}魔力の素が多い', featureGem:'gem-sapphire', featureTone:'good',   mapImage:'images/map/map2.webp',
+    { key:'forest',   name_ja:'森',   icon:'🌲', effectDesc:'魔力+20%', featureDesc:'このエリアでは、{gem}魔力の素が多い', featureGem:'gem-sapphire', featureTone:'good',   mapImage:'images/map/map2.webp',
       vitMult:1,    manaMult:1.2,  roomCostMult:1 },
     { key:'spring',   name_ja:'泉',   icon:'💧', effectDesc:'', featureDesc:'', featureGem:'', featureTone:'',   mapImage:'images/map/map3.webp',
       vitMult:1,    manaMult:1,    roomCostMult:1 },
-    { key:'mountain', name_ja:'山',   icon:'🏔️', effectDesc:'道具の素が半分', featureDesc:'このステージでは、{gem}道具の素が少ない', featureGem:'gem-ruby', featureTone:'bad',   mapImage:'images/map/map4.webp',
+    { key:'mountain', name_ja:'山',   icon:'🏔️', effectDesc:'道具の素が半分', featureDesc:'このエリアでは、{gem}道具の素が少ない', featureGem:'gem-ruby', featureTone:'bad',   mapImage:'images/map/map4.webp',
       vitMult:1,    manaMult:1,    roomCostMult:1,   elementProbMult:{ tool:0.5 } },
-    { key:'town',     name_ja:'街',   icon:'🏘️', effectDesc:'召喚の素が半分', featureDesc:'このステージでは、{gem}召喚の素が少ない', featureGem:'gem-amethyst', featureTone:'bad',   mapImage:'images/map/map5.webp',
+    { key:'town',     name_ja:'街',   icon:'🏘️', effectDesc:'召喚の素が半分', featureDesc:'このエリアでは、{gem}召喚の素が少ない', featureGem:'gem-amethyst', featureTone:'bad',   mapImage:'images/map/map5.webp',
       vitMult:1,    manaMult:1,    roomCostMult:1,   elementProbMult:{ summon:0.5 } },
-    { key:'castle',   name_ja:'城',   icon:'🏰', effectDesc:'建設費+50%', featureDesc:'このステージでは、部屋づくりに{gem}活力がよけいにかかる', featureGem:'gem-citrine', featureTone:'bad', mapImage:'images/map/map6.webp',
+    { key:'castle',   name_ja:'城',   icon:'🏰', effectDesc:'建設費+50%', featureDesc:'このエリアでは、部屋づくりに{gem}活力がよけいにかかる', featureGem:'gem-citrine', featureTone:'bad', mapImage:'images/map/map6.webp',
       vitMult:1,    manaMult:1,    roomCostMult:1.5 },
 ];
+addLocalizedNames(AREA_TYPES);
 const STORY_ENDING_MAP_IMAGE = 'images/map/map7.webp'; // 城クリア後のエピローグ専用（全エリア制圧後の魔王城の絵）
 function areaTypeAt(areaIdx){
     const idx = Math.min(Math.max(areaIdx,1), AREA_TYPES.length) - 1;
@@ -7321,6 +7442,7 @@ const STORY_SPEAKERS = {
 // 1ステージ目は先頭の2人、2ステージ目は先頭の3人、3ステージ目以降は4人全員（heroCountForStage）。
 // どのエリアも先頭の2人は「男剣士」と「男アーチャー」（1ステージ目は基本の兵）。3・4人目にそのエリアの新しい仲間を置く。
 // くのいち・雷の騎士は終盤のエリア（街・城）から登場させる。ストーリーモードのエリア進行でも、ステージ選択からの個別プレイでも、そのエリアの並びが使われる
+addLocalizedNames(Object.values(STORY_SPEAKERS));
 const STORY_PARTY = {
     1: ['swordsman', 'archer', 'priest',   'shield'],     // 洞窟：プリースト・盾騎士
     2: ['swordsman', 'archer', 'archer_f', 'bard'],       // 森：女アーチャー・吟遊詩人が加入
@@ -7497,7 +7619,7 @@ const STORY_SCRIPT = {
         { speaker:'swordsman', face:'panic', text:'ゆ、勇者殿！？　いつからそこに！？' },
         { speaker:'swordsman_f', face:'smile', text:'ついさっきよ。みんな、おつかれさま' },
         { speaker:'archer', face:'surprise', text:'王都におられたはずでは？' },
-        { speaker:'swordsman_f', face:'normal', text:'この街のモンスターたちが、教えてくれたの' },
+        { speaker:'swordsman_f', face:'normal', text:'この街の魔物たちが、教えてくれたの' },
         { speaker:'swordsman_f', face:'normal', text:'「魔王さまは、小さいけれど、やさしい子だ」って' },
         { speaker:'swordsman', face:'surprise', text:'やさしい子……？　魔王が？' },
         { speaker:'swordsman_f', face:'normal', text:'本当かどうかは、まだわからないわ' },
@@ -7523,7 +7645,7 @@ const STORY_SCRIPT = {
         { speaker:'narration', text:'そのころ、人間たちは――' },
         { speaker:'thunder', face:'angry', text:'勇者殿、相手は魔王です' },
         { speaker:'thunder', face:'angry', text:'子どもでも、油断してはいけません' },
-        { speaker:'swordsman_f', face:'normal', text:'ええ、わかってる。でも、街のモンスターたちの言葉が気になるの' },
+        { speaker:'swordsman_f', face:'normal', text:'ええ、わかってる。でも、街の魔物たちの言葉が気になるの' },
         { speaker:'swordsman', face:'normal', text:'……俺もだ' },
         { speaker:'swordsman', face:'normal', text:'魔王は悪いやつだと思っていたが、本当にそうなのか、わからなくなってきた' },
         { speaker:'archer', face:'surprise', text:'剣士殿が、そんなことを言うとは……' },
@@ -7548,7 +7670,7 @@ const STORY_ENDING = [
     { speaker:'maou',      face:'normal',   text:'……城は、返してもらうぞ。ここは魔界じゃ。人間界へ帰るがよい' },
     { speaker:'swordsman_f', side:'right', face:'normal', text:'ええ、そうさせてもらうわ' },
     { speaker:'swordsman_f', side:'right', face:'normal', text:'魔界のみんなにも、もう迷惑はかけないわ' },
-    { speaker:'swordsman_f', side:'right', face:'smile', text:'街のモンスターたちが言っていた通りね。あなたは、やさしい魔王だわ' },
+    { speaker:'swordsman_f', side:'right', face:'smile', text:'街の魔物たちが言っていた通りね。あなたは、やさしい魔王だわ' },
     { speaker:'maou',      face:'panic',    text:'や、やさしいなどと言うな！' },
     // ②魔王軍と人間の戦士たち
     { speaker:'swordsman', side:'right', face:'grin',   text:'いやあ、いい迷宮だったぞ！　何度も負けて、悔しかったがな！' },
@@ -7674,9 +7796,9 @@ function renderStoryLine(){
             el.classList.toggle('dim', on && side!==speakerSide);
         });
         const nameEl = document.getElementById('story-name');
-        nameEl.textContent = isNarration ? '' : STORY_SPEAKERS[line.speaker].name_ja;
+        nameEl.textContent = isNarration ? '' : STORY_SPEAKERS[line.speaker].name;
         nameEl.classList.toggle('right', speakerSide==='right');
-        document.getElementById('story-text').innerHTML = line.text; // セリフ中の<b>で強調語を大きく表示するためinnerHTML
+        document.getElementById('story-text').innerHTML = trText(line.text); // セリフ中の<b>で強調語を大きく表示するためinnerHTML
         document.getElementById('story-text').classList.toggle('story-narration-text', isNarration);
         document.getElementById('story-next-hint').classList.toggle('hidden', storyLineIndex >= storyLines.length-1);
     };
@@ -7737,12 +7859,12 @@ let stageTitleOnComplete = null;
 function showStageTitleCard(areaIdx, onComplete){
     const area = areaTypeAt(areaIdx);
     document.getElementById('stage-title-num').textContent = uif('stage_title_num_label', areaIdx);
-    document.getElementById('stage-title-name').textContent = uif('stage_title_name_label', area.name_ja);
+    document.getElementById('stage-title-name').textContent = uif('stage_title_name_label', area.name);
     {
         const fe = document.getElementById('stage-title-feature');
         fe.className = 'stage-title-feature' + (area.featureTone ? ' tone-' + area.featureTone : '');
         fe.innerHTML = area.featureDesc
-            ? '（' + escapeHtml(area.featureDesc).replace('{gem}', `<span class="gem-chip-lg ${area.featureGem||''}"></span>`) + '）'
+            ? '（' + escapeHtml(trText(area.featureDesc)).replace('{gem}', `<span class="gem-chip-lg ${area.featureGem||''}"></span>`) + '）'
             : '';
     }
     stageTitleOnComplete = onComplete || null;
@@ -7851,6 +7973,7 @@ HERO_CLASSES.forEach(c => { c.tierStart = c.tierStart.map(v => Math.max(1, v * H
 // 勇者はパッシブを持たず、職ごとに1つだけのスキルを持つ。攻撃・行動の機会ごとに間合い別の確率で抽選し、1戦闘につき最大3回まで発動できる
 // （発動できなくなるターンのルール＝クールダウンはない）。使い切った後は通常攻撃のみ
 // （モンスターのアクティブスキルも同じ確率・同じ回数上限。ACTIVE_SKILL_CHANCE／ACTIVE_SKILL_MAX_USES）
+addLocalizedNames(HERO_CLASSES);
 function heroClassInfo(key){ return HERO_CLASSES.find(c=>c.key===key); }
 function heroSkillTriggers(hero){
     const cls = heroClassInfo(hero.heroClassKey);
@@ -7933,6 +8056,7 @@ let demonLordSkillLevels = {};             // skillKey -> 習得Lv（0または�
 let demonLordSkillUsesThisBattle = 0;      // この戦闘での合計使用回数
 let demonLordSkillUsedKeysThisBattle = []; // この戦闘で使用済みのスキルkey（同じスキルは1戦闘1回まで）
 let pendingDemonLordSkill = null;          // 対象選択待ち：{ sk, selectedHeroIds } / roomは即決定なのでroom用には使わない
+addLocalizedNames(DEMON_LORD_SKILLS);
 function demonLordSkillLevel(key){ return demonLordSkillLevels[key] || 0; }
 function demonLordSkillOwned(key){ return demonLordSkillLevel(key) > 0; }
 function demonLordSkillAvailable(key){
@@ -7969,22 +8093,22 @@ function demonLordSkillDescription(sk){
 function resolveDemonLordSkill(sk, targets){
     if (!targets || targets.length===0) return;
     recordSkillUse('DL:'+sk.key);
-    battleEvent(uif('battle_event_dl_skill', sk.name_ja), 'good');
+    battleEvent(uif('battle_event_dl_skill', sk.name), 'good');
     if (sk.dmgType){
         const power = demonLordSkillDamage(sk);
         repSourceOverride = 'DLskill:'+sk.key; // テストプレイデータ上で、魔王の通常攻撃と区別して集計する
         targets.forEach(h => {
             const dmg = damageToMonster(power, h, sk.dmgType);
             applyDamage('hero', h, dmg, demonLordUnit);
-            logBattle(uif('battle_log_demonlord_skill_dmg', sk.name_ja, uif('hero_label', h.id), dmg));
+            logBattle(uif('battle_log_demonlord_skill_dmg', sk.name, uif('hero_label', h.id), dmg));
         });
         repSourceOverride = null;
     } else if (sk.status==='poison'){
         targets.forEach(h => applyStatus(h, 'poison', 0));
-        logBattle(uif('battle_log_demonlord_skill', sk.name_ja));
+        logBattle(uif('battle_log_demonlord_skill', sk.name));
     } else if (sk.status){
         targets.forEach(h => applyStatus(h, sk.status, sk.baseDuration||0));
-        logBattle(uif('battle_log_demonlord_skill', sk.name_ja));
+        logBattle(uif('battle_log_demonlord_skill', sk.name));
     }
     demonLordSkillUsesThisBattle++;
     demonLordSkillUsedKeysThisBattle.push(sk.key);
@@ -8018,7 +8142,7 @@ function renderSkillSelectModal(){
         const used = demonLordSkillUsedKeysThisBattle.includes(sk.key);
         const available = demonLordSkillAvailable(sk.key);
         return `<button class="sort-btn" style="text-align:left; padding:8px 12px;" ${available?'':'disabled'} onclick="onDemonLordSkillPicked('${sk.key}')">
-            <div class="skill-name-row">${sk.icon} <span class="skill-name-big">${escapeHtml(sk.name_ja)}</span> <span style="color:var(--teal); font-weight:800;">Lv.${lv}</span></div>
+            <div class="skill-name-row">${sk.icon} <span class="skill-name-big">${escapeHtml(sk.name)}</span> <span style="color:var(--teal); font-weight:800;">Lv.${lv}</span></div>
             <div style="font-size:0.78rem; color:var(--ink-dim); margin-top:2px;">${demonLordSkillDescription(sk)}${used?'　'+ui('skill_used_tag'):''}</div>
         </button>`;
     }).join('') + `</div>`;
@@ -8038,7 +8162,7 @@ function onDemonLordSkillPicked(key){
     clearTimeout(battleTimer);
     updateSpeedButtons();
     const maxT = demonLordSkillMaxTargets(sk);
-    showToast(maxT>1 ? uif('skill_target_prompt_multi', sk.name_ja, 0, maxT) : uif('skill_target_prompt', sk.name_ja));
+    showToast(maxT>1 ? uif('skill_target_prompt_multi', sk.name, 0, maxT) : uif('skill_target_prompt', sk.name));
 }
 // 発動後の共通後始末：勇者全滅なら戦闘終了、そうでなければ一時停止を解除して戦闘を再開する
 function finishSkillTargeting(){
@@ -8076,7 +8200,7 @@ function handleBattleSkillTargetClick(e){
         resolveDemonLordSkill(sk, targets);
         finishSkillTargeting();
     } else {
-        showToast(uif('skill_target_prompt_multi', sk.name_ja, pend.selectedHeroIds.length, maxT));
+        showToast(uif('skill_target_prompt_multi', sk.name, pend.selectedHeroIds.length, maxT));
     }
 }
 // ---- ステージクリア報酬：3種類の中から1つ選んでスキルを習得/レベルアップ ----
@@ -8095,7 +8219,7 @@ function renderSkillRewardModal(){
         const curLv = demonLordSkillLevel(sk.key);
         const lvText = curLv>0 ? `Lv.${curLv} → Lv.${curLv+1}` : ui('skill_reward_new_label');
         return `<button class="sort-btn" style="width:100%; text-align:left; padding:10px 14px; margin-bottom:8px;" onclick="chooseSkillReward('${sk.key}')">
-            <div class="skill-name-row">${sk.icon} <span class="skill-name-big">${escapeHtml(sk.name_ja)}</span></div>
+            <div class="skill-name-row">${sk.icon} <span class="skill-name-big">${escapeHtml(sk.name)}</span></div>
             <div style="font-size:0.78rem; color:var(--ink-dim); margin-top:2px;">${demonLordSkillDescription(sk)}</div>
             <div style="font-size:0.82rem; color:var(--teal); font-weight:700; margin-top:2px;">${lvText}</div>
         </button>`;
@@ -8323,15 +8447,28 @@ function heroTeamBattleStats(classKeys, stageNum, lvMults, areaIdx){
 function numberedHeroNames(names){
     const total = {}, seen = {};
     names.forEach(n => { total[n] = (total[n]||0) + 1; });
-    return names.map(n => { if (total[n]<=1) return n; seen[n] = (seen[n]||0) + 1; return n + seen[n]; });
+    return names.map(n => { if (total[n]<=1) return n; seen[n] = (seen[n]||0) + 1; return n + (currentLang==='en' ? ' ' : '') + seen[n]; });
 }
-function heroPreviewCardHtml(entry, displayName){
-    const cls = heroClassInfo(entry.classKey);
-    return `<div class="monster-picker-btn static">
+// 迎撃確認のカード：同じ勇者は1枚にまとめて「×6」。間合いとスキルも見せて、対策を立てられるようにする
+function heroSkillInfo(classKey){
+    const skill = heroClassInfo(classKey).skill, key = skill.type==='chargedShot' ? 'hero_skill_charge' : heroSkillCalloutKey(skill);
+    return { name: ui(key).replace(/[！!…]+$/, ''), desc: ui(key.replace('hero_skill_', 'hero_desc_')) };
+}
+function heroPreviewGroupHtml(list){
+    const entry = list[0], cls = heroClassInfo(entry.classKey), sk = heroSkillInfo(entry.classKey);
+    const lvs = list.map(e => heroLevelOf(stage, e.lvMult)), lo = Math.min(...lvs), hi = Math.max(...lvs);
+    return `<div class="hero-preview-card${entry.isBoss ? ' boss' : ''}">
+        ${list.length>1 ? `<b class="hero-preview-count">×${list.length}</b>` : ''}${entry.isBoss ? `<span class="boss-tag">${ui('boss_tag')}</span>` : ''}
         ${heroPreviewSpriteHtml(entry.classKey, entry.gender, cls.emoji)}
-        <span class="monster-picker-name">${escapeHtml(displayName || (entry.storyKey ? STORY_SPEAKERS[entry.storyKey].name_ja : cls.name_ja))}</span>
-        <span class="monster-picker-meta"><b class="hero-preview-lv">Lv.${heroLevelOf(stage, entry.lvMult)}</b>${entry.isBoss ? `<span class="boss-tag">${ui('boss_tag')}</span>` : ''}</span>
+        <span class="monster-picker-name">${escapeHtml(entry.storyKey ? STORY_SPEAKERS[entry.storyKey].name : cls.name)}</span>
+        <span class="monster-picker-meta"><b class="hero-preview-lv">Lv.${lo===hi ? lo : lo+'〜'+hi}</b><span class="${roleTextClass(cls.role)}">${roleLabel(cls.role)}</span></span>
+        <span class="hero-preview-skill"><b>${escapeHtml(sk.name)}</b>${escapeHtml(sk.desc)}</span>
     </div>`;
+}
+function heroPreviewGroups(preview){
+    const groups = new Map();
+    preview.forEach(e => { const k = e.storyKey || e.classKey+'_'+e.gender; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); });
+    return [...groups.values()];
 }
 function requestStartBattle(){
     if (gamePhase!=='build') return;
@@ -8340,8 +8477,7 @@ function requestStartBattle(){
     if (demonLordRoomId===null || !demonLordCell){ showToast(ui('err_no_demonlord')); return; }
     pendingBattleHeroPreview = buildBattleHeroPreview();
     document.getElementById('battle-confirm-stage-title').textContent = uif(stage>=STAGE_FINAL ? 'battle_confirm_final_title' : 'battle_confirm_stage_title', stage);
-    const previewNames = numberedHeroNames(pendingBattleHeroPreview.map(e => e.storyKey ? STORY_SPEAKERS[e.storyKey].name_ja : heroClassInfo(e.classKey).name_ja));
-    document.getElementById('battle-confirm-hero-grid').innerHTML = pendingBattleHeroPreview.map((e, i) => heroPreviewCardHtml(e, previewNames[i])).join('');
+    document.getElementById('battle-confirm-hero-grid').innerHTML = heroPreviewGroups(pendingBattleHeroPreview).map(heroPreviewGroupHtml).join('');
     document.getElementById('battle-confirm-modal').classList.remove('hidden');
 }
 function closeBattleConfirm(){ document.getElementById('battle-confirm-modal').classList.add('hidden'); }
@@ -8373,7 +8509,7 @@ function showBossCutin(areaIdx, onDone){
     const el = document.getElementById('cutin-overlay');
     el.classList.remove('hidden', 'finale');
     el.classList.remove('play'); void el.offsetWidth; el.classList.add('play'); // 入場アニメを毎回やり直す
-    document.getElementById('ci-name').textContent = STORY_SPEAKERS[c.speaker].name_ja;
+    document.getElementById('ci-name').textContent = STORY_SPEAKERS[c.speaker].name;
     renderCutinLine();
 }
 function renderCutinLine(){
@@ -8381,7 +8517,7 @@ function renderCutinLine(){
     const face = document.getElementById('ci-face');
     face.src = storyFaceUrl(c.speaker, l.face);
     face.classList.remove('pop'); void face.offsetWidth; face.classList.add('pop');
-    document.getElementById('ci-text').textContent = l.text;
+    document.getElementById('ci-text').textContent = trText(l.text);
 }
 function advanceBossCutin(){
     if (!cutinState || cutinState.finishing) return;
@@ -8440,7 +8576,7 @@ function startBattle(){
     }
     // demonLordCellと同じオブジェクトを参照する。位置・HPが建設フェーズ側にもそのまま引き継がれる
     battleEvents = []; battleBreachedRooms = {};
-    battleHeroNames = numberedHeroNames(battleHeroes.map(h => h.storyKey ? STORY_SPEAKERS[h.storyKey].name_ja : uif('hero_label', h.id)));
+    battleHeroNames = numberedHeroNames(battleHeroes.map(h => h.storyKey ? STORY_SPEAKERS[h.storyKey].name : uif('hero_label', h.id)));
     demonLordUnit = demonLordCell;
     demonLordUnit.alive = demonLordUnit.hp > 0;
     demonLordUnit.roomId = demonLordRoomId; // モンスター側の行動関数がunit.roomIdで部屋を判定できるようにする
@@ -8492,7 +8628,7 @@ function updateSidePanelVisibility(){
 function logBattle(msg){}
 function renderHeroList(){
     const wrap = document.getElementById('battle-heroes-list');
-    const heroNames = battleHeroNames.length===battleHeroes.length ? battleHeroNames : numberedHeroNames(battleHeroes.map(h => h.storyKey ? STORY_SPEAKERS[h.storyKey].name_ja : uif('hero_label', h.id)));
+    const heroNames = battleHeroNames.length===battleHeroes.length ? battleHeroNames : numberedHeroNames(battleHeroes.map(h => h.storyKey ? STORY_SPEAKERS[h.storyKey].name : uif('hero_label', h.id)));
     wrap.innerHTML = battleHeroes.map((h, i) => `
         <div class="hero-hp-row${h.alive?'':' dead'}">
             <span class="hero-hp-name">${h.isBoss ? '👑' : h.emoji} ${escapeHtml(heroNames[i])}</span>
@@ -8527,7 +8663,7 @@ function renderBattleStatus(){
     setHtmlIfChanged(document.getElementById('battle-ranking'), ranked.length===0 ? `<div class="battle-rank-empty">${ui('battle_rank_empty')}</div>` : ranked.map((e,i) => {
         const isDl = !!e.m.isDemonLord;
         const icon = isDl ? demonLordIconHtml(22) : monsterIconHtml(speciesInfo(e.m.speciesKey), 22);
-        const name = isDl ? ui('demonlord_label') : speciesInfo(e.m.speciesKey).name_ja;
+        const name = isDl ? ui('demonlord_label') : speciesInfo(e.m.speciesKey).name;
         return `<div class="battle-rank-row"><span class="battle-rank-no">${i+1}</span>${icon}<span class="battle-rank-name">${escapeHtml(name)} <small>Lv.${monsterLevel(e.m.xp||0)}</small></span><span class="battle-rank-dmg">${Math.round(e.dealt)}<small> dmg</small></span></div>`;
     }).join(''));
     // できごと：新しいものが下。入りきらない古いものは上から隠れる
@@ -8770,7 +8906,7 @@ function moveOneStepToward(unit, target, room, roomId){
 function unitLabel(side, unit){
     if (side==='hero') return uif('hero_label', unit.id);
     if (unit.isDemonLord) return ui('demonlord_label');
-    return speciesInfo(unit.speciesKey).name_ja;
+    return speciesInfo(unit.speciesKey).name;
 }
 // 戻り値: 魔王がこの一撃で倒された場合はtrue（呼び出し側でゲームオーバー判定に使う）
 function unitIconId(side, target){
@@ -8812,13 +8948,24 @@ function showFloatingDamage(side, target, dmg){
 // 勇者スキルの回復量（緑）・スキル名（水色）も同じ浮かぶ文字で見せる
 function showFloatingHeal(target, amount){ recordHealStat(target, amount); spawnFloatingText(target, '+'+amount, 'floating-damage dmg-heal'); }
 function showSkillCallout(unit, text){ spawnFloatingText(unit, text, 'floating-damage dmg-skill'); }
+let liveSkillTexts = []; // いま浮かんでいるスキル名（重なりよけ用）
 function spawnFloatingText(target, text, className){
     if (!gridEl) return;
+    // 同じ場所にスキル名が重なると読めないので、いま出ている文字の上へずらす。3段まで埋まっていたら出さない
+    const isSkill = className.includes('dmg-skill'), now = performance.now();
+    let lane = 0;
+    if (isSkill){
+        liveSkillTexts = liveSkillTexts.filter(t => now - t.at < 700);
+        const near = liveSkillTexts.filter(t => Math.abs(t.r-target.r)<=1 && Math.abs(t.c-target.c)<=3).map(t => t.lane);
+        while (near.includes(lane)) lane++;
+        if (lane>=3) return;
+        liveSkillTexts.push({ r:target.r, c:target.c, lane, at:now });
+    }
     const num = document.createElement('div');
     num.className = className;
     num.textContent = text;
     num.style.left = (px(target.c) + CELL/2) + 'px';
-    num.style.top = px(target.r) + 'px';
+    num.style.top = (px(target.r) - lane*17) + 'px';
     gridEl.appendChild(num);
     if (num.animate){
         const anim = num.animate([
@@ -8888,13 +9035,13 @@ function applyDamage(side, target, dmg, attackerUnit){
         } else if (rollRevival(target)){
             // 復活：戦闘不能にならず、最大HPの一定割合で即座に生き返る（アンデッド系統）
             target.hp = Math.max(1, Math.round(target.maxHp * REVIVAL_HP_RATIO));
-            logBattle(uif('battle_log_revival', speciesInfo(target.speciesKey).name_ja));
+            logBattle(uif('battle_log_revival', speciesInfo(target.speciesKey).name));
         } else {
             // HP0でも一覧からは消さず、マップ上に「戦闘不能」として残す（後で回復可能にするため）
             recordDownStat(target, repSrcKey);
             onMonsterDowned(target);
-            logBattle(uif('battle_log_monster_down', speciesInfo(target.speciesKey).name_ja));
-            battleEvent(uif('battle_event_monster_down', speciesInfo(target.speciesKey).name_ja), 'bad');
+            logBattle(uif('battle_log_monster_down', speciesInfo(target.speciesKey).name));
+            battleEvent(uif('battle_event_monster_down', speciesInfo(target.speciesKey).name), 'bad');
         }
     }
     return false;
@@ -9516,9 +9663,10 @@ function endBattle(outcome){
     // 迎撃ボタンを押したときのセーブ（迎撃前の状態）が残っていると、負けた／エリアをクリアした後に更新して「つづきから」を選んだとき、
     // 勝敗が決まる前に戻ってしまう。ゲームオーバー・エリアクリアでは続きの迷宮が無いので、ここで捨てる（勝って次のステージへ進む場合は、
     // proceedNextStageの最後で新しい状態を保存し直す）
-    if (!(outcome==='victory' && stage<STAGE_FINAL)) clearGameSave();
+    const canRetryStage = outcome!=='victory' && stageRetryAllowed();
+    if (!(outcome==='victory' && stage<STAGE_FINAL) && !canRetryStage) clearGameSave(); // やり直せる難易度では、迎撃前のセーブを残しておく
     // ランキング用の記録：戦闘回数と、到達したステージ数（ストーリーモードのみ）
-    if (playMode==='story'){
+    if (playMode==='story' && !storyCleared){ // 全クリアして登録が済んだ周は、もう数えない（城だけ遊び直して、もう一度登録されるのを防ぐ）
         storyRunBattles++;
         if (outcome==='victory') storyRunBest = Math.max(storyRunBest, (currentAreaIndex-1)*STAGE_FINAL + stage);
         if (areaStats.areaCleared){ storyRunScore += computeAreaScore().total; storyRunPartial = 0; }          // エリア制圧：このエリアの得点を確定する
@@ -9530,7 +9678,7 @@ function endBattle(outcome){
     // 最終侵攻(STAGE_FINAL=7)の勇者を倒した場合、そのエリアの1ゲームがクリア
     if (outcome==='victory' && stage>=STAGE_FINAL){
         const isLastArea = currentAreaIndex >= AREA_TYPES.length;
-        const areaName = currentAreaType().name_ja;
+        const areaName = currentAreaType().name;
         if (playMode==='story'){
             // ステージ選択からの個別プレイ(practice)では進行状況を変えない
             if (isLastArea){ storyCleared = true; storyClearedBy[gameDifficulty] = true; }
@@ -9565,7 +9713,9 @@ function endBattle(outcome){
         return;
     }
     showBattleResult({ defeat:true, sub:'😈', main: ui('battle_result_defeat_title'), msg: ui('battle_result_defeat_msg'), note: areaScoreNote(),
-        primary: [{ label: ui('btn_retry_area'), onclick: 'closeBattleResultAndRestart()' }],
+        primary: canRetryStage
+            ? [{ label: uif('btn_retry_stage', stage), onclick: 'retryStageFromPrep()' }, { label: ui('btn_retry_area'), onclick: 'closeBattleResultAndRestart()', cls: 'btn-sm' }]
+            : [{ label: ui('btn_retry_area'), onclick: 'closeBattleResultAndRestart()' }],
         secondary: [ ...(playMode==='story' ? [{ label: ui('btn_restart_story'), onclick: 'restartStoryFromBeginning()', cls: 'btn-danger btn-sm' }] : []), btnScore, btnTitle ] });
 }
 // ストーリー全クリア：ランキング登録の結果（'ok'／'fail'／'none'）。ゲームクリア画面に添える
@@ -9664,10 +9814,12 @@ function scCardHtml(titleKey, chipsHtml, wide){
     if (!chipsHtml) return '';
     return `<div class="sc-card${wide?' sc-card-wide':''}"><div class="sc-card-title">${ui(titleKey)}</div><div class="sc-chip-grid">${chipsHtml}</div></div>`;
 }
+// 長い魔物名が語の途中で折れないよう、語の切れ目だけで改行できるようにする（例：ファイアー｜ドラゴン）。渡すのはescapeHtml済みの文字列
+function breakableName(html){ return html.replace(/(?!^)(ゴーレム|ミノタウロス|スライム|ウェアウルフ|グリフォン|スピリット|マジック|(?<!マジック)(?:ナイト|ロード)|メイジ|ウィザード|レンジャー|ハンター|ドラゴン)/g, '<wbr>$1'); }
 function scChipHtml(iconHtml, labelHtml, count, topLabel){
     const badge = count>1 ? `<span class="sc-chip-badge">×${count}</span>` : '';
     const top = topLabel ? `<div class="sc-chip-top">${topLabel}</div>` : '';
-    return `<div class="sc-chip${topLabel?' has-top':''}">${badge}${top}<div class="sc-chip-icon">${iconHtml}</div><div class="sc-chip-label">${labelHtml}</div></div>`;
+    return `<div class="sc-chip${topLabel?' has-top':''}">${badge}${top}<div class="sc-chip-icon">${iconHtml}</div><div class="sc-chip-label">${breakableName(labelHtml)}</div></div>`;
 }
 // 戦利品は「獲得した進化の石」「召喚された魔物」「発見した道具」の3種類。種類ごとに1つのカードにまとめ、
 // カードの中はアイコン主体の小さなチップを並べる（名前を書いた横長の行を積み上げると、数が増えるほど際限なく縦に伸びるため）
@@ -9682,10 +9834,10 @@ function stageLootCardsHtml(){
             chipsByKind.stone.push(scChipHtml(stoneIconHtml(key, 34), escapeHtml(stoneName(key)), n));
         } else if (kind==='monster'){
             const sp = speciesInfo(key);
-            chipsByKind.monster.push(scChipHtml(monsterIconHtml(sp, 36), escapeHtml(sp.name_ja), n));
+            chipsByKind.monster.push(scChipHtml(monsterIconHtml(sp, 36), escapeHtml(sp.name), n));
         } else {
             const it = itemInfo(key);
-            chipsByKind.equip.push(scChipHtml(itemImageHtml(it), escapeHtml(it.name_ja), n));
+            chipsByKind.equip.push(scChipHtml(itemImageHtml(it), escapeHtml(it.name), n));
         }
     });
     return scCardHtml('loot_section_stone', chipsByKind.stone.join(''))
@@ -9723,6 +9875,13 @@ function closeStageIncomeModal(){
     lastAutoHealInfo = null;
     maybeOfferDemonLordSkillReward();
     saveGameState(); // ステージクリア後、建設フェーズに戻ったとき
+}
+// 負けたとき、迎撃ボタンを押す直前の準備に戻れるのは、やさしい・ふつうだけ（むずかしい以上は、エリアの最初から）
+function stageRetryAllowed(){ return (gameDifficulty==='easy' || gameDifficulty==='normal') && !!readSave(currentSaveKey()); }
+function retryStageFromPrep(){
+    const data = readSave(currentSaveKey());
+    document.getElementById('battle-result-modal').classList.add('hidden');
+    if (data) restoreGameFromData(data); else startNewDungeon();
 }
 function closeBattleResultAndRestart(){
     document.getElementById('battle-result-modal').classList.add('hidden');
@@ -10078,7 +10237,7 @@ function setHtmlIfChanged(el, html){
 function renderAll(){
     const curArea = currentAreaType();
     // 「ステージ 3/7」を大きく、エリア名と特徴を下に小さく出す
-    setHtmlIfChanged(document.getElementById('hud-stage-badge'), `${uif('hud_stage_label', Math.min(stage, STAGE_FINAL))}<span class="hud-stage-max">/${STAGE_FINAL}</span><div class="hud-stage-type"><span class="hud-diff hud-diff-${gameDifficulty}">${escapeHtml(difficultyLabel())}</span>${curArea.icon} ${escapeHtml(curArea.name_ja)}${curArea.effectDesc ? '／' + escapeHtml(curArea.effectDesc) : ''}</div>`);
+    setHtmlIfChanged(document.getElementById('hud-stage-badge'), `${uif('hud_stage_label', Math.min(stage, STAGE_FINAL))}<span class="hud-stage-max">/${STAGE_FINAL}</span><div class="hud-stage-type"><span class="hud-diff hud-diff-${gameDifficulty}">${escapeHtml(difficultyLabel())}</span>${curArea.icon} ${escapeHtml(curArea.name)}${curArea.effectDesc ? '／' + escapeHtml(trText(curArea.effectDesc)) : ''}</div>`);
     const phaseBadge = document.getElementById('hud-phase-badge');
     phaseBadge.textContent = ui(gamePhase==='build' ? 'hud_phase_prepare' : 'hud_phase_battle');
     phaseBadge.classList.toggle('prepare', gamePhase==='build');
@@ -10120,6 +10279,8 @@ const SPECIES_IMAGE_MAP = {
     fire_dragon:'fire_dragon.webp', thunder_dragon:'thunder_dragon.webp',
     white_dragon:'white_dragon.webp', black_dragon:'black_dragon.webp',
 };
+// 卵がかえった瞬間に絵が出るよう、卵から生まれる魔物の絵は先に読み込んでおく
+EGG_STAGE1_SPECIES.forEach(sp => { new Image().src = 'images/mamono/' + SPECIES_IMAGE_MAP[sp.key]; });
 // 4方向シート（田の字：左上=正面/下、右上=背面/上、左下=左、右下=右）のbackground-position
 function facingToBgPosition(facing){
     if (facing==='up') return '100% 0%';
@@ -10157,7 +10318,7 @@ function renderUnitIcons(){
             ? `<span class="unit-sprite" style="background-image:url('images/mamono/${imgFile}'); background-position:${facingToBgPosition(m.facing)};"></span>`
             : `<span>${speciesInfo(m.speciesKey).emoji}</span>`;
         // 総合戦闘力ランクは建設フェーズ（配置検討中）だけマップ上にも小さく出す。戦闘中は邪魔になるので出さない
-        const mapLvMark = inBattle ? '' : `<span class="map-lv-badge">Lv.${m.level||0}</span>`;
+        const mapLvMark = inBattle ? '' : `<span class="map-lv-badge">${m.level||0}</span>`;
         const mapRankMark = inBattle ? '' : `<span class="rank-badge map-rank-badge rank-${combatRank(m)}">${combatRank(m)}</span>`;
         const monsterHtml = bodyHtml
             + (downed ? '' : hpBarHtml(m.hp, m.maxHp))
@@ -10991,7 +11152,7 @@ document.addEventListener('keydown', (ev) => {
 [['openRanking','click'],['closeRanking','back'],['closeSettings','back'],['openNameRegister','click'],['closeNameRegister','back'],['openHowTo','click'],['closeHowTo','back'],
  ['openDifficultySelect','click'],['closeDifficultySelect','back'],['openStageSelect','click'],['closeStageSelect','back'],
  ['startStoryMode','ok'],['startPracticeArea','ok'],['startNewDungeon','ok'],['confirmStartOver','ok'],['confirmStartBattle','ok'],
- ['closeBattleResultAndRestart','ok'],['closeBattleResultAndGoNextArea','ok'],['closeBattleResultToTitle','back'],['confirmReturnTitle','back'],
+ ['closeBattleResultAndRestart','ok'],['retryStageFromPrep','ok'],['continuePractice','ok'],['closeBattleResultAndGoNextArea','ok'],['closeBattleResultToTitle','back'],['confirmReturnTitle','back'],
  ['openMonsterListModal','click'],['closeMonsterListModal','back'],['openItemInventoryModal','click'],['closeItemInventoryModal','back'],
  ['openHealModal','click'],['closeHealModal','back'],['openEquipModal','click'],['closeEquipModal','back'],['selectRoom','select'],['selectMonsterCard','select'],
  ['openMonsterDetailModal','click'],['closeMonsterDetailModal','back'],['openScoreModal','click'],['closeScoreModal','back'],['startTutorial','ok'],
