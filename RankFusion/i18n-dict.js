@@ -5,7 +5,7 @@ const I18N_DICT=[
 ['つづきから',null,'Continue'],['ゲームスタート','スタート','Start'],['はじめから',null,'New game'],
 ['チュートリアル','れんしゅう','Tutorial'],['遊び方','あそびかた','How to play'],['主人公','しゅじんこう','Hero'],['ランキング',null,'Ranking'],['設定','せってい','Settings'],['ホームへ',null,'Home'],
 ['◀ タイトルへ',null,'◀ Title'],['タイトルへ',null,'Title'],['◀ もどる',null,'◀ Back'],['もどる',null,'Back'],
-['セーブを消して はじめから あそびますか？','セーブを けして、はじめから あそびますか？','Delete your save and start a new game?'],['やめる',null,'Cancel'],
+['セーブを消して はじめから あそびますか？','セーブを けして、はじめから あそびますか？','Delete your save and start a new game?'],['やめる',null,'Cancel'],['買いますか？','かいますか？','Buy this?'],['買う','かう','Buy'],
 ['ランキング（仮）','ランキング（テスト）','Ranking (beta)'],['音','おと','Sound'],['言語','ことば','Language'],
 ['カード',null,'Cards'],['なまえを入力','なまえを いれてね','Enter a name'],['追加','ついか','Add'],['けす',null,'Delete'],['ななしさん',null,'No Name'],
 ['のデッキ',null,"'s deck"],['1回クリアで ひらく','1かい クリアすると ひらく','Clear a run once to unlock'],

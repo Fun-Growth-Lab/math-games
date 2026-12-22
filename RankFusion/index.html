@@ -678,6 +678,14 @@ button:disabled{box-shadow:0 5px 0 rgba(0,0,0,.35)}
 #title #btnCont.hidden{display:none}
 #title .tb-start.sm{width:220px;font-size:24px;background:linear-gradient(#60a5fa,#2563eb);box-shadow:0 7px 0 #1e3a8a,0 12px 22px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.4);animation:none}
 #btnCont{animation:tstart 1.4s ease-in-out infinite}
+#buyq{position:absolute;inset:0;z-index:57;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(8,7,10,.74)}
+#buyq.hidden{display:none}
+#buyq .bqz{display:flex;gap:14px;align-items:center;animation:pop .2s}#buyq .bqz>.card{--w:250px}
+#buyq .pack.pkA{--pw:190px;margin:0;animation:none;pointer-events:none}
+#buyq .abox{padding:16px 36px 18px;border-radius:16px;background:linear-gradient(#2a282d,#1a191d);box-shadow:inset 0 0 0 1.5px #c9a24d,0 14px 34px rgba(0,0,0,.6);text-align:center}
+#buyq .aq{display:flex;align-items:center;justify-content:center;gap:14px;font-weight:900;font-size:22px;color:#fff;margin-bottom:14px}
+#buyq .bqp{display:flex;align-items:center;gap:6px;font-family:var(--num);font-size:26px;color:#fff}#buyq .bqp .gm{font-size:24px}
+#buyq .abtn{display:flex;gap:16px;justify-content:center}#buyq .tb{height:50px;padding:0 34px;font-size:20px}
 #ask,#giveup{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:rgba(5,8,26,.7)}
 #ask.hidden,#giveup.hidden{display:none}
 #ask .abox,#giveup .abox{padding:30px 44px;border-radius:22px;background:linear-gradient(#1d2552,#141a3c);box-shadow:inset 0 0 0 3px #c9a24a,0 14px 30px rgba(0,0,0,.5);text-align:center}
@@ -700,7 +708,7 @@ button:disabled{box-shadow:0 5px 0 rgba(0,0,0,.35)}
 #prep .pfoot .tb{height:52px;padding:0 24px;font-size:19px}
 #prep .pfoot .pquit{margin-right:auto}
 #prep .psell.on{background:linear-gradient(#38bdf8,#0369a1);box-shadow:0 5px 0 #0c4a6e,0 0 0 3px #e0f2fe}
-#prep.selling .pcol .card{opacity:1;filter:none}
+#prep.selling .pcol .card{opacity:1;filter:none}#prep.selling .pcol .card.out{opacity:.55;filter:grayscale(.6)}#prep.selling .pc .oxb{top:62%}
 #prep .pc{position:relative}
 #prep .sellp{position:absolute;left:50%;top:36px;transform:translateX(-50%);z-index:9;display:flex;align-items:center;padding:2px 10px;border-radius:999px;font-style:normal;
   font-family:var(--num);font-size:17px;color:#fff;background:linear-gradient(#0ea5e9,#0369a1);box-shadow:0 2px 0 #0c4a6e;white-space:nowrap;pointer-events:none}
@@ -1619,6 +1627,7 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 <div id="log"></div>
 <div id="tip"></div>
 <div id="zoom"><div class="zr"></div></div>
+<div id="buyq" class="hidden"><div class="bqz"></div><div class="abox"><div class="aq"><span>買いますか？</span><span class="bqp"></span></div><div class="abtn"><button class="tb c-red" id="bqYes">買う</button><button class="tb c-gray" id="bqNo">やめる</button></div></div></div>
 <div id="usecard"><div class="uc"></div></div>
 <div id="banner"><span></span></div>
 <div id="toss" class="hidden"><div class="vl"><div class="va"></div><div class="vd"></div><b class="vn">あなた</b><i class="vt">先攻！</i></div><div class="vr"><div class="va"></div><div class="vd"></div><b class="vn">あいて</b><i class="vt">先攻！</i></div><div class="vs">VS</div></div>
@@ -1655,7 +1664,7 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 <script src="../fgl-name.js?v=20261104a"></script>
 <script src="../fgl-bgm.js?v=20261220a"></script>
 <script src="../tutorial-engine.js?v=20261204a"></script>
-<script src="i18n-dict.js?v=20261221b"></script>
+<script src="i18n-dict.js?v=20261222a"></script>
 <script src="i18n.js?v=20261220a"></script>
 <script>
 'use strict';
@@ -2092,6 +2101,22 @@ function buyPack(i){
   document.getElementById('prep').classList.add('hidden');
   openPack(pack,{title:k.nm,sub:'',next:'もどる',onNext:()=>{document.getElementById('reward').classList.add('hidden');document.getElementById('prep').classList.remove('hidden');renderPrep();},name:k.nm.replace('パック',''),col:k.col});
 }
+// 買う前の確認：カードは長押しと同じ拡大、パックは大きく出して「買いますか？」
+let BUYQ=null;
+function askBuy(kind,i){
+  const x=kind==='pack'?PACKS[i]:RUN.shop[i];if(!x||x.sold)return;
+  if((RUN.gems||0)<x.price){SFX.play('error');return;}
+  const q=document.getElementById('buyq');BUYQ={kind,i};SFX.play('select');
+  q.querySelector('.bqz').innerHTML=kind==='pack'
+    ?`<div><div class="pack pkA ${x.col}" style="--k:${(PACK_LOOK[x.col]||PACK_LOOK['']).k}">${packFace(x.nm.replace('パック',''),x.col,PACK_N)}</div></div>`
+    :zoomHTML(x.c,null);
+  q.querySelector('.bqp').innerHTML=`<i class="gm"></i>${x.price}`;
+  q.classList.remove('hidden');
+}
+const closeBuy=()=>{BUYQ=null;document.getElementById('buyq').classList.add('hidden');};
+document.getElementById('bqNo').onclick=()=>{SFX.play('back');closeBuy();};
+document.getElementById('buyq').onclick=e=>{if(e.target.id==='buyq'){SFX.play('back');closeBuy();}};
+document.getElementById('bqYes').onclick=()=>{const b=BUYQ;closeBuy();if(!b)return;if(b.kind==='pack')buyPack(b.i);else buySingle(b.i);};
 function buySingle(i){
   const x=RUN.shop[i];if(!x||x.sold)return;
   if((RUN.gems||0)<x.price){SFX.play('error');return;}
@@ -2814,7 +2839,7 @@ function renderPrep(){
   box.querySelector('.pcol').innerHTML=Object.keys(KORD).map(k=>{
     const cs=list.filter(c=>c.kind===k);if(!cs.length)return'';
     return `<div class="pgrp"><div class="pgh"><b>${KNAME[k]}</b><span>${cs.filter(c=>c.inDeck).length}<small>/${cs.length}</small></span></div><div class="pgc">`
-      +cs.map(c=>`<div class="pc${c.inDeck?'':' out'}">${cardHTML(c,{cost:c.kind!=='unit',extra:(c.inDeck?'':'out')+(bk&&isUnit(c)&&!has(c,bk)?' bt':''),attrs:`data-cid="${c.id}"`})}${gradeTag(c)}${c.isNew?`<i class="newb ${c.kind==='unit'?'nr':'nl'}">NEW!!</i>`:''}${c.inDeck||PREP.sell?'':'<i class="oxb">はずす</i>'}${PREP.sell?`<i class="sellp${canSell(c)?'':' ng'}"><i class="gm"></i>${sellPrice(c)}</i>`:''}</div>`).join('')+'</div></div>';
+      +cs.map(c=>`<div class="pc${c.inDeck?'':' out'}">${cardHTML(c,{cost:c.kind!=='unit',extra:(c.inDeck?'':'out')+(bk&&isUnit(c)&&!has(c,bk)?' bt':''),attrs:`data-cid="${c.id}"`})}${gradeTag(c)}${c.isNew?`<i class="newb ${c.kind==='unit'?'nr':'nl'}">NEW!!</i>`:''}${c.inDeck?'':'<i class="oxb">はずす</i>'}${PREP.sell?`<i class="sellp${canSell(c)?'':' ng'}"><i class="gm"></i>${sellPrice(c)}</i>`:''}</div>`).join('')+'</div></div>';
   }).join('');
   box.querySelector('.pfoot').classList.toggle('nob',!RUN.books.length);
   box.querySelector('.pbooks').innerHTML=RUN.books.map((id,i)=>bookHTML(id,i).replace('class="book','class="book'+(PREP.book===i?' on':''))).join('');
@@ -2827,8 +2852,8 @@ document.getElementById('btnSell').onclick=()=>{PREP.sell=!PREP.sell;PREP.book=n
 document.getElementById('btnQuit').onclick=()=>{SFX.play('back');if(RUN&&RUN.edit){backToHero();return;}if(RUN&&RUN.endless){RUN=null;showRunSel();return;}saveGame(null);RUN=null;showTitle();};
 document.querySelector('#prep .pbody').addEventListener('wheel',e=>{const b=e.currentTarget;if(PREP.tab!=='deck'||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;b.scrollLeft+=e.deltaY;e.preventDefault();},{passive:false});
 document.querySelector('#prep .pshop').onclick=e=>{
-  const pb=e.target.closest('[data-pack]');if(pb){buyPack(+pb.dataset.pack);return;}
-  const sb=e.target.closest('[data-si]');if(sb&&!lpShown)buySingle(+sb.dataset.si);
+  const pb=e.target.closest('[data-pack]');if(pb){askBuy('pack',+pb.dataset.pack);return;}
+  const sb=e.target.closest('[data-si]');if(sb&&!lpShown)askBuy('si',+sb.dataset.si);
 };
 document.querySelector('#prep .pbooks').onclick=e=>{const b=e.target.closest('.book');if(!b)return;const i=+b.dataset.bi;PREP.book=PREP.book===i?null:i;renderPrep();};
 document.querySelector('#prep .pcol').onclick=e=>{
@@ -4002,6 +4027,13 @@ function dragEnd(e){
 document.addEventListener('dragstart',e=>{if(e.target.closest&&e.target.closest('.card'))e.preventDefault();});
 document.addEventListener('pointerup',dragEnd);document.addEventListener('pointercancel',dragEnd);
 document.addEventListener('click',e=>{if(dragEaten){dragEaten=false;e.stopPropagation();e.preventDefault();}},true);
+// 長押しの拡大と同じ中身（カード＋スキル・状態・装備の説明）
+function zoomHTML(c,p){
+  const hit={c,p};
+    const stOn=isUnit(hit.c)&&alive(hit.c)?STK.filter(k=>hit.c[k]>0):[],stW=hit.c.kind==='weapon'&&STK.some(k=>hit.c.fx[k]);
+    const sks=isUnit(hit.c)?hit.c.sk:hit.c.sk?[hit.c.sk]:[];
+      return cardHTML(hit.c,{p:hit.p,cost:hit.c.kind!=='unit'})+((hit.c.wp||sks.length||uqOf(hit.c)||stOn.length||stW)?`<div class="wbox">${stOn.map(stTip).join('')}${stW?tipHTML(hit.c):''}${hit.c.wp?tipHTML(hit.c.wp):''}${uqOf(hit.c)?skLine(hit.c.sp,hit.c):''}${sks.map(i=>skLine(i,isUnit(hit.c)?hit.c:null)).join('')}</div>`:'');
+}
 let lpTimer=null,lpShown=false,lpStart=null;
 function hideZoom(){clearTimeout(lpTimer);lpTimer=null;document.getElementById('zoom').classList.remove('show');}
 document.addEventListener('pointerdown',e=>{
@@ -4011,9 +4043,7 @@ document.addEventListener('pointerdown',e=>{
   lpStart=[e.clientX,e.clientY];
   lpTimer=setTimeout(()=>{
     const z=document.getElementById('zoom');
-    const stOn=isUnit(hit.c)&&alive(hit.c)?STK.filter(k=>hit.c[k]>0):[],stW=hit.c.kind==='weapon'&&STK.some(k=>hit.c.fx[k]);
-    const sks=isUnit(hit.c)?hit.c.sk:hit.c.sk?[hit.c.sk]:[];
-    z.querySelector('.zr').innerHTML=cardHTML(hit.c,{p:hit.p,cost:hit.c.kind!=='unit'})+((hit.c.wp||sks.length||uqOf(hit.c)||stOn.length||stW)?`<div class="wbox">${stOn.map(stTip).join('')}${stW?tipHTML(hit.c):''}${hit.c.wp?tipHTML(hit.c.wp):''}${uqOf(hit.c)?skLine(hit.c.sp,hit.c):''}${sks.map(i=>skLine(i,isUnit(hit.c)?hit.c:null)).join('')}</div>`:'');
+    z.querySelector('.zr').innerHTML=zoomHTML(hit.c,hit.p);
     z.classList.add('show');lpShown=true;showTip(null,null);
   },420);
 });
