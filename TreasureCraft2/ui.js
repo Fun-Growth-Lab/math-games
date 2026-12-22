@@ -1185,7 +1185,11 @@ $('btn-sound').onclick = () => { dialog('<h2>設定</h2><div class="langpick"><b
 // ---------- チュートリアル ----------
 $('btn-tutorial').onclick = () => {
     // 枠が しぼむ動き・押す所の赤い矢印・やさしい注意(fancy)
-    FGLTutorial.begin({ root: '#stage', getLang: () => langEasy(), fancy: true, warn: { ja: 'そこじゃないよ。光っているところを 押してみてね', easy: 'そこじゃ ないよ。ひかっている ところを おしてみてね', en: 'Not there. Try the glowing spot!' } });
+    FGLTutorial.begin({ root: '#stage', getLang: () => langEasy(), fancy: true, warn: { ja: 'そこではありません。光っているところを 押してみてくださいね', easy: 'そこでは ありません。ひかっている ところを おしてみてくださいね', en: 'Not there. Try the glowing spot!' },
+        // 案内キャラ（アビスラビリンスから。tutorial-engine.js の CAST）
+        guide: 'archer', look: { bg: 'rgba(20,34,20,.96)', line: '#b6e28f' },
+        hello: { ja: 'はじめまして、アーチャーです。\n森での くらしかたを、ご案内しますね。', easy: 'はじめまして、アーチャーです。\nもりでの くらしかたを、ごあんないしますね。', en: 'Hello, I\'m the Archer.\nLet me show you how to live in the wild.' },
+        bye: { ja: 'お見事です。夜は危ないので、早めに家を作りましょう。', easy: 'おみごとです。よるは あぶないので、はやめに いえを つくりましょう。', en: 'Well done. Nights are dangerous, so build a home early.' } });
     H.noAch = true;
     curSlot = null;
     newGame(777777);
@@ -1197,49 +1201,51 @@ $('btn-tutorial').onclick = () => {
     const say = (target, text, o) => Object.assign({ type: 'say', target, text: tx3(text) }, o || {});
     const doo = (target, text, until, only) => ({ type: 'do', target, text: tx3(text), until, only });
     const pad = d => '.pad[data-d="' + d + '"]', PADKEY = { '1,0': ['ArrowRight', 'd', 'D'], '0,-1': ['ArrowUp', 'w', 'W'], '0,1': ['ArrowDown', 's', 'S'] };
+    // ▶を押しすぎて歩きすぎても 手順が止まらないように、向いているマスを必ず空ける
+    const clearAt = dy => { setT(0, S.x, S.y + dy, T.GRASS); const m = mobAt(S.x, S.y + dy); if (m) mobs.splice(mobs.indexOf(m), 1); VIEW.needDraw = true; };
     const padOnly = d => ({ from: pad(d), keys: PADKEY[d] });
     const me = () => { const p = toScreen(P.rx + .5, P.ry + .5, .7); return { rect: [p[0] - 70, p[1] - 95, 140, 150] }; };
     const panelOpen = () => !$('panel').classList.contains('hidden');
     startPlay();
     FGLTutorial.run([
         // まず 画面全体
-        say(null, 'ようこそ! これが ゲームの画面だよ。どこに 何があるか、ひとつずつ 見ていこう。', { overview: true }),
-        say(me, 'まん中にいるのが きみ。足もとの 白いわくは、いま 向いている マスだよ。', { arrow: true }),
-        say('#bars', '左上の 赤いのが HP、オレンジが 満腹度。HPが 0になると たおれちゃうよ。', { arrow: true }),
-        say('#goal', '上の まん中は 目標。つぎに やることが いつも ここに 出るよ。', { arrow: true }),
-        say('#clock', '右上は 日にちと 時間。夜になると まものが 出てくるよ。', { arrow: true }),
-        say('#hot', '下の 8つの わくは 手に持つ物。押すと 持ちかえられるよ。', { arrow: true }),
-        say('#dpad', '左下の 十字ボタンで 歩くよ。1回 押すと 1マス すすむ。', { arrow: true }),
-        say('#actions', '右下は 行動ボタン。いちばん大きいのが「つかう」、となりが「ほる・こわす」だよ。', { arrow: true }),
-        say(null, '1回 うごくたびに 時間が すすむよ。まものも そのあいだに うごくんだ。では やってみよう!', { overview: true }),
+        say(null, 'ようこそ! これが ゲームの画面です。どこに 何があるか、ひとつずつ 見ていきましょう。', { overview: true }),
+        say(me, 'まん中にいるのが あなた。足もとの 白いわくは、いま 向いている マスです。', { arrow: true }),
+        say('#bars', '左上の 赤いのが HP、オレンジが 満腹度。HPが 0になると たおれてしまいます。', { arrow: true }),
+        say('#goal', '上の まん中は 目標。つぎに やることが いつも ここに 出ます。', { arrow: true }),
+        say('#clock', '右上は 日にちと 時間。夜になると まものが 出てきます。', { arrow: true }),
+        say('#hot', '下の 8つの わくは 手に持つ物。押すと 持ちかえられます。', { arrow: true }),
+        say('#dpad', '左下の 十字ボタンで 歩きます。1回 押すと 1マス すすみます。', { arrow: true }),
+        say('#actions', '右下は 行動ボタン。いちばん大きいのが「つかう」、となりが「ほる・こわす」です。', { arrow: true }),
+        say(null, '1回 うごくたびに 時間が すすみます。まものも そのあいだに うごくんです。では やってみましょう!', { overview: true }),
         // 木を切る
-        doo('#dpad', '右の ▶を 1回 押して、右へ 1マス 歩こう。', () => S.x === tx + 1, padOnly('1,0')),
-        doo('#dpad', '目の前に 木が あるね。もう一度 ▶を 押すと 木に ぶつかって 切れるよ。何回か 押そう。', () => S.got.wood > 0, padOnly('1,0')),
+        doo('#dpad', '右の ▶を 1回 押して、右へ 1マス 歩きましょう。', () => S.x === tx + 1, padOnly('1,0')),
+        doo('#dpad', '目の前に 木が ありますね。もう一度 ▶を 押すと 木に ぶつかって 切れます。何回か 押しましょう。', () => S.got.wood > 0, padOnly('1,0')),
         { type: 'run', fn: () => { give('wood', 14); give('leaf', 5); } },
-        say(null, '木材が 手に入った! 木材で 道具を つくる台(作業台)を つくろう。', { overview: true }),
+        say(null, '木材が 手に入りました! 木材で 道具を つくる台(作業台)を つくりましょう。', { overview: true }),
         // 作業台をつくる
-        doo('#btn-craft', '「持ち物」ボタンを 押そう。', panelOpen),
-        doo('#tab-make', '上の「つくる」を 押そう。', () => tab === 'make'),
-        doo(() => document.querySelector('#rec-bench .mk'), '作業台の よこの「つくる」を 押そう。', () => count('bench') > 0),
-        doo('#panel-close', 'できた! 右上の「とじる」で もどろう。', () => !panelOpen()),
-        { type: 'run', fn: () => { for (let i = 0; i < INV_SIZE; i++) if (S.inv[i] && S.inv[i].id === 'bench') S.sel = i; if (S.sel >= HOT_SIZE) { const q = S.inv[S.sel]; S.inv[S.sel] = S.inv[0]; S.inv[0] = q; S.sel = 0; } S.face = [0, -1]; lastHot = ''; refreshHud(); } },
-        say('#hot', '作業台を 手に持ったよ。光っている わくが 持っている物だよ。', { arrow: () => $('hot').querySelector('.slot.sel') }),
-        say(me, 'いまは 上を 向いているよ。白いわくの マスに 置けるんだ。', { arrow: true }),
-        doo('#btn-use', '「置く」ボタンを 押して、作業台を 置こう。', () => S.got.placed_bench),
+        doo('#btn-craft', '「持ち物」ボタンを 押しましょう。', panelOpen),
+        doo('#tab-make', '上の「つくる」を 押しましょう。', () => tab === 'make'),
+        doo(() => document.querySelector('#rec-bench .mk'), '作業台の よこの「つくる」を 押しましょう。', () => count('bench') > 0),
+        doo('#panel-close', 'できました! 右上の「とじる」で もどりましょう。', () => !panelOpen()),
+        { type: 'run', fn: () => { for (let i = 0; i < INV_SIZE; i++) if (S.inv[i] && S.inv[i].id === 'bench') S.sel = i; if (S.sel >= HOT_SIZE) { const q = S.inv[S.sel]; S.inv[S.sel] = S.inv[0]; S.inv[0] = q; S.sel = 0; } S.face = [0, -1]; clearAt(-1); lastHot = ''; refreshHud(); } },
+        say('#hot', '作業台を 手に持ちました。光っている わくが 持っている物です。', { arrow: () => $('hot').querySelector('.slot.sel') }),
+        say(me, 'いまは 上を 向いています。白いわくの マスに 置けるんです。', { arrow: true }),
+        doo('#btn-use', '「置く」ボタンを 押して、作業台を 置きましょう。', () => S.got.placed_bench),
         // つるはしを組み立てる
-        doo('#dpad', '置いた 作業台に ぶつかると 作業台の 画面が 開くよ。▲を 押そう。', () => panelOpen() && panelStation() === 'bench', padOnly('0,-1')),
-        { type: 'run', fn: () => { tab = 'tool'; toolKind = 'pick'; drawPanel(); } },
-        say('#pbody', 'ここは「組み立て」。左で 道具の 種類、まん中で 素材を えらぶよ。素材で 強さが かわるんだ。'),
-        doo('#tool-make', '木の つるはしが えらばれているよ。「組み立てる」を 押そう。', () => S.got.tool_pick),
-        doo('#panel-close', '「とじる」で もどろう。', () => !panelOpen()),
+        doo('#dpad', '置いた 作業台に ぶつかると 作業台の 画面が 開きます。▲を 押しましょう。', () => panelOpen() && panelStation() === 'bench', padOnly('0,-1')),
+        { type: 'run', fn: () => { tab = 'tool'; toolKind = 'pick'; give('wood', 6); drawPanel(); } },   // 木材を使いすぎていても 組み立てられるように
+        say('#pbody', 'ここは「組み立て」。左で 道具の 種類、まん中で 素材を えらびます。素材で 強さが かわるんです。'),
+        doo('#tool-make', '木の つるはしが えらばれています。「組み立てる」を 押しましょう。', () => S.got.tool_pick),
+        doo('#panel-close', '「とじる」で もどりましょう。', () => !panelOpen()),
         // 穴をほって 地下へ
-        { type: 'run', fn: () => { S.face = [0, 1]; VIEW.needDraw = true; refreshHud(); } },
-        say(me, 'こんどは 下を 向いたよ。この 白いわくの マスを ほって、穴を あけるよ。', { arrow: true }),
-        doo('#btn-dig', '「ほる」ボタンを 何回か 押して、穴を あけよう。', () => getT(0, S.x, S.y + 1) === T.PIT),
+        { type: 'run', fn: () => { S.face = [0, 1]; clearAt(1); refreshHud(); } },
+        say(me, 'こんどは 下を 向きました。この 白いわくの マスを ほって、穴を あけます。', { arrow: true }),
+        doo('#btn-dig', '「ほる」ボタンを 何回か 押して、穴を あけましょう。', () => getT(0, S.x, S.y + 1) === T.PIT),
         { type: 'run', fn: () => { give('ladder', 2); for (let i = 0; i < INV_SIZE; i++) if (S.inv[i] && S.inv[i].id === 'ladder') { const q = S.inv[i]; S.inv[i] = S.inv[1]; S.inv[1] = q; } S.sel = 1; lastHot = ''; refreshHud(); } },
-        doo('#btn-use', 'はしごを 持たせたよ。「かける」ボタンで 穴に はしごを かけよう。', () => getT(0, S.x, S.y + 1) === T.LADDER_D),
-        doo('#dpad', '▼を 押して はしごに 乗ると 地下へ 行けるよ!', () => S.f === 1, padOnly('0,1')),
-        say('#goal', 'ここは 地下。つぎに やることは いつも 上の 目標に 出るよ。地下の 鉱石で 道具を 強くして、異世界の 魔王を たおそう!', { arrow: true })
+        doo('#btn-use', 'はしごを 持たせました。「かける」ボタンで 穴に はしごを かけましょう。', () => getT(0, S.x, S.y + 1) === T.LADDER_D),
+        doo('#dpad', '▼を 押して はしごに 乗ると 地下へ 行けますよ!', () => S.f === 1, padOnly('0,1')),
+        say('#goal', 'ここは 地下。つぎに やることは いつも 上の 目標に 出ます。地下の 鉱石で 道具を 強くして、異世界の 魔王を たおしましょう!', { arrow: true })
     ]);
 };
 

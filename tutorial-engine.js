@@ -17,12 +17,45 @@
  *   FGLTutorial.run([ {type:'say', target:'#hand', text:{ja:'..', easy:'..', en:'..'}}, ... ]);
  *   注意は いつも やさしい色(gentle)。begin の gentle:false で 昔の赤い注意に戻せる。
  *   begin の fancy:true で「枠が大きい所から しぼむ動き・押す所の赤い矢印・やさしい色の注意」を使う。warn:{ja,easy,en} で注意の文を変えられる。
+ *   案内キャラ(2026-12〜・アビスラビリンスの登場人物): begin の guide:'fairy' で、吹き出しの左に顔と名前が出る(下の CAST の名前)。
+ *     hello:{ja,easy,en} 最初のあいさつ / bye:{ja,easy,en} 最後のひとこと / look:{bg,line} 吹き出しの色と ふちの色。
+ *     表情は自動(説明=normal, 操作=smile, うまくいった直後=surprise, 注意=panic)。ステップに face:'smile' などと書けば それを使う。
+ *     画面にすき間がないゲームは smallFace:true で ずっと小さい顔(96px)にできる(EnglishDash)。
+ *     顔の大きさは いつも同じ(160px)。吹き出しの高さに合わせないこと(行数で伸び縮みしてしまう)。
+ *   専用の作りのゲームは FGLTutorial.decorate(箱の要素, {guide, getLang, face, look}) で 箱に顔と名前だけ付けられる。
  *   ステップの arrow:true(say でも矢印)/ arrow:対象(矢印だけ別の所を指す)
  */
 (function () {
     'use strict';
 
     const T = {};
+    // 案内キャラ。顔は ChimyakuDungeon/images/kao/<file>_<表情>.webp
+    const KAO = (function () {
+        const sc = document.currentScript;
+        return sc && sc.src ? new URL('ChimyakuDungeon/images/kao/', sc.src).href : '../ChimyakuDungeon/images/kao/';
+    })();
+    const CAST = {
+        maou:      { file: 'maou1',            name: { ja: '魔王',         easy: 'まおう',             en: 'Demon Lord' } },
+        viola:     { file: 'darkelf',          name: { ja: 'ヴィオラ',     easy: 'ヴィオラ',           en: 'Viola' } },
+        fairy:     { file: 'fairy',            name: { ja: 'ミント',       easy: 'ミント',             en: 'Mint' } },
+        swordsman: { file: 'swordsman_m',      name: { ja: '剣士',         easy: 'けんし',             en: 'Swordsman' } },
+        archer:    { file: 'archer_m',         name: { ja: 'アーチャー',   easy: 'アーチャー',         en: 'Archer' } },
+        archer_f:  { file: 'archer_f',         name: { ja: '女アーチャー', easy: 'おんなアーチャー',   en: 'Forest Archer' } },
+        hero:      { file: 'swordsman_f',      name: { ja: '勇者',         easy: 'ゆうしゃ',           en: 'Hero' } },
+        firemage:  { file: 'fire_mage_f',      name: { ja: '炎の魔導士',   easy: 'ほのおの まどうし',   en: 'Fire Mage' } },
+        icemage:   { file: 'ice_mage_f',       name: { ja: '氷の魔導士',   easy: 'こおりの まどうし',   en: 'Ice Mage' } },
+        darkmage:  { file: 'dark_mage_m',      name: { ja: '黒魔導士',     easy: 'くろまどうし',       en: 'Dark Mage' } },
+        priest:    { file: 'priest_f',         name: { ja: 'プリースト',   easy: 'プリースト',         en: 'Priest' } },
+        shield:    { file: 'shield_knight_m',  name: { ja: '盾騎士',       easy: 'たてきし',           en: 'Shield Knight' } },
+        thunder:   { file: 'thunder_knight_f', name: { ja: '雷の騎士',     easy: 'かみなりの きし',     en: 'Thunder Knight' } },
+        ninja:     { file: 'ninja_f',          name: { ja: 'くのいち',     easy: 'くのいち',           en: 'Kunoichi' } },
+        bard:      { file: 'bard_m',           name: { ja: '吟遊詩人',     easy: 'ぎんゆうしじん',     en: 'Bard' } }
+    };
+    function faceUrl(guide, f) { return KAO + CAST[guide].file + '_' + f + '.webp'; }
+    const preloaded = [];
+    function preloadFaces(guide) {
+        ['normal', 'smile', 'surprise', 'panic'].forEach(function (f) { const i = new Image(); i.src = faceUrl(guide, f); preloaded.push(i); });
+    }
     let cfg = { root: null, getLang: function () { return 'ja'; } };
     let rootEl = null;
     let layer = null, blockers = [], hole = null, dim = null, cap = null, capText = null,
@@ -102,6 +135,26 @@
             '.fgl-tut-cap.has-face .fgl-tut-row{justify-content:flex-start;}',
             '.fgl-tut-cap.has-face.side{padding-left:92px;min-height:0;}',
             '.fgl-tut-cap.has-face.side .fgl-tut-face{width:64px;height:64px;left:14px;top:20px;transform:none;}',
+            // 案内キャラ(guide)つき：枠なしの大きな顔。--gf が顔の大きさで、行数がかわっても変わらない
+            '.fgl-tut-cap.guide{--gf:160px;width:930px;min-height:calc(var(--gf) + 6px);padding:14px 26px 14px calc(var(--gf) + 26px);text-align:left;display:flex;flex-direction:column;justify-content:center;align-items:stretch;',
+            'background:var(--gbg,rgba(24,18,10,.96));border-color:var(--gline,#ffd24a);}',
+            '.fgl-tut-cap.guide .fgl-tut-row{justify-content:flex-start;}',
+            '.fgl-tut-cap.guide .fgl-tut-name{display:block;color:var(--gline,#ffd24a);font-size:18px;}',
+            '.fgl-tut-cap.guide .fgl-tut-face{display:block;left:12px;top:auto;bottom:0;transform:none;width:var(--gf);height:var(--gf);border:0;border-radius:0;box-shadow:none;background:transparent 50% 100%/contain no-repeat;}',
+            '.fgl-tut-cap.guide.small{--gf:96px;}',
+            // スマホ横など 画面そのものが小さい時(画面に合わせて縮まない 日本地図・英単語クイズ向け)
+            '.fgl-tut-cap.guide.tiny{--gf:80px;width:600px;padding:7px 14px 8px calc(var(--gf) + 18px);border-radius:12px;}',
+            '.fgl-tut-cap.guide.tiny .fgl-tut-face{left:8px;}',
+            '.fgl-tut-cap.guide.tiny .fgl-tut-name{font-size:12px;margin:0;}',
+            '.fgl-tut-cap.guide.tiny .fgl-tut-text{font-size:15px;line-height:1.4;margin:0 0 5px;}',
+            '.fgl-tut-cap.guide.tiny .fgl-tut-btn{font-size:15px;padding:4px 26px;}',
+            '.fgl-tut-cap.guide.tiny .fgl-tut-count{font-size:11px;top:5px;}',
+            '.fgl-tut-cap.guide.side{padding:12px 16px;min-height:0;}',
+            '.fgl-tut-cap.guide.side .fgl-tut-face{left:4px;bottom:100%;}',
+            '.fgl-guide-box{position:relative;--gf:160px;min-height:calc(var(--gf) + 6px);padding-left:calc(var(--gf) + 30px)!important;text-align:left!important;box-sizing:border-box;}',
+            '.fgl-guide-box>p,.fgl-guide-box>.ov-title{text-align:left!important;}',
+            '.fgl-guide-face{position:absolute;left:12px;bottom:0;width:var(--gf);height:var(--gf);background:transparent 50% 100%/contain no-repeat;pointer-events:none;}',
+            '.fgl-guide-name{font-size:18px;font-weight:800;color:var(--gline,#ffd24a);margin:0 0 4px;}',
             '.fgl-tut-exit{position:absolute;right:14px;top:12px;pointer-events:auto;font-family:inherit;font-size:18px;font-weight:800;',
             'padding:6px 18px;border:2px solid #ffd24a;border-radius:999px;cursor:pointer;color:#ffd24a;background:rgba(24,18,10,0.92);z-index:5;}',
             // fancy:true のときだけ使う: 枠が大きい所から すっと しぼんで 場所を教え、そのあと ゆっくり ふくらむ / 赤い矢印 / やさしい注意
@@ -239,6 +292,7 @@
         bindTap(capSkip, function () { next(); });
         row.appendChild(capBtn); row.appendChild(capSkip); cap.appendChild(row);
         layer.appendChild(cap);
+        if (cfg.guide) { cap.classList.add('guide'); setLook(cap, cfg.look); }
         exitBtn = document.createElement('button'); exitBtn.className = 'fgl-tut-exit'; exitBtn.type = 'button';
         bindTap(exitBtn, function () { T.exit(); });
         layer.appendChild(exitBtn);
@@ -249,6 +303,10 @@
         // 画面の向き・大きさが変わったら位置を取り直す
         window.addEventListener('resize', onResize);
         if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
+    }
+    function setLook(el, look) {
+        if (look && look.bg) el.style.setProperty('--gbg', look.bg);
+        if (look && look.line) el.style.setProperty('--gline', look.line);
     }
     function onResize() {
         if (!active) return;
@@ -323,6 +381,7 @@
         cap.style.top = 'auto'; cap.style.bottom = 'auto';
         cap.style.left = '50%'; cap.style.right = 'auto'; cap.style.transform = 'translateX(-50%)'; cap.style.width = '';
         cap.classList.remove('side');
+        if (cfg.guide) { cap.classList.toggle('small', !!cfg.smallFace); cap.classList.toggle('tiny', m.W < 700 || m.H < 560); }   // 画面そのものが小さい時だけ 顔を小さくする
         if (s.pos === 'side' && r) {
             // keepClear(ゲーム側指定)の範囲=いつも見せておきたい所(盤面など)も避けて、左右のあきを求める
             let x0 = r.x, x1 = r.x + r.w;
@@ -334,7 +393,8 @@
                 cap.classList.add('side');
                 cap.style.transform = 'none'; cap.style.width = w + 'px';
                 if (useLeft) { cap.style.left = MARGIN + 'px'; } else { cap.style.left = 'auto'; cap.style.right = MARGIN + 'px'; }
-                cap.style.top = Math.max(60, (m.H - cap.offsetHeight) / 2) + 'px';   // 「やめる」ボタンを避けて縦中央
+                const fh = cfg.guide ? capFace.offsetHeight : 0;   // 案内キャラの顔は 吹き出しの上に乗るので、その分も入れて中央にする
+                cap.style.top = Math.max(60, (m.H - cap.offsetHeight - fh) / 2) + fh + 'px';   // 「やめる」ボタンを避けて縦中央
                 return;
             }
         }
@@ -351,11 +411,26 @@
         }
         if (!r && s.pos !== 'top' && s.pos !== 'bottom') {   // 対象なしは中央付近
             cap.style.top = Math.max(20, (m.H - capH) / 2) + 'px';
-        } else if (atTop) { cap.style.top = '20px'; } else { cap.style.bottom = '20px'; }
+        } else if (atTop) { cap.style.top = cfg.smallFace || cap.classList.contains('tiny') ? '4px' : '20px'; } else { cap.style.bottom = cap.classList.contains('tiny') ? '6px' : '20px'; }
+        if (cfg.guide && r && !cap.classList.contains('small')) dodgeSide(r, m, atTop);
+        if (atTop && cap.classList.contains('tiny') && cfg.exitPos !== 'left') {   // 小さい画面の上側では「やめる」ボタンの左におさめる
+            cap.style.transform = 'none'; cap.style.right = 'auto'; cap.style.left = '8px'; cap.style.top = '4px'; cap.style.width = Math.min(600, m.W - 24 - exitBtn.offsetWidth - 14) + 'px';
+        }
     }
 
 
     // fancy: 新しい場所を指すたびに 枠を大きい所から しぼませる。押す所には 赤い矢印を出す
+    // 案内キャラつきの吹き出しが まだ光っている所にかぶる時は、左右のあいている側へ寄せる(せまければ 640px まで細くする)
+    function dodgeSide(r, m, atTop) {
+        const tiny = cap.classList.contains('tiny'), w = cap.offsetWidth, h = cap.offsetHeight, x0 = (m.W - w) / 2, y0 = atTop ? 20 : m.H - 20 - h, GAP = 14;
+        if (r.x >= x0 + w || r.x + r.w <= x0 || r.y >= y0 + h || r.y + r.h <= y0) return;
+        const freeL = r.x - GAP * 2, freeR = m.W - (r.x + r.w) - GAP * 2, toLeft = freeL >= freeR, free = Math.max(freeL, freeR);
+        if (free < (tiny ? 380 : 640)) return;
+        cap.style.width = Math.min(w, free) + 'px'; cap.style.transform = 'none';
+        if (toLeft) cap.style.left = GAP + 'px'; else { cap.style.left = 'auto'; cap.style.right = GAP + 'px'; }
+        if (tiny && atTop) cap.style.top = '6px';
+        if (atTop && (cfg.exitPos === 'left') === toLeft) cap.style.top = '64px';   // 「やめる」ボタンの下に
+    }
     function fancyMarks(s, r, m) {
         const key = r ? [Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h), idx].join(',') : '';
         if (r && key !== holeKey) { hole.classList.remove('zoom'); void hole.offsetWidth; hole.classList.add('zoom'); }
@@ -427,9 +502,18 @@
         capWarn.textContent = msg;
         capWarn.classList.toggle('gentle', !!(cfg.fancy || cfg.gentle));
         capWarn.classList.remove('on'); void capWarn.offsetWidth; capWarn.classList.add('on');
+        if (cfg.guide) setFace('panic');
         clearTimeout(warnTimer);
-        warnTimer = setTimeout(function () { capWarn.classList.remove('on'); }, 3200);
+        warnTimer = setTimeout(function () { capWarn.classList.remove('on'); if (cfg.guide && curStep) setFace(stepFace(curStep, idx)); }, 3200);
         layout();
+    }
+    function setFace(f) { capFace.style.backgroundImage = 'url("' + (f.indexOf('/') >= 0 ? f : faceUrl(cfg.guide, f)) + '")'; }
+    // 表情: 書いてあればそれ。なければ 操作=smile / 操作がうまくいった直後の説明=surprise / そのほか=normal
+    function stepFace(s, i) {
+        if (s.face) return s.face;
+        if (s.type === 'do') return 'smile';
+        for (let k = i - 1; k >= 0; k--) { const q = steps[k]; if (q.type === 'do') return 'surprise'; if (q.type === 'say') break; }
+        return 'normal';
     }
     function block(e) {
         e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
@@ -551,10 +635,13 @@
             exitBtn.textContent = pick(UI.exit);
             capText.textContent = pick(s.text);
             // 話し手(begin の speaker={name,img})。ステップに face(画像のURL)があればその表情にする。img が無ければ従来どおり
-            const spk = cfg.speaker, faceUrl = s.face || (spk && spk.img);
-            if (faceUrl) {
+            const spk = cfg.speaker, img = s.face || (spk && spk.img);
+            if (cfg.guide) {
+                setFace(stepFace(s, idx));
+                capName.textContent = pick(CAST[cfg.guide].name);
+            } else if (img) {
                 cap.classList.add('has-face');
-                capFace.style.backgroundImage = 'url("' + faceUrl + '")';
+                capFace.style.backgroundImage = 'url("' + img + '")';
                 capName.textContent = spk && spk.name ? pick(spk.name) : '';
             } else { cap.classList.remove('has-face'); capName.textContent = ''; }
             capWarn.classList.remove('on'); downAt = null;
@@ -590,7 +677,9 @@
     /* ---------- 公開API ---------- */
     // チュートリアル開始の準備(書き込みガード・root設定)
     T.begin = function (opts) {
-        cfg = { root: opts.root, getLang: opts.getLang || cfg.getLang, exitPos: opts.exitPos || 'right', keepClear: opts.keepClear || null, speaker: opts.speaker || null, fancy: !!opts.fancy, gentle: opts.gentle !== false, warn: opts.warn || null };
+        cfg = { root: opts.root, getLang: opts.getLang || cfg.getLang, exitPos: opts.exitPos || 'right', keepClear: opts.keepClear || null, speaker: opts.speaker || null, fancy: !!opts.fancy, gentle: opts.gentle !== false, warn: opts.warn || null,
+            guide: CAST[opts.guide] ? opts.guide : null, hello: opts.hello || null, bye: opts.bye || null, look: opts.look || null, smallFace: !!opts.smallFace };
+        if (cfg.guide) preloadFaces(cfg.guide);
         rootEl = (typeof opts.root === 'string') ? document.querySelector(opts.root) : opts.root;
         if (!rootEl) { console.error('FGLTutorial: root not found'); return; }
         injectCss();
@@ -617,6 +706,7 @@
     T.run = function (list, opts) {
         if (!active) return;
         steps = list.slice();
+        if (cfg.guide && cfg.hello) { steps.unshift({ type: 'say', target: null, pos: 'middle', overview: true, face: 'smile', text: cfg.hello }); cfg.hello = null; }
         steps._onFinish = opts && opts.onFinish;
         // ステップ番号(say/doのみ)を振る
         let total = 0; steps.forEach(function (s) { if (s.type === 'say' || s.type === 'do') total++; });
@@ -634,7 +724,8 @@
         buildLayer();
         layer.style.display = 'block';
         curStep = { type: 'say', target: null, pos: 'middle', text: null };
-        capText.textContent = pick((msg && msg.title) || UI.doneTitle) + '\n' + pick((msg && msg.body) || UI.doneBody);
+        capText.textContent = pick((msg && msg.title) || UI.doneTitle) + '\n' + pick((msg && msg.body) || cfg.bye || UI.doneBody);
+        if (cfg.guide) { setFace('smile'); capName.textContent = pick(CAST[cfg.guide].name); }
         capCount.textContent = '';
         capBtn.style.display = ''; capBtn.textContent = pick((msg && msg.btn) || UI.doneBtn);
         capBtn._cb = function () { T.exit(); };
@@ -645,6 +736,24 @@
     T.exit = function () {
         // 状態をまっさらにするため、ページを再読み込みしてタイトルへ戻る
         location.reload();
+    };
+    // 専用の作りのチュートリアル(アリスメティカ・一筆迷宮・ブラックジャック)の箱に、案内キャラの顔と名前を付ける。
+    // 何度呼んでもよい(表情と名前だけ変わる)
+    T.decorate = function (el, o) {
+        if (!el || !CAST[o.guide]) return;
+        injectCss();
+        let f = el.querySelector(':scope > .fgl-guide-face'), n = el.querySelector(':scope > .fgl-guide-name');
+        if (!f) {
+            preloadFaces(o.guide);
+            el.classList.add('fgl-guide-box'); setLook(el, o.look);
+            f = document.createElement('div'); f.className = 'fgl-guide-face';
+            n = document.createElement('div'); n.className = 'fgl-guide-name';
+            el.insertBefore(n, el.firstChild); el.insertBefore(f, el.firstChild);
+        }
+        const g = cfg.getLang; if (o.getLang) cfg.getLang = o.getLang;
+        n.textContent = pick(CAST[o.guide].name);
+        cfg.getLang = g;
+        f.style.backgroundImage = 'url("' + faceUrl(o.guide, o.face || 'normal') + '")';
     };
     // ゲーム側から使う補助
     T.wait = function (fn, timeout) {
