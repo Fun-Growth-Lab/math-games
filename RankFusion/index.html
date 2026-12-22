@@ -740,7 +740,7 @@ button:disabled{box-shadow:0 5px 0 rgba(0,0,0,.35)}
 .k-unit .skr{top:calc(var(--w)*.977);height:calc(var(--w)*.1)}
 .k-unit .skr .skl{font-size:calc(var(--w)*.068)}
 .k-unit .stb{bottom:calc(var(--w)*.03)}
-.k-unit .wp{right:calc(var(--w)*.075);top:calc(var(--w)*.075);width:calc(var(--w)*.16);height:calc(var(--w)*.16)}
+.k-unit .wp{left:calc(var(--w)*.06);right:auto;top:calc(var(--w)*.31);width:calc(var(--w)*.16);height:calc(var(--w)*.16)}
 .k-unit .ucost{width:calc(var(--w)*.24);height:calc(var(--w)*.24);font-size:calc(var(--w)*.135);right:calc(var(--w)*.03);top:calc(var(--w)*.03)}
 
 /* ===== 拠点のデッキ：種類ごとのまとまりを横に並べる（縦スクロールなし・3段） ===== */
@@ -1798,7 +1798,7 @@ const skPool=a=>{const out=[],seen=new Set();for(const id of a){if(STACK.has(id)
 const stoned=c=>!!(c&&c.stone>0);
 const SK_IDS=Object.keys(SK);
 // スキルの数値：[決まった数, そのユニットのRANK1つにつき]。2026-12-19 1種ずつの自動対戦で決めた（防御は攻撃の半分）
-const SKV={nagare:[0,2],harai:[0,1],bard:[0,1],teppeki:[0,1],kantsu:[0,1],gyakkyo:[0,2],haisui:[0,2],haisuiD:[0,1],seien:[0,4],sutemi:[0,2],sutemiD:[0,2],isi:[0,5],psnA:[0,1],petA:[0,2],parA:[0,2],tousi:[0,1],saisei:[0,3],gekoku:[4,0],taiki:[0,1],hangeki:[0,1],todome:[0,3],sensei:[0,1],ouen:[0,2],syugo:[0,1],iyashi:[0,3],gourei:[0,4],
+const SKV={nagare:[0,2],harai:[0,1],bard:[0,1],teppeki:[0,1],kantsu:[0,1],gyakkyo:[0,2],haisui:[0,2],haisuiD:[0,1],seien:[0,4],sutemi:[0,2],sutemiD:[0,1],isi:[0,5],psnA:[0,1],petA:[0,2],parA:[0,2],tousi:[0,1],saisei:[0,3],gekoku:[4,0],taiki:[0,1],hangeki:[0,1],todome:[0,3],sensei:[0,1],ouen:[0,2],syugo:[0,1],iyashi:[0,3],gourei:[0,4],
   keisyo:[0,1],syonin:[2,0],curse:[0,2],hunt:[0,2],mage:[0,1],dragon:[0,1]};
 const skv=(c,id)=>SKV[id][0]+SKV[id][1]*c.rank;
 // 説明文の {n} に、そのユニットのRANKで計算した数を入れる（ユニットが決まっていないときは式だけ）
@@ -1976,7 +1976,7 @@ let PICK={run:'ken',len:9};
 function newRun(run=PICK.run,len=PICK.len){PICK={run,len};RUN={stage:1,run,len,col:makeDeck(false,true).map(c=>(c.inDeck=true,c)),books:[]};}
 function cloneCard(c){const x=structuredClone(c);x.id=++UID;delete x.inDeck;delete x.isNew;if(isUnit(x))resetSk(x);return x;}
 // ===== RANK開放：そのステージであいてが使ういちばん高いRANK。パックとショップは「次に戦うステージ」の数まで出る =====
-const CAP={3:[4,5,6],6:[5,7,7,8,8,8],9:[5,7,8,8,9,9,10,10,10]};
+const CAP={3:[4,5,6],6:[4,5,6,6,7,8],9:[4,5,6,6,7,8,8,9,10]};   // 2026-12-22 ユーザー指定で序盤をゆるやかに
 const capAt=st=>{const c=CAP[RUN&&RUN.len]||CAP[9];return c[Math.max(0,Math.min(c.length-1,st-1))];};
 const RANK_P=.82;   // RANKが1高いほど、出やすさが0.82倍
 function packRank(cap){
@@ -4127,6 +4127,25 @@ function startTutorial(){
   }});
 }
 scaleContainer();
+// ===== 文字がわくからはみ出したら、入るまで自動で小さくする（説明・名前・スキル。言語で長さが変わるため） =====
+const FIT_SEL='.card .itx,.card .rib span,.card .skr .skl,.card .exl span,#tip .ts,#skpick .opt small';
+function fitOver(e){
+  const b=e.getBoundingClientRect(),rg=document.createRange();rg.selectNodeContents(e);const a=rg.getBoundingClientRect();
+  return e.scrollWidth>e.clientWidth+1||a.height>b.height+1||a.width>b.width+1||a.top<b.top-1||a.bottom>b.bottom+1;
+}
+function fitText(e){
+  const key=e.textContent+'|'+e.clientWidth+'|'+e.clientHeight;if(e.__fit===key)return;
+  e.style.fontSize='';const b=e.getBoundingClientRect();if(!b.width||!b.height)return;
+  let s=parseFloat(getComputedStyle(e).fontSize);const min=s*.55;
+  while(fitOver(e)&&s>min){s*=.93;e.style.fontSize=s+'px';}
+  e.__fit=e.textContent+'|'+e.clientWidth+'|'+e.clientHeight;
+}
+let fitQ=0;
+function fitAll(){fitQ=0;document.querySelectorAll(FIT_SEL).forEach(fitText);}
+const fitSoon=()=>{if(!fitQ)fitQ=setTimeout(fitAll,40);};
+new MutationObserver(fitSoon).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
+addEventListener('resize',fitSoon);
+
 showTitle();
 try{if(sessionStorage.getItem('rankBreakerOpenSet')){sessionStorage.removeItem('rankBreakerOpenSet');openSub('set');}}catch(e){}   // ことばを変えたあとは設定の画面にもどる
 </script>
