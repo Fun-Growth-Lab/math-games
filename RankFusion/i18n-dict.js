@@ -43,7 +43,7 @@ const I18N_DICT=[
 ['コスト',null,'Cost'],['合計','ごうけい','Total'],['HPを半分に','HPを はんぶんに','Halve HP'],['合体（RANK{0#}→{1#}）','がったい（RANK{0}→{1}）','Merge (RANK {0}→{1})'],
 ['主にするカード','メインの カード','Main card'],['バトルエリアに出すカードをえらぶ','バトルエリアに だす カードを えらぶ','Choose a card for the Battle Area'],['RANK+1 にするカードをえらぶ','RANK+1 に する カードを えらぶ','Choose a card for RANK +1'],['RANK+3 にするカードをえらぶ','RANK+3 に する カードを えらぶ','Choose a card for RANK +3'],
 ['装備','そうび','Equip'],['復活','ふっかつ','Revived'],['入れかえ','いれかえ','Swap'],['防御無視','ぼうぎょ むし','Ignore DEF'],
-['攻+{0}','こう+{0}','ATK +{0}'],['攻−{0}','こう−{0}','ATK −{0}'],['防+{0}','ぼう+{0}','DEF +{0}'],['防−{0}','ぼう−{0}','DEF −{0}'],
+['攻+{0}','こう+{0}','ATK +{0}'],['攻−{0}','こう−{0}','ATK −{0}'],['防+{0}','ぼう+{0}','DEF +{0}'],['HP+{0}',null,'HP +{0}'],['防−{0}','ぼう−{0}','DEF −{0}'],
 ['RANK{0#}以上','RANK{0} いじょう','RANK {0}+'],['{0}専用','{0} だけ','{0} only'],['：{0}',null,': {0}'],
 // ---- 状態
 ['毒','どく','Poison'],['石化','いし','Petrify'],['麻痺','しびれ','Numb'],
@@ -138,7 +138,7 @@ const I18N_DICT=[
 ['ベンチユニットと入れ替え','ベンチユニットと いれかえ','Swap with a Bench unit'],['バトルユニットとベンチユニットは、<em>いつでも</em>入れ替えられる。','バトルユニットと ベンチユニットは、<em>いつでも</em> いれかえられる。','Swap your Battle and Bench units <em>at any time</em> on your turn.'],
 ['武器とアイテム','ぶきと アイテム','Weapons and items'],['<em>武器</em>はユニットにつけて強くする。<em>アイテム</em>は使うと効果が出る。','<em>ぶき</em>は ユニットに つけて つよくする。<em>アイテム</em>は つかうと いいことが おきる。','Equip <em>weapons</em> to make units stronger. Use <em>items</em> for special effects.'],
 ['毒・石化・麻痺','どく・いし・しびれ','Poison, Petrify, Numb'],['<em>毒</em>は毎ターンその数だけダメージ。<em>石化</em>は防御、<em>麻痺</em>は攻撃が、その数だけ下がる。','<em>どく</em>は まいターン その かずだけ ダメージ。<em>いし</em>は ぼうぎょ、<em>しびれ</em>は こうげきが、その かずだけ さがる。','<em>Poison</em> deals that much damage each turn. <em>Petrify</em> lowers Defense and <em>Numb</em> lowers Attack by that much.'],
-['勝ってデッキを強くする','かって デッキを つよくする','Win and build your deck'],['勝つと<em>カードパック</em>と<em>ジェム</em>。残ったコイン1枚で、ジェム +1（10まで）。ボスをたおせばクリア！ <em>3回</em>負けるとゲームオーバー。デッキに同じカードは<em>3枚</em>まで。','かつと <em>カードパック</em>と <em>ジェム</em>。のこった コイン 1まいで、ジェム +1（10まで）。ボスを たおせば クリア！ <em>3かい</em> まけると ゲームオーバー。デッキに おなじ カードは <em>3まい</em>まで。',"Win <em>card packs</em> and <em>gems</em>. Each leftover coin gives +1 gem (up to 10). Beat the boss to clear! Lose <em>3 times</em> and it's game over. Up to <em>3 copies</em> of a card per deck."],
+['勝ってデッキを強くする','かって デッキを つよくする','Win and build your deck'],['勝つと<em>カードパック</em>と<em>ジェム</em>。残ったコイン1枚で、ジェム +1（10まで）。ボスをたおせばクリア！ <em>3回</em>負けるとゲームオーバー。エンドレスだけ、デッキに同じカードは<em>3枚</em>まで。','かつと <em>カードパック</em>と <em>ジェム</em>。のこった コイン 1まいで、ジェム +1（10まで）。ボスを たおせば クリア！ <em>3かい</em> まけると ゲームオーバー。エンドレスだけ、デッキに おなじ カードは <em>3まい</em>まで。',"Win <em>card packs</em> and <em>gems</em>. Each leftover coin gives +1 gem (up to 10). Beat the boss to clear! Lose <em>3 times</em> and it's game over. In Endless only, up to <em>3 copies</em> of a card per deck."],
 // ---- チュートリアル
 ['ヴィオラ',null,'Viola'],['光っているところを さわってみてくださいね','ひかっている ところを さわってみてくださいね','Please try touching the glowing spot.'],
 ['はじめまして。ヴィオラと申します。\n今日は「アビスラビリンス」から出張で、\nこのゲームのご案内にまいりました。','はじめまして。ヴィオラです。\nきょうは「アビスラビリンス」から きました。\nこの ゲームの あそびかたを おしえますね。','Nice to meet you. I am Viola.\nI came from "Abyss Labyrinth" today\nto show you how this game works.'],

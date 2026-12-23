@@ -202,6 +202,7 @@ body{font-family:"Hiragino Maru Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;
 .card .s.a{--sh:inset(0 round calc(var(--w)*.045));--sf:linear-gradient(180deg,#d4625b,#a8372f 55%,#7a221c)}
 .card .s.m{--sh:inset(0 round calc(var(--w)*.045));--sf:linear-gradient(180deg,#9d7fd6,#7652b6 55%,#4f3383)}
 .card .s.d{--sh:inset(0 round calc(var(--w)*.045));--sf:linear-gradient(180deg,#8f9aae,#56607a 55%,#363d50)}
+.card .s.hp{--sh:inset(0 round calc(var(--w)*.045));--sf:linear-gradient(180deg,#5fcf8c,#23874d 55%,#175c35)}
 .card .s .up{color:#fde68a}.card .s .dn{color:#fecaca}
 .card .s.neg{filter:saturate(.3) brightness(.8)}
 
@@ -1670,7 +1671,7 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 <script src="../fgl-nudge.js?v=20261104a"></script>
 <script src="../fgl-bgm.js?v=20261220a"></script>
 <script src="../tutorial-engine.js?v=20261222a"></script>
-<script src="i18n-dict.js?v=20261223a"></script>
+<script src="i18n-dict.js?v=20261223c"></script>
 <script src="i18n.js?v=20261220a"></script>
 <script>
 'use strict';
@@ -1705,7 +1706,7 @@ const IC={
 // ===== カードデータ =====
 // 型ごとの配分（攻撃・防御・魔力が予算に占める割合。残りがHP）。防御特化はなし。
 const TYPES={
-  // RANK1の HP/攻撃/防御。HP + 攻撃×2 + 防御×3 = 32（ナイトだけ34。RANKが1上がるごとにRANK1の50%ずつ足す）
+  // RANK1の HP/攻撃/防御。HP + 攻撃×2 + 防御×3 = 32（ナイトだけ34。RANKの倍率は rankMul）
   atk:{nm:'ブレイカー',  b:[10,8,2]},
   bal:{nm:'ウォーリアー',b:[12,10,0]},
   tuf:{nm:'ナイト',      b:[10,6,4]},
@@ -1718,32 +1719,33 @@ const STS={
 };
 const STK=Object.keys(STS);
 // 価値 = 攻×3 + 防×6（防御は攻撃の2倍の価値と見る。だから防具の数字は武器の半分）
+// 盾のHPはここに入れない（つけたユニットのHPとして power で数えるため）
 const fxValue=fx=>3*(fx.atk||0)+6*(fx.def||0)+4*((fx.psn||0)+(fx.pet||0)+(fx.par||0));
 // 装備：＋だけ。点数 = 攻 + 防、コイン = 点数 − 2（0Gから）
 // 通常の武器：攻撃か防御のどちらか1つだけ上がる。コイン = 点数 − 2
 // 専用武器：そのタイプだけ装備できる。同じコインで2倍の点数、攻撃と防御の両方が上がる
-// 武器・防具（2026-12 4倍に）。RANK制限＝上がる数字がそのRANKの平均の攻撃 4×(RANK+1) をこえない
+// 武器・防具。剣＝そのRANKの平均の攻撃（8×rankMul）、盾＝防御はその半分＋HPは剣と同じ数（2026-12-23。盾は剣よりずっと弱く、防御だけ上げると0ダメージだらけで詰むのでHPを足した）
 const WEAPONS=[
   {nm:'ショートソード',fx:{atk:8},cost:0},
-  {nm:'バックラー',fx:{def:4},cost:0},
+  {nm:'バックラー',fx:{def:4,hp:8},cost:0},
   // 状態をつける武器（2026-12-19 自動対戦：状態だけだと弱いので攻撃+4つき）
   {nm:'どくのナイフ',fx:{atk:4,psn:3},cost:0},
   {nm:'石のハンマー',fx:{atk:4,pet:3},cost:0},
   {nm:'しびれムチ',fx:{atk:4,par:3},cost:0},
-  {nm:'ロングソード',fx:{atk:16},cost:2,minR:3},
-  {nm:'ナイトシールド',fx:{def:8},cost:2,minR:3},
-  {nm:'グレートアクス',fx:{atk:24},cost:4,minR:5},
-  {nm:'タワーシールド',fx:{def:12},cost:4,minR:5},
-  {nm:'ドラゴンキラー',fx:{atk:32},cost:6,minR:7},
-  {nm:'イージスの盾',fx:{def:16},cost:6,minR:7},
+  {nm:'ロングソード',fx:{atk:17},cost:2,minR:3},
+  {nm:'ナイトシールド',fx:{def:8,hp:17},cost:2,minR:3},
+  {nm:'グレートアクス',fx:{atk:29},cost:4,minR:5},
+  {nm:'タワーシールド',fx:{def:14,hp:29},cost:4,minR:5},
+  {nm:'ドラゴンキラー',fx:{atk:44},cost:6,minR:7},
+  {nm:'イージスの盾',fx:{def:22,hp:44},cost:6,minR:7},
 ];
-// RANK条件つきの装備（中盤・終盤用）。数字はRANK制限の式の上限 4×(RANK+1)、コインはふつうの武器と同じ式。もとの説明：数字は「序盤R2でロングソード/グレートアクス/ナイトシールド/タワーシールドが出す効き目」と同じになる値（2026-12-18 式で算出）
+// RANK条件つきの装備（中盤・終盤用）。数字は上と同じ式、コインはふつうの武器と同じ式。もとの説明：数字は「序盤R2でロングソード/グレートアクス/ナイトシールド/タワーシールドが出す効き目」と同じになる値（2026-12-18 式で算出）
 const RWEAPONS=[
-  {minR:4,nm:'鋼の剣',fx:{atk:20},cost:3},{minR:4,nm:'鋼の盾',fx:{def:10},cost:3},
+  {minR:4,nm:'鋼の剣',fx:{atk:22},cost:3},{minR:4,nm:'鋼の盾',fx:{def:11,hp:22},cost:3},
   // 状態をつける武器の強化版（2026-12-23 自動対戦：グレートアクス43%に対して 毒41・麻痺38・石化37%。攻撃+12だと状態を増やしても弱い）
-  {minR:5,nm:'ヴェノムダガー',fx:{atk:20,psn:6},cost:4},{minR:5,nm:'メデューサハンマー',fx:{atk:20,pet:6},cost:4},{minR:5,nm:'サンダーウィップ',fx:{atk:20,par:6},cost:4},
-  {minR:6,nm:'ミスリルの剣',fx:{atk:28},cost:5},{minR:6,nm:'ミスリルの盾',fx:{def:14},cost:5},
-  {minR:8,nm:'オリハルコンの剣',fx:{atk:36},cost:7},{minR:8,nm:'オリハルコンの盾',fx:{def:18},cost:7},
+  {minR:5,nm:'ヴェノムダガー',fx:{atk:24,psn:6},cost:4},{minR:5,nm:'メデューサハンマー',fx:{atk:24,pet:6},cost:4},{minR:5,nm:'サンダーウィップ',fx:{atk:24,par:6},cost:4},
+  {minR:6,nm:'ミスリルの剣',fx:{atk:36},cost:5},{minR:6,nm:'ミスリルの盾',fx:{def:18,hp:36},cost:5},
+  {minR:8,nm:'オリハルコンの剣',fx:{atk:53},cost:7},{minR:8,nm:'オリハルコンの盾',fx:{def:26,hp:53},cost:7},
 ];
 // RANK条件がパックに出はじめるステージ
 // 装備できるか（専用武器はそのタイプだけ・RANK条件はそのRANK以上だけ）
@@ -1853,20 +1855,26 @@ const allSk=c=>[...(uqOf(c)?[c.sp]:[]),...c.sk];
 function setSk(c,ids){c.sk=ids.filter(i=>SK[i]);if(c.sp)c.spOff=!ids.includes(c.sp);}
 function resetSk(c){c.sk=[...c.perm];c.spOff=false;}
 const skNm=id=>SK[id]?SK[id].nm:SPECIAL[id].sn;
-// RANKが1上がるごとに RANK1の50%ずつ足す（RANK1の値はすべて偶数なので整数になる）
+// RANKの倍率：足す量が 0.5, 0.6, 0.7… と少しずつふえる（1, 1.5, 2.1, 2.8, 3.6, 4.5, 5.5, 6.6, 7.8, 9.1）。ずっと同じ量だと、高RANKほど上がる割合が小さくなるため（2026-12-23）
+const rankMul=r=>1+(r-1)/2+(r-1)*(r-2)/20;
 function statsFor(type,r){
-  const[h,a,d]=TYPES[type].b,m=1+(r-1)/2;
-  return{hp:h*m,atk:a*m,def:d*m};
+  const[h,a,d]=TYPES[type].b,m=rankMul(r);
+  return{hp:Math.round(h*m),atk:Math.round(a*m),def:Math.round(d*m)};
 }
 let UID=0;
-// 特別ユニットは、自分のRANKの値を基準に、ふつうと同じ割合でRANKごとに増える
+// 特別ユニットの表の値は、伸びが同じ量（RANK1の50%）だったときのもの。ふつうのユニットと同じ割合で、今の倍率に直す
 function unitStats(c,r){
   if(!c.sp)return statsFor(c.type,r);
-  const S=SPECIAL[c.sp],f=(1+(r-1)/2)/(1+(S.r-1)/2);
+  const S=SPECIAL[c.sp],f=rankMul(r)/(1+(S.r-1)/2);
   return{hp:Math.round(S.hp*f),atk:Math.round(S.atk*f),def:Math.round(S.def*f)};
 }
 function makeSpecial(id,perm=[]){const S=SPECIAL[id],c=makeUnit(S.type,S.r,perm);c.sp=id;setRank(c,S.r);return c;}
-function setRank(c,r){const s=unitStats(c,r);c.rank=r;c.maxHp=s.hp;c.hp=s.hp;c.atk=s.atk;c.def=s.def;}
+const wpHp=c=>(c.wp&&c.wp.fx.hp)||0;   // 盾のHP
+// 装備をつけかえる：盾のHPの分だけ、最大HPと今のHPが動く（受けたダメージはそのまま）
+function setWp(c,w){const o=wpHp(c);c.wp=w;const d=wpHp(c)-o;if(d){c.maxHp+=d;if(c.hp>0)c.hp=Math.max(1,c.hp+d);}}
+// セーブのカードを今の数値にする（受けたダメージはそのまま）
+function restat(c){const s=unitStats(c,c.rank),dmg=c.maxHp-c.hp,dead=c.hp<=0;c.maxHp=s.hp+wpHp(c);c.atk=s.atk;c.def=s.def;c.hp=dead?0:Math.max(1,c.maxHp-dmg);return c;}
+function setRank(c,r){const s=unitStats(c,r);s.hp+=wpHp(c);c.rank=r;c.maxHp=s.hp;c.hp=s.hp;c.atk=s.atk;c.def=s.def;}
 function makeUnit(type,r,perm=[pick(SK_IDS)]){const c={id:++UID,kind:'unit',type,base:r,wp:null,img:null,perm:[...perm],sk:[...perm]};setRank(c,r);resetBuffs(c);return c;}
 const makeItem=(kind,d)=>({id:++UID,kind,nm:d.nm,fx:d.fx||{},eff:d.eff,ic:d.ic,tx:d.tx,amt:d.amt,cost:d.cost,sk:d.sk,only:d.only,minR:d.minR,img:null});
 const isUnit=c=>c&&c.kind==='unit';
@@ -1958,18 +1966,18 @@ const GRADES=['N','N','R','R','SR','SR','SSR','SSR','UR','UR'];
 const gradeOf=c=>isUnit(c)?(c.sp?'SP':GRADES[Math.min(c.rank,10)-1]):'';
 const gradeTag=c=>{const g=gradeOf(c);return g?`<i class="grd g-${g}">${g}</i>`:'';};
 const cname=c=>isUnit(c)?`R${c.rank}${unitName(c)}`:c.nm;
-const fxText=fx=>['atk','def'].filter(k=>fx[k]).map(k=>({atk:'攻',def:'防'})[k]+(fx[k]>0?'+':'−')+Math.abs(fx[k])).concat(STK.filter(k=>fx[k]).map(k=>STS[k].nm+fx[k])).join(' ');
+const fxText=fx=>['atk','def','hp'].filter(k=>fx[k]).map(k=>({atk:'攻',def:'防',hp:'HP'})[k]+(fx[k]>0?'+':'−')+Math.abs(fx[k])).concat(STK.filter(k=>fx[k]).map(k=>STS[k].nm+fx[k])).join(' ');
 
 // ===== RUN：持ちカード・スキルの書・ステージ =====
 let RUN=null;
 const DECK_MIN=10,DECK_MAX=Infinity,PACK_N=3,RANK_MAX=10,RARE_P=.3,MERGE_MIN=2;
 const deckN=()=>RUN.col.filter(c=>c.inDeck).length;
 // 新しいカード：デッキが上限ならはずしたまま入れる
-// 同じ名前のカードは、デッキに3枚まで（スキルがちがっても同じカード）。持つだけなら何枚でもよい
+// エンドレスだけ：同じ名前のカードは、デッキに3枚まで（スキルがちがっても同じカード）。持つだけなら何枚でもよい。ふつうのRUNは制限なし（2026-12-23 ユーザー指定）
 const SAME_MAX=3,sameKey=c=>isUnit(c)?unitFace(c):c.nm;
-const sameFull=c=>RUN.col.filter(x=>x!==c&&x.inDeck&&sameKey(x)===sameKey(c)).length>=SAME_MAX;
+const sameFull=c=>!!RUN.endless&&RUN.col.filter(x=>x!==c&&x.inDeck&&sameKey(x)===sameKey(c)).length>=SAME_MAX;
 // デッキに入れられる枚数の上限（4枚目からは数えない）
-function deckable(col){const m={};for(const c of col)m[sameKey(c)]=(m[sameKey(c)]||0)+1;return Object.values(m).reduce((a,n)=>a+Math.min(n,SAME_MAX),0);}
+function deckable(col){if(!RUN.endless)return col.length;const m={};for(const c of col)m[sameKey(c)]=(m[sameKey(c)]||0)+1;return Object.values(m).reduce((a,n)=>a+Math.min(n,SAME_MAX),0);}
 const canSell=c=>deckable(RUN.col.filter(x=>x!==c))>=DECK_MIN;
 // 4枚以上入っているとき、多い分をはずす（スキルの多いカードを残す）
 function trimSame(col){
@@ -2065,10 +2073,12 @@ function foeDeck(stage){
   ['命の天秤',...shuffle([...FOE.items]).slice(0,FOE.item)].forEach(n=>d.push(makeItem('item',ITEMS.find(x=>x.nm===n))));
   return d;
 }
+// ふつうのRUNの敵の山札には「いれかえの風」を、ステージ1〜4は1まい・5〜は2まい入れる（ボスも。2026-12-23 ユーザー指定）。高いRANKばかりで何も出せない事故をへらす
+const foeWind=st=>RUN&&RUN.endless?0:st>=5?2:1;
 function cpuDeck(stage){
-  const R=RUN&&runOf(RUN.run);
-  if(R&&!RUN.endless&&stage===RUN.len)return bossDeck(stage,R.type,FACE_R[RUN.len]);
-  return shuffle(foeDeck(stage));
+  const R=RUN&&runOf(RUN.run),d=R&&!RUN.endless&&stage===RUN.len?bossDeck(stage,R.type,FACE_R[RUN.len]):foeDeck(stage);
+  for(let i=d.filter(c=>c.eff==='redraw').length;i<foeWind(stage);i++)d.push(makeItem('item',ITEMS.find(x=>x.eff==='redraw')));
+  return shuffle(d);
 }
 // ===== ショップ（ジェム：勝つ・カードを売ると増える。バトル中のコインとは別） =====
 const COIN_GEM_MAX=10; // 勝ったとき残っていたコイン：1枚につきジェム1、ここまで（長引かせてためるのを防ぐ）
@@ -2141,14 +2151,14 @@ function saveGame(g){
 // なくしたスキルは近い働きのものに置きかえる（セーブを読むとき）。JSON.parse の第2引数に渡す
 const OLD_SK={ougon:'syonin',ikenie:'keisyo',kizuna:'gekoku'};
 const fixSk=(k,v)=>(k==='perm'||k==='sk')&&Array.isArray(v)&&v.some(x=>OLD_SK[x])?v.map(x=>OLD_SK[x]||x).filter((x,i,a)=>STACK.has(x)||a.indexOf(x)===i):v;
-function loadSave(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null',fixSk);if(!(d&&d.v===1&&d.RUN))return null;const x=fixSave(d);if(x&&x.RUN&&x.RUN.col)trimSame(x.RUN.col);return x;}catch(e){return null;}}
+function loadSave(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null',fixSk);if(!(d&&d.v===1&&d.RUN))return null;const x=fixSave(d);if(x&&x.RUN&&x.RUN.endless&&x.RUN.col)trimSame(x.RUN.col);return x;}catch(e){return null;}}
 // 前の版のセーブ：なくなったカード（場・といしなど）を取りのぞき、アイテムと武器の数値を今のものにする
 function fixCards(cs){
   return(cs||[]).filter(c=>isUnit(c)||c.eff==='book'||cardDef(c)).map(refresh);
 }
 const cardDef=c=>(c.kind==='weapon'?[...WEAPONS,...RWEAPONS]:c.kind==='item'?ITEMS:[]).find(x=>x.nm===c.nm);
 function refresh(c){
-  if(isUnit(c)){if(c.wp)c.wp=cardDef(c.wp)?refresh(c.wp):null;return c;}
+  if(isUnit(c)){if(c.wp)c.wp=cardDef(c.wp)?refresh(c.wp):null;return restat(c);}
   const d=cardDef(c);if(d)for(const k of['fx','eff','ic','tx','amt','cost','only','minR'])c[k]=k==='fx'?d.fx||{}:d[k];
   return c;
 }
@@ -2358,7 +2368,7 @@ function doEquip(p,hi,k){
   if(!w||w.kind!=='weapon'||!canWear(w,c)||p.coins<w.cost)return false;
   p.coins-=w.cost;p.hand.splice(hi,1);
   if(c.wp)p.discard.push(c.wp);
-  c.wp=w;log(`${p.name}：${cname(c)}に ${w.nm}（${fxText(w.fx)}）`);return true;
+  setWp(c,w);log(`${p.name}：${cname(c)}に ${w.nm}（${fxText(w.fx)}）`);return true;
 }
 const bookTargets=(p,c)=>KEYS.filter(k=>alive(p.z[k])&&(STACK.has(c.sk)||!has(p.z[k],c.sk)));
 // おびきだし：バトルに出せる、ベンチのたおれていないカード
@@ -2376,7 +2386,7 @@ const halfTargets=p=>[['me',p],['op',opp(p)]].flatMap(([sd,q])=>KEYS.filter(k=>a
 // 味方・相手の両方からえらぶアイテム（昇格の冠・降格の鎖・命の天秤）の、えらべる相手
 const anyTargets=(p,c)=>c.eff==='half'?halfTargets(p):rankTargets(p,c.amt);
 function shiftRank(c,d){
-  const r=c.rank+d,dmg=c.maxHp-c.hp,s=unitStats(c,r);
+  const r=c.rank+d,dmg=c.maxHp-c.hp,s=unitStats(c,r);s.hp+=wpHp(c);
   c.rank=r;c.maxHp=s.hp;c.atk=s.atk;c.def=s.def;c.hp=Math.max(1,s.hp-dmg);
 }
 function canUseItem(p,c){
@@ -2629,12 +2639,13 @@ function heroes(){
   if(HEROES)return HEROES;
   try{HEROES=JSON.parse(localStorage.getItem(HERO_KEY)||'null',fixSk);}catch(e){}
   if(!HEROES||typeof HEROES!=='object')HEROES={};
+  for(const h of Object.values(HEROES))if(h&&Array.isArray(h.cards))h.cards.filter(isUnit).forEach(restat);   // 前の版の数値を今のものに
   // 前の版：端末に1つだけだったカードとデッキは、今の主人公のものにする
   try{
     const c=JSON.parse(localStorage.getItem(COL_KEY)||'null',fixSk);
     if(Array.isArray(c)){
       const h=heroOf(curName()),o=JSON.parse(localStorage.getItem(END_KEY)||'null');
-      h.cards.push(...c);if(o&&Array.isArray(o.off))h.off=o.off.map(i=>i>=14?i+1:i);
+      c.filter(isUnit).forEach(restat);h.cards.push(...c);if(o&&Array.isArray(o.off))h.off=o.off.map(i=>i>=14?i+1:i);
       saveHeroes();localStorage.removeItem(COL_KEY);localStorage.removeItem(END_KEY);
     }
   }catch(e){}
@@ -2979,7 +2990,7 @@ function cpuPickPlay(p,o){
       for(const k of KEYS){
         const u=p.z[k];if(!canWear(c,u))continue;
         const old=u.wp;if(old&&fxValue(old.fx)>=fxValue(c.fx))continue;
-        u.wp=c;const g=boardScore(p,o)-base;u.wp=old;add({t:'wp',hi,k},g,c.cost);
+        const hp=u.hp,mx=u.maxHp;setWp(u,c);const g=boardScore(p,o)-base;u.wp=old;u.hp=hp;u.maxHp=mx;add({t:'wp',hi,k},g,c.cost);
       }
       return;
     }
@@ -3075,7 +3086,7 @@ async function cpuItems(p){
       if(c.eff==='coin2'||c.eff==='draw2')return true;
       if(c.eff==='search')return p.deck.some(isUnit);
       // 手札が少ないか、出せるユニットがないときに引きなおす
-      if(c.eff==='redraw')return p.hand.length<=3||(p.hand.length<=5&&!p.hand.some(x=>isUnit(x)&&(sumCost(x.rank)<=p.coins||fusionSubsets(p,x.rank).length)));
+      if(c.eff==='redraw')return p.hand.length<=3||(!p.hand.some(x=>isUnit(x)&&(sumCost(x.rank)<=p.coins||fusionSubsets(p,x.rank).length)));
       // むかい風：相手の手札が4枚より3枚以上多いときだけ（少ないときに使うと、かえってふやしてしまう）
       if(c.eff==='foeredraw')return opp(p).hand.length>=c.amt+3;
       return false;
@@ -3390,7 +3401,7 @@ function openSub(k){
 // 遊び方：タブ3つ×項目3つ。絵は本物のカードをならべる
 const HOW_TABS=['バトル','合体','カードと冒険'];
 function howRows(t){
-  const u=(ty,rk,cl='',wp)=>{const c=makeUnit(ty,rk,[]);if(wp)c.wp=makeItem('weapon',WEAPONS.find(w=>w.nm===wp));return cardHTML(c,{extra:cl});},
+  const u=(ty,rk,cl='',wp)=>{const c=makeUnit(ty,rk,[]);if(wp)setWp(c,makeItem('weapon',WEAPONS.find(w=>w.nm===wp)));return cardHTML(c,{extra:cl});},
     g=n=>{const w=WEAPONS.find(x=>x.nm===n);return cardHTML(w?makeItem('weapon',w):makeItem('item',ITEMS.find(x=>x.nm===n)),{cost:true});},
     op=x=>`<span class="hop">${x}</span>`,tl=(n,l,b)=>`<span class="htl"><b style="--b:${b}">${n}</b>${l}</span>`,hp=(n,v)=>`<span class="hhp"><span>${n}</span><em style="--v:${v}%"></em></span>`,
     cn=(ty,rk)=>`<span class="hcol2"><i class="hcn">${sumCost(rk)}</i>${u(ty,rk)}</span>`,bn=(l,h)=>`<span class="hbn">${l}${h}</span>`;
@@ -3406,7 +3417,7 @@ function howRows(t){
   ],[
     ['#94a3b8',g('ショートソード')+g('バックラー')+op('／')+g('やくそう')+g('ひのたま'),'武器とアイテム','<em>武器</em>はユニットにつけて強くする。<em>アイテム</em>は使うと効果が出る。'],
     ['#a855f7',tl(3,'毒',STS.psn.col)+tl(3,'石化','#78716c')+tl(3,'麻痺','#b8860b'),'毒・石化・麻痺','<em>毒</em>は毎ターンその数だけダメージ。<em>石化</em>は防御、<em>麻痺</em>は攻撃が、その数だけ下がる。'],
-    ['#e6c46a',`<div class="pack pkA" style="--k:#e6c46a">${P}</div>`+op('▶')+g('ロングソード')+op('▶')+u(...HOW_BOSS,'up'),'勝ってデッキを強くする','勝つと<em>カードパック</em>と<em>ジェム</em>。残ったコイン1枚で、ジェム +1（10まで）。ボスをたおせばクリア！ <em>3回</em>負けるとゲームオーバー。デッキに同じカードは<em>3枚</em>まで。'],
+    ['#e6c46a',`<div class="pack pkA" style="--k:#e6c46a">${P}</div>`+op('▶')+g('ロングソード')+op('▶')+u(...HOW_BOSS,'up'),'勝ってデッキを強くする','勝つと<em>カードパック</em>と<em>ジェム</em>。残ったコイン1枚で、ジェム +1（10まで）。ボスをたおせばクリア！ <em>3回</em>負けるとゲームオーバー。エンドレスだけ、デッキに同じカードは<em>3枚</em>まで。'],
   ]][t];
 }
 const HOW_BOSS=['atk',10];
@@ -3588,7 +3599,7 @@ const art=(c,icon)=>{
   return `<div class="cimg">${IC[icon]||''}${v&&!ARTMISS.has(v)?`<img src="${v}" alt="" onerror="artMiss(this)">`:''}</div>`;
 };
 const domStat=fx=>STK.find(k=>fx[k])||((fx.def||0)>(fx.atk||0)?'def':'atk');
-const SC={atk:'a',def:'d'};
+const SC={atk:'a',def:'d',hp:'hp'};
 const skPill=(id,c)=>`<span class="skl" style="--c:${SK[id].col}" data-sk="${id}"${c&&c.rank?` data-r="${c.rank}"`:''}>${SK[id].nm}</span>`;
 const uqPill=(id,c)=>`<span class="skl uq" data-uq="${id}"${c&&c.rank?` data-r="${c.rank}"`:''}>${SPECIAL[id].sn}</span>`;
 const skRow=c=>(c.sk&&c.sk.length)||uqOf(c)?`<div class="skr">${uqOf(c)?uqPill(c.sp,c):''}${c.sk.map(i=>skPill(i,c)).join('')}</div>`:'';
@@ -3604,7 +3615,7 @@ function cardHTML(c,{p=null,extra='',attrs='',cost=false,tile=false}={}){
       <div class="itx">${c.tx}</div></div>`;
   }
   if(c.kind==='weapon'){
-    const ks=['atk','def'].filter(k=>c.fx[k]);
+    const ks=['atk','def','hp'].filter(k=>c.fx[k]);
     const tiles=ks.map(k=>badge(k,(c.fx[k]>0?'+':'−')+Math.abs(c.fx[k]),c.fx[k]<0?'neg':'')).join('')+STK.filter(k=>c.fx[k]).map(k=>`<div class="s stt" style="--c:${STS[k].col}"><b>${STS[k].nm}${c.fx[k]}</b></div>`).join('');
     return `<div class="card k-${c.kind}${c.only?' excl':''} ${extra}" ${attrs}>
       <div class="in"></div>${art(c,c.only?c.only:domStat(c.fx))}${c.only?`<div class="exb">${IC[c.only]}</div>`:''}
@@ -3932,7 +3943,7 @@ function popSlot(pi,k,txt){
   return 0;
 }
 function shakeSlot(k){const el=slotEl(0,k);el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');}
-const STN={atk:'攻撃',def:'防御'};
+const STN={atk:'攻撃',def:'防御',hp:'HP'};
 const skOpt=id=>SK[id]?skPill(id):uqPill(id);
 const skLine=(id,c)=>`<div class="sl">${SK[id]?skPill(id):uqPill(id)}<span>${skTx(id,c)}</span></div>`;
 // のこすスキルを選ぶ画面
@@ -3977,7 +3988,7 @@ function openSkillPick(c,pool,done,pp=G.p[0]){
 }
 const stTip=k=>`<div class="ts"><b style="color:${STS[k].col}">${STS[k].nm}</b>：${STS[k].tx}</div>`;
 function tipHTML(f){
-  return `<div class="tn">${f.nm}</div>`+['atk','def'].filter(k=>f.fx[k]).map(k=>`<div class="tl ${f.fx[k]>0?'p':'n'}">${STN[k]} <b>${f.fx[k]>0?'+':'−'}${Math.abs(f.fx[k])}</b></div>`).join('')
+  return `<div class="tn">${f.nm}</div>`+['atk','def','hp'].filter(k=>f.fx[k]).map(k=>`<div class="tl ${f.fx[k]>0?'p':'n'}">${STN[k]} <b>${f.fx[k]>0?'+':'−'}${Math.abs(f.fx[k])}</b></div>`).join('')
     +STK.filter(k=>f.fx[k]).map(k=>`<div class="ts">攻撃すると、相手のバトルユニットに${STS[k].nm}を${f.fx[k]}つける</div>${stTip(k)}`).join('')
     +(f.only?`<div class="ts">${TYPES[f.only].nm}専用</div>`:'');
 }
