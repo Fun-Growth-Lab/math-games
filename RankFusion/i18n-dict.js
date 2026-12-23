@@ -59,7 +59,7 @@ const I18N_DICT=[
 ['見習い衛兵','みならいえいへい','Watchman'],['衛兵','えいへい','Guard'],['騎士','きし','Knight'],['重騎士','じゅうきし','Ironclad'],['近衛騎士','このえきし','Royal Guard'],['聖騎士','せいきし','Paladin'],['騎士団長','きしだんちょう','Commander'],['守護騎士','しゅごきし','Guardian'],['不動王','ふどうおう','Stone King'],['守護神','しゅごしん','Archguard'],
 ['吟遊詩人','うたびと','Bard'],['呪い師','のろいし','Hexer'],['錬金術師','れんきんじゅつし','Alchemist'],['狩人','かりうど','Hunter'],['双剣使い','そうけんつかい','Twin Blade'],['聖女','せいじょ','Saint'],['暗殺者','あんさつしゃ','Assassin'],['大魔導士','だいまどうし','Archmage'],['時の賢者','ときのけんじゃ','Time Sage'],['竜王','りゅうおう','Dragon King'],
 // ---- 武器
-['ショートソード',null,'Short Sword'],['バックラー',null,'Buckler'],['どくのナイフ',null,'Poison Knife'],['石のハンマー','いしのハンマー','Stone Hammer'],['しびれムチ',null,'Shock Whip'],['ロングソード',null,'Long Sword'],['ナイトシールド',null,'Knight Shield'],['グレートアクス',null,'Great Axe'],['タワーシールド',null,'Tower Shield'],['ドラゴンキラー',null,'Dragon Killer'],['イージスの盾','イージスのたて','Aegis Shield'],
+['ショートソード',null,'Short Sword'],['バックラー',null,'Buckler'],['どくのナイフ',null,'Poison Knife'],['石のハンマー','いしのハンマー','Stone Hammer'],['しびれムチ',null,'Shock Whip'],['ヴェノムダガー',null,'Venom Dagger'],['メデューサハンマー',null,'Medusa Hammer'],['サンダーウィップ',null,'Thunder Whip'],['ロングソード',null,'Long Sword'],['ナイトシールド',null,'Knight Shield'],['グレートアクス',null,'Great Axe'],['タワーシールド',null,'Tower Shield'],['ドラゴンキラー',null,'Dragon Killer'],['イージスの盾','イージスのたて','Aegis Shield'],
 ['鋼の剣','はがねのけん','Steel Sword'],['鋼の盾','はがねのたて','Steel Shield'],['ミスリルの剣','ミスリルのけん','Mithril Sword'],['ミスリルの盾','ミスリルのたて','Mithril Shield'],['オリハルコンの剣','オリハルコンのけん','Orichalcum Sword'],['オリハルコンの盾','オリハルコンのたて','Orichalcum Shield'],
 // ---- アイテム
 ['コインぶくろ',null,'Coin Bag'],['コインを2枚手に入れる','コインを 2まい もらう','Gain 2 coins'],
