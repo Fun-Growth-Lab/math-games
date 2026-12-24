@@ -100,7 +100,7 @@ const I18N_DICT=[
 ['とどめ',null,'Finisher'],['相手のバトルユニットのHPが半分以下のとき、攻撃+{n}','あいての バトルユニットの HPが はんぶん いかの とき、こうげき+{n}',"If the foe's Battle unit is at half HP or less: Attack +{n}"],
 ['先制','せんせい','First Strike'],['召喚したターンだけ、攻撃+{n}','しょうかんした ターンだけ、こうげき+{n}','Attack +{n} on the turn it is summoned'],
 ['応援','おうえん','Support'],['ベンチエリアにいる間、味方のバトルユニットの攻撃+{n}','ベンチエリアに いる あいだ、なかまの バトルユニットの こうげき+{n}','In the Bench Area: your Battle unit gets Attack +{n}'],
-['守護','しゅご','Protect'],['ベンチエリアにいる間、味方のバトルユニットの攻撃と防御+{n}。守護が何枚あっても、防御は1枚分だけ','ベンチエリアに いる あいだ、なかまの バトルユニットの こうげきと ぼうぎょ+{n}。ぼうぎょは、なんまい いても 1まいぶんだけ','In the Bench Area: your Battle unit gets Attack and Defense +{n} (the Defense part does not stack)'],
+['守護','しゅご','Protect'],['ベンチエリアにいる間、味方のバトルユニットの攻撃と防御+{n}','ベンチエリアに いる あいだ、なかまの バトルユニットの こうげきと ぼうぎょ+{n}','In the Bench Area: your Battle unit gets Attack and Defense +{n}'],
 ['癒し手','いやして','Healer'],['ベンチエリアにいると、自分のターンのはじめに味方のユニットすべてのHPを{n}回復する','ベンチエリアに いると、じぶんの ターンの はじめに なかま みんなの HPを {n} かいふくする','In the Bench Area: heal all your units by {n} HP at the start of your turn'],
 ['号令','ごうれい','Command'],['ベンチエリアにいる間、味方のバトルユニットが同じタイプなら攻撃+{n}','ベンチエリアに いる あいだ、なかまの バトルユニットが おなじ タイプなら こうげき+{n}','In the Bench Area: your Battle unit gets Attack +{n} if it is the same type'],
 ['継承','けいしょう','Inherit'],['召喚や合体の材料になると、できたユニットの攻撃+{n}','しょうかんや がったいの ざいりょうに なると、できた ユニットの こうげき+{n}','When used as material: the new unit gets Attack +{n}'],
