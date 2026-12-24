@@ -17,7 +17,7 @@ const I18N_DICT=[
 ['剣士の道','けんしの みち','Sword Path'],['戦士の道','せんしの みち','Warrior Path'],['騎士の道','きしの みち','Knight Path'],['ステージ',null,'stages'],['エンドレス',null,'Endless'],['？？？',null,'???'],['？',null,'?'],
 ['さいこう',null,'Best'],['このデッキで いいですか？',null,'Use this deck?'],['引きなおす','ひきなおす','Redraw'],['はじめる',null,'Start'],
 // ---- 拠点・ショップ
-['拠点','きち','Camp'],['デッキ',null,'Deck'],['ショップ','みせ','Shop'],['売る','うる','Sell'],['たたかう',null,'Fight!'],['決定','けってい','OK'],
+['拠点','きち','Camp'],['デッキ',null,'Deck'],['ショップ','みせ','Shop'],['売る','うる','Sell'],['デッキからはずす','デッキから はずす','Remove from deck'],['デッキに入れる','デッキに いれる','Add to deck'],['同じカードは3枚まで','おなじ カードは 3まいまで','Max 3 of a card'],['たたかう',null,'Fight!'],['決定','けってい','OK'],
 ['つぎ：ステージ {0#}',null,'Next: Stage {0}'],['つぎ：ステージ {0#}（中ボス）','つぎ：ステージ {0}（ちゅうボス）','Next: Stage {0} (Mid-boss)'],['つぎ：ステージ {0#}（ボス）',null,'Next: Stage {0} (Boss)'],
 ['/ {0#}まい',null,'/ {0}'],['入れている','いれている','In deck'],['はずしている',null,'Left out'],['{0#}まい以上','{0}まい から','At least {0}'],['あと{0#}',null,'{0} more'],['はずす',null,'Out'],
 ['ユニット',null,'Units'],['武器','ぶき','Weapons'],['アイテム',null,'Items'],['パック',null,'Packs'],['うりきれ',null,'Sold out'],
