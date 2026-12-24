@@ -2032,18 +2032,18 @@ const BOSS_HP1=44,BOSS_HP2=50,BOSS_COIN=[0,1,2];
 // ステージ数ごとのボス。3ステージ：3がボス／6ステージ：3が中ボス・6がボス／9ステージ：3・6が中ボス・9がボス（6のボスは中間の強さ・仮）
 const BOSSES={
   3:{3:{lv:2,hp:BOSS_HP1,coin:0}},   // はじめてのRUNなので、ボスのコインボーナスなし
-  6:{3:{lv:1,hp:BOSS_HP1},6:{lv:2,hp:48}},
-  9:{3:{lv:1,hp:BOSS_HP1},6:{lv:1,hp:BOSS_HP1},9:{lv:2,hp:BOSS_HP2}}};
+  6:{3:{lv:1,hp:BOSS_HP1,coin:0},6:{lv:2,hp:48}},
+  9:{3:{lv:1,hp:BOSS_HP1,coin:0},6:{lv:1,hp:BOSS_HP1},9:{lv:2,hp:BOSS_HP2}}};
 const lastStage=()=>RUN&&RUN.endless?Infinity:(RUN&&RUN.len)||9;
-// エンドレス：3ステージごとに中ボス、9ごとにボス。9をこえたら少しずつHPが増える
+// エンドレス：3ステージごとに中ボス、9ごとにボス。9をこえたら1ステージごとにHP+4（ボスも同じだけ増えるので、いつもふつうの敵より 中ボス+4・ボス+10 高い）
+const endUp=st=>4*Math.max(0,st-9);
 function bossAt(st){
   if(!(RUN&&RUN.endless))return(BOSSES[lastStage()]||BOSSES[9])[st];
-  const k=Math.floor((st-1)/9);
-  if(st%9===0)return{lv:2,hp:BOSS_HP2+8*k};
-  if(st%3===0)return{lv:1,hp:BOSS_HP1+8*k};
+  if(st%9===0)return{lv:2,hp:BOSS_HP2+endUp(st)};
+  if(st%3===0)return{lv:1,hp:BOSS_HP1+endUp(st),coin:st===3?0:undefined};
   return null;
 }
-const foeHp=st=>bossAt(st)?bossAt(st).hp:HERO_HP+(RUN&&RUN.endless?4*Math.max(0,st-9):0);
+const foeHp=st=>bossAt(st)?bossAt(st).hp:HERO_HP+(RUN&&RUN.endless?endUp(st):0);
 // ボスの山札の組み方（テストプレイで決めた値）。face＝顔のユニットのまい数、pack＝ふつうのパックのまい数、mat＝合体の材料にするユニットのRANK
 // 2026-12-17 テストプレイ（プレイヤー役CPU 100戦ずつ）で決めた：パックは入れず、R1〜4の材料10まい＋顔のユニット。顔が出た割合 R6 81%・R8 51%・R10 34%
 const BOSS_CORE=[1,1,2,2,2,3,3,3,4,4];
@@ -2059,22 +2059,28 @@ function bossDeck(stage,type,fr){
   for(const r of g.mat)d.push(makeUnit(type,r));
   return shuffle(d);
 }
-// ふつうの敵と中ボスの山札（23枚）。2026-12-19 自動対戦で決めた。ステージ1だけは最初の山札
-const FOE={core:[1,1,1,1,2,2,3,3,4,4,5,5],ace:2,sub:2,atk:2,item:4,items:['コインぶくろ','ひらめき','やくそう','ひのたま','たからさがし']};
+// ふつうの敵と中ボスの山札。2026-12-24 ピラミッド型：ステージごとの [R1,R2,…] の枚数（上がふえると下もふえる）。10ステージからは9と同じ
+const PYRAMID=[[4,3,2,1],[4,3,2,1,1],[5,3,2,1,1,1],[5,4,2,2,1,1],[5,4,3,2,1,1,1],[6,4,3,2,1,1,1,1],[6,5,3,2,2,1,1,1],[6,5,4,2,2,1,1,1,1],[7,5,4,3,2,1,1,1,1,1]];
+// 表のまま、または1枚だけ別のRANKへ移した形から、くじで選ぶ（上の段が下の段より多くならない・どのRANKも1枚は残る形だけ）
+function pyramid(stage){
+  const n=PYRAMID[Math.min(PYRAMID.length,stage)-1],v=[n];
+  for(let a=0;a<n.length;a++)for(let b=0;b<n.length;b++)if(a!==b){const m=[...n];m[a]--;m[b]++;if(m.every((x,i)=>x>=1&&(!i||x<=m[i-1])))v.push(m);}
+  return pick(v);
+}
 function foeDeck(stage){
-  if(stage===1)return makeDeck();
-  const cap=capAt(stage),ts=Object.keys(TYPES),sk=n=>shuffle([...SK_IDS]).slice(0,n),d=[],skP=Math.min(1,.1+.1*stage);
-  FOE.core.forEach((r,i)=>d.push(makeUnit(ts[(i+r)%3],r,Math.random()<skP?sk(1):[])));
-  for(let i=0;i<FOE.ace;i++)d.push(makeUnit(pick(ts),cap,sk(2)));      // 切り札：上限のRANK・スキル2つ
-  for(let i=0;i<FOE.sub;i++)d.push(makeUnit(pick(ts),cap-1,sk(1)));
-  const ws=gearOf(cap);
-  for(let i=0;i<FOE.atk;i++)d.push(makeItem('weapon',pick(ws.filter(w=>w.fx.atk))));
-  // 命の天秤は必ず1枚（盾と入れかえ。自動対戦の勝率は入れる前とほぼ同じ）
-  ['命の天秤',...shuffle([...FOE.items]).slice(0,FOE.item)].forEach(n=>d.push(makeItem('item',ITEMS.find(x=>x.nm===n))));
+  const s=Math.min(PYRAMID.length,stage),n=pyramid(s),cap=n.length,ts=Object.keys(TYPES),d=[],N=n.reduce((a,b)=>a+b),g=Math.round(N/5);
+  // スキル：ステージ1はなし、1ステージごとに持つ確率が12.5%ずつ上がる。上の2つのRANKは3から必ず1つ、いちばん上は5から2つ
+  let t=Math.floor(Math.random()*3);
+  n.forEach((m,i)=>{for(let q=0;q<m;q++){
+    let c=Math.random()<(s-1)/8?1:0;if(s>=3&&i>=cap-2)c=s>=5&&i===cap-1?2:1;
+    d.push(makeUnit(ts[t++%3],i+1,shuffle([...SK_IDS]).slice(0,c)));}});
+  // 武器とアイテムは、それぞれユニット5枚につき1枚。武器はステージ1・2はRANK制限なしだけ、3からは半分を低めのRANKでも使えるものに
+  for(let i=0;i<g;i++)d.push(makeItem('weapon',pick(s<=2?WEAPONS.filter(w=>!w.minR):gearOf(i%2?Math.max(4,cap-3):cap))));
+  const pool=ITEMS.filter(x=>x.eff!=='redraw');for(let i=0;i<g;i++)d.push(makeItem('item',pick(pool)));
   return d;
 }
-// ふつうのRUNの敵の山札には「いれかえの風」を、ステージ1〜4は1まい・5〜は2まい入れる（ボスも。2026-12-23 ユーザー指定）。高いRANKばかりで何も出せない事故をへらす
-const foeWind=st=>RUN&&RUN.endless?0:st>=5?2:1;
+// 敵の山札には（エンドレスも）「いれかえの風」を、ステージ1〜4は1まい・5〜は2まい入れる（ボスも。2026-12-23 ユーザー指定）。高いRANKばかりで何も出せない事故をへらす
+const foeWind=st=>st>=5?2:1;
 function cpuDeck(stage){
   const R=RUN&&runOf(RUN.run),d=R&&!RUN.endless&&stage===RUN.len?bossDeck(stage,R.type,FACE_R[RUN.len]):foeDeck(stage);
   for(let i=d.filter(c=>c.eff==='redraw').length;i<foeWind(stage);i++)d.push(makeItem('item',ITEMS.find(x=>x.eff==='redraw')));
@@ -2220,6 +2226,7 @@ function newGame(){
   G={p:[newPlayer('あなた',false,shuffle(RUN.col.filter(c=>c.inDeck).map(cloneCard))),newPlayer('あいて',true,cpuDeck(RUN.stage),foeHp(RUN.stage))],cur:0,turn:0,over:false,busy:false,sel:clearSel(),log:[]};
   if(bossAt(RUN.stage)){const b=bossAt(RUN.stage);G.p[1].boss=b.lv;G.p[1].bcoin=b.coin??BOSS_COIN[b.lv];}
   {const R=runOf(RUN.run);if(R&&!RUN.endless&&RUN.stage===RUN.len){G.p[1].faceR=FACE_R[RUN.len];G.p[1].faceT=R.type;}}   // 最後のボスは顔のユニットをねらう
+  G.p[1].aim=topRank(G.p[1]);   // あいては、山札のいちばん高いRANKをねらって材料をそろえる
   // カットインに使う絵（R7以上）を先に読みこんでおく
   if(typeof Image!=='undefined')for(const u of new Set(G.p.flatMap(p=>p.deck).filter(c=>isUnit(c)&&c.rank>=7).map(unitArt)))if(!ARTMISS.has(u))new Image().src=u;
   // あいての最初の手札4枚には、かならずRANK1のユニットを入れる（何も出せずに終わらないように）
@@ -3100,11 +3107,71 @@ function cpuSearchPick(p){
   const us=p.deck.filter(isUnit),lv=r=>fusionSubsets(p,r).length||sumCost(r)<=p.coins?2:sumCost(r)<=p.coins+6?1:0;
   return us.sort((a,b)=>lv(b.rank)-lv(a.rank)||power(b)-power(a))[0]||null;
 }
+// ===== 切り札をねらう考え方 =====
+// 山札でいちばん高いRANK（top）と、その1つ下をねらう。例：top 7 なら 3+4=7・3+3=6 のように、場のRANKの合計がぴったりになる形を高く評価する
+const topRank=p=>Math.max(1,...[...p.deck,...p.hand].filter(isUnit).map(c=>c.rank));
+const AIM={s:1.2,bp:.1,d:.75,coin:1,deck:2,low:.6,node:500};   // s=切り札の価値 bp=場のユニットの強さの重み d=1ターン待つごとの割引 coin=残すコイン1枚の価値 deck=山札にある切り札を引く見こみのターン数 low=ねらい以外のRANKの重み
+// いまの場・手札・コインから、あと何ターンで切り札を出せるかを見つもった点数
+function aimValue(p,D){
+  let fs=1;for(const k of KEYS){const c=p.z[k];if(c&&!stoned(c))fs|=fs<<c.rank;}   // 場のRANKで作れる合計（ビット）
+  const us=p.hand.filter(isUnit),inc=2+(p.bcoin||0),M=p.aim,free=KEYS.filter(k=>!p.z[k]).length;
+  const value=(r,skip)=>{
+    let c=sumCost(r);   // そのままコインで出す
+    const mc=[Array(r+1).fill(1e9)];mc[0][0]=0;for(let n=1;n<=free;n++)mc.push(Array(r+1).fill(1e9));
+    for(const u of us)if(u!==skip&&u.rank<r)for(let n=free;n>0;n--)for(let x=r;x>=u.rank;x--)mc[n][x]=Math.min(mc[n][x],mc[n-1][x-u.rank]+sumCost(u.rank));
+    for(let n=0;n<=free;n++)for(let x=0;x<=r;x++)if(mc[n][x]<c&&(fs>>(r-x)&1)&&(n||x<r))c=mc[n][x];
+    return AIM.d**Math.max(1,Math.ceil((c-p.coins)/inc));
+  };
+  let best=0;const memo={};for(const k of KEYS)if(alive(p.z[k]))best=Math.max(best,power(p.z[k]));   // もう場にいる強いユニットは、そのままの価値
+  for(const T of us)if(T.rank>=3){const v=power(T)*(T.rank>=M-1?1:AIM.low)*(memo[T.rank]??=value(T.rank,T));if(v>best)best=v;}
+  let dv=0;for(const t of D)dv+=t.p*Math.max(0,t.v*(memo['d'+t.r]??=value(t.r,null))-best);
+  return AIM.s*(best+dv);
+}
+// 1ターンにできる 通常召喚・特殊召喚・合体・片付け の組み合わせをためして、いちばん点数の高い手順を返す（盤面は元にもどす）
+function cpuThink(p,o){
+  const D=[],n=Math.max(1,p.deck.length);
+  for(const c of p.deck)if(isUnit(c)&&c.rank>=p.aim-1&&c.rank>=3)D.push({r:c.rank,v:power(c),p:Math.min(1,AIM.deck/n)});
+  const seen=new Set(),path=[];let best={v:-1e18,path:[]},nodes=0;
+  const key=()=>KEYS.map(k=>p.z[k]?p.z[k].id+':'+p.z[k].rank:0).sort().join()+'|'+p.hand.filter(isUnit).map(c=>c.id).join()+'|'+p.coins;
+  const go=()=>{
+    const id=key();if(seen.has(id)||nodes>=AIM.node)return;seen.add(id);nodes++;
+    const v=boardScore(p,o)+AIM.bp*boardPower(p)+AIM.coin*p.coins+aimValue(p,D)-path.length*.01;if(v>best.v)best={v,path:[...path]};
+    const z0={...p.z},h0=p.hand,c0=p.coins,back=()=>{Object.assign(p.z,z0);p.hand=h0;p.coins=c0;path.pop();};
+    // 特殊召喚
+    const did=new Set();
+    for(const c of h0){if(!isUnit(c)||c.rank<2)continue;const tag=c.rank+c.type+c.sk.join();if(did.has(tag))continue;did.add(tag);
+      for(const mats of fusionSubsets(p,c.rank)){if(mats.length===1&&power(z0[mats[0]])>=power(c)*.9)continue;const k=fuseDest(p,mats);for(const m of mats)p.z[m]=null;p.z[k]=c;p.hand=h0.filter(x=>x!==c);path.push({t:'f',c,mats,k});go();back();}}
+    // 合体
+    for(let i=0;i<KEYS.length;i++)for(let j=i+1;j<KEYS.length;j++){let a=KEYS[i],b=KEYS[j];if(!canMerge(p,a,b))continue;
+      const x=z0[a],y=z0[b];if(!alive(x)||(a!=='b'&&alive(y)&&(y.wp&&!x.wp||TYPE_PREF[y.type]>TYPE_PREF[x.type])))[a,b]=[b,a];
+      const m={...z0[a],buf:{...z0[a].buf}};setRank(m,mergeTo(z0[a],z0[b]));resetBuffs(m);const k=(a==='b'||b==='b'||!p.z.b)?'b':a;p.z[a]=p.z[b]=null;p.z[k]=m;path.push({t:'m',x:z0[a],y:z0[b]});go();back();}
+    // 通常召喚
+    const fk=freeKeys(p),did2=new Set();
+    if(fk.length)for(const c of h0){if(!isUnit(c)||sumCost(c.rank)>c0)continue;const tag=c.rank+c.type+c.sk.join();if(did2.has(tag))continue;did2.add(tag);
+      p.z[fk.includes('b')?'b':fk[0]]=c;p.hand=h0.filter(x=>x!==c);p.coins=c0-sumCost(c.rank);path.push({t:'s',c});go();back();}
+    // 場がいっぱいのときだけ、いちばん弱いカードを片付ける
+    else{const k=KEYS.filter(k=>!stoned(z0[k])).sort((a,b)=>power(z0[a])-power(z0[b])||z0[a].rank-z0[b].rank)[0];if(k){p.z[k]=null;path.push({t:'c',c:z0[k]});go();back();}}
+  };
+  go();return best.path;
+}
+const keyOf=(p,c)=>KEYS.find(k=>p.z[k]===c);
+async function cpuBuild(p,o){
+  for(let g=0;g<3;g++){
+    const path=cpuThink(p,o);if(!path.length)return;
+    for(const a of path){
+      if(a.t==='s'){const fk=freeKeys(p),k=fk.includes('b')?'b':fk[0],i=p.hand.indexOf(a.c);if(!k||i<0||!doCoinSummon(p,i,k))break;render();await sleep(popSlot(1,k)+700);}
+      else if(a.t==='c'){const k=keyOf(p,a.c);if(!k||!doClear(p,k))break;render();await sleep(500);}
+      else if(a.t==='m'){const x=keyOf(p,a.x),y=keyOf(p,a.y);if(!x||!y||!canMerge(p,x,y))break;const r=doMerge(p,x,y);await chooseSkills(p,r.c,r.pool);render();await sleep(popSlot(1,r.k)+700);break;}   // 合体のあとは考えなおす
+      else{const i=p.hand.indexOf(a.c),r=i>=0&&a.mats.every(k=>p.z[k])&&doFusion(p,i,a.mats);if(!r)break;await chooseSkills(p,r.c,r.pool);onSummon(p,r.c);render();await sleep(popSlot(1,r.k)+800);}
+    }
+  }
+}
 async function cpuTurn(){
   G.busy=true;const p=cur(),o=opp(p);
   await sleep(1100);
   await cpuItems(p);
-  for(let guard=0;guard<10;guard++){
+  if(p.aim)await cpuBuild(p,o);
+  for(let guard=0;guard<10&&!p.aim;guard++){
     const m=cpuPickMerge(p);
     if(m){const r=doMerge(p,m.main,m.sub);await chooseSkills(p,r.c,r.pool);render();await sleep(popSlot(1,r.k)+700);continue;}
     const f=cpuPickFusion(p);
@@ -3130,7 +3197,7 @@ async function cpuTurn(){
     doCoinSummon(p,best,k);render();await sleep(popSlot(1,k)+700);return true;
   };
   // 低RANKをコインで出して、強いユニットを合体召喚する
-  for(let g=0;g<2;g++){
+  for(let g=0;g<2&&!p.aim;g++){
     const pl=cpuPlanFusion(p);if(!pl)break;
     const mats=[...pl.mats];
     for(const c of pl.add){const k=freeKeys(p)[0];if(!k||!doCoinSummon(p,p.hand.indexOf(c),k))break;mats.push(k);render();await sleep(popSlot(1,k)+700);}
@@ -3142,7 +3209,7 @@ async function cpuTurn(){
   // 武器・アイテム：点数がいちばん上がるものから順に使う
   for(let g=0;g<6;g++){const m=cpuPickPlay(p,o);if(!m)break;await cpuPlay(p,o,m);if(G.over)return;if(cpuArrange(p,o)){render();await sleep(400);}}
   // ボス：顔のユニットが手札にあれば、場の合計がぴったりになるユニットを先に出して合体する（カードもコインも増やさない）
-  for(let guard=0;guard<3&&p.faceR;guard++){
+  for(let guard=0;guard<3&&p.faceR&&!p.aim;guard++){
     if(!p.hand.some(c=>isUnit(c)&&!c.sp&&c.type===p.faceT&&c.base===p.faceR))break;
     if(fusionSubsets(p,p.faceR).length){const f=cpuPickFusion(p);if(f){const r=doFusion(p,f.hi,f.mats,f.k);await chooseSkills(p,r.c,r.pool);onSummon(p,r.c);render();await sleep(popSlot(1,f.k)+800);continue;}}
     const fk=freeKeys(p);if(!fk.length)break;
@@ -3152,7 +3219,8 @@ async function cpuTurn(){
     if(hi<0)break;
     doCoinSummon(p,hi,fk.includes('b')?'b':fk[0]);render();await sleep(popSlot(1,fk[0])+700);
   }
-  for(let guard=0;guard<6;guard++)if(!await summon())break;
+  if(p.aim)await cpuBuild(p,o);
+  else for(let guard=0;guard<6;guard++)if(!await summon())break;
   for(let g=0;g<4;g++){const m=cpuPickPlay(p,o);if(!m)break;await cpuPlay(p,o,m);if(G.over)return;}
   if(cpuArrange(p,o)){render();await sleep(600);}
   if(canAttackNow()){
