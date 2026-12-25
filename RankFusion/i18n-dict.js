@@ -8,7 +8,7 @@ const I18N_DICT=[
 ['セーブを消して はじめから あそびますか？','セーブを けして、はじめから あそびますか？','Delete your save and start a new game?'],['やめる',null,'Cancel'],['買いますか？','かいますか？','Buy this?'],['買う','かう','Buy'],
 ['ランキング（仮）','ランキング（テスト）','Ranking (beta)'],['音','おと','Sound'],['言語','ことば','Language'],
 ['カード',null,'Cards'],['なまえを入力','なまえを いれてね','Enter a name'],['追加','ついか','Add'],['けす',null,'Delete'],['ななしさん',null,'No Name'],
-['のデッキ',null,"'s deck"],['1回クリアで ひらく','1かい クリアすると ひらく','Clear a run once to unlock'],
+['のデッキ',null,"'s deck"],['収集率','あつめた わりあい','Collected'],['1回クリアで ひらく','1かい クリアすると ひらく','Clear a run once to unlock'],
 ['手に入れたカード {0}まいも 消えます','あつめた カード {0}まいも きえます','{0} collected card(s) will be deleted too'],['もう一度おすと 消えます','もういちど おすと きえます','Press again to delete'],
 ['通常モード','ふつうの モード','Normal mode'],['クリアした割合','クリアした わりあい','Cleared'],['勝ちぬいたステージ','かった ステージ','Stages won'],
 ['ワールド',null,'World'],['この端末','この きかい','This device'],['まだ記録がありません','まだ きろくが ありません','No records yet'],['読み込み中…','よみこみちゅう…','Loading...'],['読み込めませんでした','よみこめませんでした','Could not load'],
