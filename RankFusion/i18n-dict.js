@@ -24,7 +24,7 @@ const I18N_DICT=[
 ['通常パック','ふつうパック','Basic Pack'],['ユニットパック',null,'Unit Pack'],['武器パック','ぶきパック','Weapon Pack'],['アイテムパック',null,'Item Pack'],['勝利パック','しょうりパック','Victory Pack'],
 ['通常','ふつう','Basic'],['のこすスキル','のこす スキル','Skills to keep'],
 // ---- 勝利・ゲームオーバー・クリア
-['勝利！','しょうり！','Victory!'],['ステージ {0#} クリア',null,'Stage {0} clear'],['ステージ {0#}',null,'Stage {0}'],['ステージ {0#} へ',null,'Go to stage {0}'],['{0#}ステージ',null,'{0} stages'],
+['勝利！','しょうり！','Victory!'],['もう1パック','もう 1パック','One more pack'],['ステージ {0#} クリア',null,'Stage {0} clear'],['ステージ {0#}',null,'Stage {0}'],['ステージ {0#} へ',null,'Go to stage {0}'],['{0#}ステージ',null,'{0} stages'],
 ['タップしてひらく','タップして ひらく','Tap to open'],['つぎへ',null,'Next'],
 ['負け…','まけ…','You lost...'],['あと',null,'Tries left'],['回','かい',''],['やりなおす',null,'Try again'],['拠点へ','きちへ','To camp'],['もう一度','もういちど','Play again'],
 ['新記録！','しんきろく！','New record!'],['ゲームオーバー',null,'Game Over'],['クリア！',null,'Clear!'],['持ち帰るカード','もちかえる カード','Cards to keep'],['もらう',null,'Take'],
