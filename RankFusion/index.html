@@ -1300,6 +1300,8 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 #sub-name .hlk{grid-column:1/-1;grid-row:1/3;display:grid;place-content:center;justify-items:center;gap:8px;color:#8b95bd;border-radius:14px;background:rgba(0,0,0,.22);font-size:22px}
 #sub-name .hlk .lki{width:44px;height:44px;margin:0}
 .hud .hpt{position:absolute;right:12px;top:10px;width:76px;height:60px;border-radius:10px;overflow:hidden;background:#111;box-shadow:0 0 0 1.5px #c9a24a}
+/* HPが3けたのとき：数字が顔の絵にかぶらないように、絵を細くする */
+.hud .hpt.sm{width:50px}.hud .hpt.sm~.hl1{gap:5px}.hud .hpt.sm~.hl1 .hp{font-size:35px}
 #hero0 .hbar{margin-right:86px}
 #runsel .rsend.lk{background:#17151b;box-shadow:inset 0 0 0 2px #4a4252;cursor:default;transform:none!important}#runsel .rsend.lk>b,#runsel .rsend.lk span{opacity:.35}
 #sub-name .nf img,.hud .hpt img{display:block}
@@ -2043,22 +2045,27 @@ function packCard(stage){
 function giveBook(c,id){if(!has(c,id))c.perm.push(id);c.sk=[...c.perm];}
 // あいてのデッキ：ふつうの敵・中ボスは foeDeck、RUNの最後のボスは bossDeck
 // ===== ステージ：1〜9。3・6は中ボス、9はボス。勝てばクリア =====
-const BOSS_HP1=44,BOSS_HP2=50,BOSS_COIN=[0,1,2];
+// 本人のHP：3ステージごとに上がる（2026-12-25）。敵の最大RANKの戦士の攻撃が、どの3ステージでも HPの約70〜114% になる値。
+// 自分はエンドレスの10ステージから100で止める（敵のRANKは10で頭打ち）。敵は 10ステージ=70 から1ステージごとに+6、上限なし
+const HP_ME=[40,60,80],HP_FOE=[40,50,60],HP_ME_MAX=100;
+const hpAct=st=>Math.floor((Math.max(1,st)-1)/3);
+const myHp=st=>HP_ME[hpAct(st)]??HP_ME_MAX;
+const foeBase=st=>HP_FOE[hpAct(st)]??70+6*(st-10);
+const BOSS_UP=[0,4,10],BOSS_COIN=[0,1,2];   // 中ボス+4・ボス+10
 // ステージ数ごとのボス。3ステージ：3がボス／6ステージ：3が中ボス・6がボス／9ステージ：3・6が中ボス・9がボス（6のボスは中間の強さ・仮）
 const BOSSES={
-  3:{3:{lv:2,hp:BOSS_HP1,coin:0}},   // はじめてのRUNなので、ボスのコインボーナスなし
-  6:{3:{lv:1,hp:BOSS_HP1,coin:0},6:{lv:2,hp:48}},
-  9:{3:{lv:1,hp:BOSS_HP1,coin:0},6:{lv:1,hp:BOSS_HP1},9:{lv:2,hp:BOSS_HP2}}};
+  3:{3:{lv:2,hp:44,coin:0}},   // はじめてのRUNなので、ボスのコインボーナスなし
+  6:{3:{lv:1,hp:44,coin:0},6:{lv:2,hp:58}},
+  9:{3:{lv:1,hp:44,coin:0},6:{lv:1,hp:54},9:{lv:2,hp:70}}};
 const lastStage=()=>RUN&&RUN.endless?Infinity:(RUN&&RUN.len)||9;
-// エンドレス：3ステージごとに中ボス、9ごとにボス。9をこえたら1ステージごとにHP+4（ボスも同じだけ増えるので、いつもふつうの敵より 中ボス+4・ボス+10 高い）
-const endUp=st=>4*Math.max(0,st-9);
+// エンドレス：3ステージごとに中ボス、9ごとにボス
 function bossAt(st){
   if(!(RUN&&RUN.endless))return(BOSSES[lastStage()]||BOSSES[9])[st];
-  if(st%9===0)return{lv:2,hp:BOSS_HP2+endUp(st)};
-  if(st%3===0)return{lv:1,hp:BOSS_HP1+endUp(st),coin:st===3?0:undefined};
+  if(st%9===0)return{lv:2,hp:foeBase(st)+BOSS_UP[2]};
+  if(st%3===0)return{lv:1,hp:foeBase(st)+BOSS_UP[1],coin:st===3?0:undefined};
   return null;
 }
-const foeHp=st=>bossAt(st)?bossAt(st).hp:HERO_HP+(RUN&&RUN.endless?endUp(st):0);
+const foeHp=st=>bossAt(st)?bossAt(st).hp:foeBase(st);
 // ボスの山札の組み方（テストプレイで決めた値）。face＝顔のユニットのまい数、pack＝ふつうのパックのまい数、mat＝合体の材料にするユニットのRANK
 // 2026-12-17 テストプレイ（プレイヤー役CPU 100戦ずつ）で決めた：パックは入れず、R1〜4の材料10まい＋顔のユニット。顔が出た割合 R6 81%・R8 51%・R10 34%
 const BOSS_CORE=[1,1,2,2,2,3,3,3,4,4];
@@ -2256,7 +2263,7 @@ function showRunSel(){
 function newGame(){
   if(!RUN)newRun();
   hidePanels();
-  G={p:[newPlayer('あなた',false,shuffle(RUN.col.filter(c=>c.inDeck).map(cloneCard))),newPlayer('あいて',true,cpuDeck(RUN.stage),foeHp(RUN.stage))],cur:0,turn:0,over:false,busy:false,sel:clearSel(),log:[]};
+  G={p:[newPlayer('あなた',false,shuffle(RUN.col.filter(c=>c.inDeck).map(cloneCard)),myHp(RUN.stage)),newPlayer('あいて',true,cpuDeck(RUN.stage),foeHp(RUN.stage))],cur:0,turn:0,over:false,busy:false,sel:clearSel(),log:[]};
   if(bossAt(RUN.stage)){const b=bossAt(RUN.stage);G.p[1].boss=b.lv;G.p[1].bcoin=b.coin??BOSS_COIN[b.lv];}
   {const R=runOf(RUN.run);if(R&&!RUN.endless&&RUN.stage===RUN.len){G.p[1].faceR=FACE_R[RUN.len];G.p[1].faceT=R.type;}}   // 最後のボスは顔のユニットをねらう
   G.p[1].aim=topRank(G.p[1]);   // あいては、山札のいちばん高いRANKをねらって材料をそろえる
@@ -3744,7 +3751,7 @@ function cardHTML(c,{p=null,extra='',attrs='',cost=false,tile=false}={}){
   </div>`;
 }
 function heroHTML(p,pi){
-  return `<div class="hname${pi&&p.boss?' boss':''}">${pi?(p.boss===2?'ボス':p.boss?'中ボス':'あいて'):curName()===NO_NAME?'あなた':nameHTML(curName())}</div>${pi?'':`<i class="hpt">${faceCrop(hero().face,76,60,2)}</i>`}<div class="hl1">${IC.heart.replace('<svg','<svg class="ht"')}<span class="hp${p.hp<=mhp(p)/4?' low':''}">${p.hp}</span><span class="hmax">/${mhp(p)}</span></div>
+  return `<div class="hname${pi&&p.boss?' boss':''}">${pi?(p.boss===2?'ボス':p.boss?'中ボス':'あいて'):curName()===NO_NAME?'あなた':nameHTML(curName())}</div>${pi?'':`<i class="hpt${mhp(p)>99?' sm':''}">${faceCrop(hero().face,mhp(p)>99?50:76,60,mhp(p)>99?2.6:2)}</i>`}<div class="hl1">${IC.heart.replace('<svg','<svg class="ht"')}<span class="hp${p.hp<=mhp(p)/4?' low':''}">${p.hp}</span><span class="hmax">/${mhp(p)}</span></div>
     <div class="hbar"><i style="width:${p.hp/mhp(p)*100}%"></i></div>
     <div class="coin"><i class="cn"></i><b>${p.coins}</b><small>コイン</small></div>`;
 }
