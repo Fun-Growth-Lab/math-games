@@ -23,8 +23,15 @@
         ['eminor', 'E Minor Loop'], ['neon', 'Neon Night Drive'], ['oddly', 'Oddly Addictive'], ['pixel', 'Pixel Party'],
         ['racing', 'Racing Loop'], ['seamless', 'Seamless Loop'], ['wheel', 'Spin the Dream Wheel'], ['pop', 'Super Pop'], ['map', 'The Map of Wonders'],
         ['aminor', 'A Minor Loop'], ['amen', 'Amen Loop'], ['baroque', 'Baroque Pop Loop'], ['bouncy', 'Bouncy Button Press'],
-        ['cocky', 'Cocky Breakbeat'], ['festival', 'Festival Loop'], ['ryukyu', 'Ryukyu Sun Loop'], ['hoedown', 'Hoedown House'], ['pentatonic', 'Pentatonic Playground'], ['paperplane', 'Paper Plane Rush'], ['seaside', 'Seaside Bike Race'], ['windup', 'Wind-Up Parade'], ['candy', 'Candy Factory Robots'], ['catcapera', 'Rooftop Cat Caper A'], ['catcaperb', 'Rooftop Cat Caper B'], ['catchase', 'Rooftop Cat Chase'], ['shoe', 'Spring Shoe Inventor']
-    ].map(function (a) { return { id: a[0], title: a[1], file: a[1] + '.mp3' }; });
+        ['cocky', 'Cocky Breakbeat'], ['festival', 'Festival Loop'], ['ryukyu', 'Ryukyu Sun Loop'], ['hoedown', 'Hoedown House'], ['pentatonic', 'Pentatonic Playground'], ['paperplane', 'Paper Plane Rush'], ['seaside', 'Seaside Bike Race'], ['windup', 'Wind-Up Parade'], ['candy', 'Candy Factory Robots'], ['catcapera', 'Rooftop Cat Caper A'], ['catcaperb', 'Rooftop Cat Caper B'], ['catchase', 'Rooftop Cat Chase'], ['shoe', 'Spring Shoe Inventor'],
+        // 同じ曲のアレンジ違いが たくさんあるものは、一覧では1曲。流すたびに その中から1つを えらぶ(フォルダ名 = 曲名)
+        ['paperboat', 'Paper Boat Fox Race', ['', '_A', '_B', '_C', '_D', '_E', '_F', '_G', '_H', '_I', '_J', '_K', '_L', '_M', '_N']],
+    ].map(function (a) {
+        const t = { id: a[0], title: a[1], file: a[1] + '.mp3' };
+        if (a[2]) t.files = a[2].map(function (v) { return a[1] + '/' + a[1] + v + '.mp3'; });
+        return t;
+    });
+    const urlOf = function (f) { return BASE + f.split('/').map(encodeURIComponent).join('/'); };
     const K_ALL = 'fgl_bgm_all', K_NOW = 'fgl_bgm_now', RESUME_MS = 15 * 60 * 1000;
     const gainOf = function (v) { return Math.pow(v / 10, 1.7) * 0.85; };
 
@@ -57,7 +64,7 @@
         let vol = st.vol, lastVol = vol > 0 ? vol : 5, sel = st.tracks, mode = st.mode;     // sel: null=すべて / ['id',...]。mode: 'shuffle'=ランダム / 'order'=曲の番号順
         const a = new Audio(); a.preload = 'auto';
         const hist = [];
-        let cur = null, gesture = false, userPaused = false, fadeTimer = null, errCount = 0;
+        let cur = null, curFile = '', gesture = false, userPaused = false, fadeTimer = null, errCount = 0;
         const listeners = [];
         const notify = function () { listeners.forEach(function (f) { try { f(); } catch (e) {} }); };
         const isSel = function (id) { return !sel || sel.indexOf(id) >= 0; };
@@ -66,7 +73,7 @@
         function save() { try { localStorage.setItem(storeKey, JSON.stringify({ vol: vol, tracks: sel, mode: mode })); } catch (e) {} }
         function saveNow() {
             if (!cur || a.paused) return;
-            try { localStorage.setItem(K_NOW, JSON.stringify({ id: cur, pos: a.currentTime || 0, ts: Date.now() })); } catch (e) {}
+            try { localStorage.setItem(K_NOW, JSON.stringify({ id: cur, f: curFile, pos: a.currentTime || 0, ts: Date.now() })); } catch (e) {}
         }
         function pick(excl) {
             const list = selected();
@@ -106,7 +113,17 @@
             if (!t) { a.pause(); cur = null; notify(); return; }
             if (cur && cur !== t.id && !o.noHist) { hist.push(cur); if (hist.length > 50) hist.shift(); }
             cur = t.id;
-            a.src = BASE + encodeURIComponent(t.file);
+            // アレンジ違いのある曲: つづきから流すときは同じもの、それ以外は さっきと ちがうものを えらぶ
+            let f = t.file;
+            if (t.files) {
+                if (o.file && t.files.indexOf(o.file) >= 0) f = o.file;
+                else {
+                    const pool = t.files.length > 1 ? t.files.filter(function (x) { return x !== curFile; }) : t.files;
+                    f = pool[Math.floor(Math.random() * pool.length)];
+                }
+            }
+            curFile = f;
+            a.src = urlOf(f);
             if (o.pos > 1) {
                 const seek = function () { a.removeEventListener('loadedmetadata', seek); try { a.currentTime = o.pos; } catch (e) {} };
                 a.addEventListener('loadedmetadata', seek);
@@ -118,7 +135,7 @@
         function startInitial() {
             let now = null;
             try { now = JSON.parse(localStorage.getItem(K_NOW) || 'null'); } catch (e) {}
-            if (now && byId(now.id) && isSel(now.id) && Date.now() - (now.ts || 0) < RESUME_MS) playTrack(now.id, { pos: now.pos });
+            if (now && byId(now.id) && isSel(now.id) && Date.now() - (now.ts || 0) < RESUME_MS) playTrack(now.id, { pos: now.pos, file: now.f });
             else { const t = pick(null); if (t) playTrack(t.id); }
         }
         function ensurePlaying() {
