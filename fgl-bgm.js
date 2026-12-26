@@ -87,16 +87,17 @@
             const pool = list.length > 1 ? list.filter(function (t) { return t.id !== excl; }) : list;
             return pool[Math.floor(Math.random() * pool.length)];
         }
+        let dk = 1, dkTo = 1, dkTimer = null, dkEnd = 0;   // 効果音の見せ場で、BGMを少し下げる倍率(api.duck)
         const FADE_MS = 2500;      // 曲のはじまりは、小さい音からゆっくり大きくする(試聴だけ短く)
-        let fadeLen = FADE_MS;
+        let fadeLen = FADE_MS, ramping = false;
         function ramp() {
             clearInterval(fadeTimer);
             const len = fadeLen;
-            let t = 0;
+            let t = 0; ramping = true;
             fadeTimer = setInterval(function () {
                 t += 50;
                 const k = Math.min(1, t / len);
-                a.volume = Math.min(1, gainOf(vol) * k * k);
+                a.volume = Math.min(1, gainOf(vol) * k * k * dk); ramping = t < len;
                 if (t >= len) clearInterval(fadeTimer);
             }, 50);
         }
@@ -191,12 +192,23 @@
                 else if (cur) { try { a.currentTime = 0; } catch (e) {} }
             },
             isSelected: isSel,
+            // 効果音の見せ場(クリアの曲など)のあいだ、BGMを k 倍に下げて、ms ミリ秒たったら ゆっくり戻す
+            duck: function (k, ms) {
+                dkTo = k; dkEnd = Math.max(dkEnd, Date.now() + ms);
+                if (dkTimer) return;
+                dkTimer = setInterval(function () {
+                    if (Date.now() > dkEnd) dkTo = 1;
+                    dk += (dkTo - dk) * (dkTo < dk ? .3 : .06);
+                    if (dkTo === 1 && dk > .99) { dk = 1; clearInterval(dkTimer); dkTimer = null; }
+                    if (!ramping && vol > 0 && !a.paused) a.volume = Math.min(1, gainOf(vol) * dk);
+                }, 50);
+            },
             setVolume: function (n) {
                 n = Math.max(0, Math.min(10, Math.round(n)));
                 if (vol > 0) lastVol = vol;
                 vol = n; save();
                 if (vol === 0) { clearInterval(fadeTimer); a.pause(); }
-                else { clearInterval(fadeTimer); a.volume = gainOf(vol); ensurePlaying(); }
+                else { clearInterval(fadeTimer); ramping = false; a.volume = gainOf(vol) * dk; ensurePlaying(); }
                 notify();
             },
             toggleMute: function () { userPaused = false; this.setVolume(vol > 0 ? 0 : (lastVol || 5)); },

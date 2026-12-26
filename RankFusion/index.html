@@ -1925,10 +1925,11 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 </div>
 
 <script src="../fgl-sfx.js?v=20261104a"></script>
+<script src="sound/rb-sfx.js?v=20261227a"></script>
 <script src="../fgl-track.js?v=20261111a"></script>
 <script src="../fgl-name.js?v=20261104a"></script>
 <script src="../fgl-nudge.js?v=20261104a"></script>
-<script src="../fgl-bgm.js?v=20261226a"></script>
+<script src="../fgl-bgm.js?v=20261227a"></script>
 <script src="../tutorial-engine.js?v=20261222a"></script>
 <script src="i18n-dict.js?v=20261227d"></script>
 <script src="i18n.js?v=20261220a"></script>
@@ -2410,7 +2411,7 @@ function renderShop(){
 function buyPack(i){
   const k=PACKS[i];if((RUN.gems||0)<k.price){SFX.play('error');return;}
   RUN.gems-=k.price;const pack=Array.from({length:PACK_N},()=>packCardKind(RUN.stage,k.kind));
-  pack.forEach(addCol);saveGame(null);SFX.play('ok');
+  pack.forEach(addCol);saveGame(null);SFX.play('coins');
   document.getElementById('prep').classList.add('hidden');
   openPack(pack,{title:k.nm,sub:'',next:'もどる',onNext:()=>{document.getElementById('reward').classList.add('hidden');document.getElementById('prep').classList.remove('hidden');renderPrep();},name:k.nm.replace('パック',''),col:k.col});
 }
@@ -2434,7 +2435,7 @@ function buySingle(i){
   const x=RUN.shop[i];if(!x||x.sold)return;
   if((RUN.gems||0)<x.price){SFX.play('error');return;}
   RUN.gems-=x.price;x.sold=true;const c=cloneCard(x.c);if(isUnit(c)){c.sk=[...c.perm];c.rare=x.c.rare;}addCol(c);
-  SFX.play('coin');saveGame(null);renderPrep();
+  SFX.play('coins');saveGame(null);renderPrep();
 }
 // 拠点でカードを押したとき：大きく見せて、はずす（入れる）・売るを選ぶ
 let CARDQ=null;
@@ -2449,7 +2450,7 @@ const closeCard=()=>{const c=CARDQ;CARDQ=null;document.getElementById('cardq').c
 document.getElementById('cqNo').onclick=()=>{SFX.play('back');closeCard();};
 document.getElementById('cardq').onclick=e=>{if(e.target.id==='cardq'){SFX.play('back');closeCard();}};
 document.getElementById('cqDeck').onclick=()=>{const c=closeCard();if(!c)return;c.inDeck=!c.inDeck;SFX.play('ok');endSaveOff();renderPrep();if(RUN.endless)flashMoved(c);};
-document.getElementById('cqSell').onclick=()=>{const c=closeCard();if(!c||RUN.endless||!canSell(c))return;RUN.gems=(RUN.gems||0)+sellPrice(c);RUN.col.splice(RUN.col.indexOf(c),1);SFX.play('coin');saveGame(null);renderPrep();};
+document.getElementById('cqSell').onclick=()=>{const c=closeCard();if(!c||RUN.endless||!canSell(c))return;RUN.gems=(RUN.gems||0)+sellPrice(c);RUN.col.splice(RUN.col.indexOf(c),1);SFX.play('coins');saveGame(null);renderPrep();};
 // ===== セーブ：準備画面と、自分のターンのはじめに自動で記録。負けたら消す =====
 const SAVE_KEY='rankBreakerSave';
 function saveGame(g){
@@ -2545,7 +2546,7 @@ function newGame(){
   G.cur=Math.random()<.5?0:1;
   log(`${cur().name}が先攻`,'t');
   if(typeof SKIP_TOSS!=='undefined'){startTurn();return;}
-  G.busy=true;render();
+  G.busy=true;render();SFX.play('shuffle');
   coinToss(G.cur).then(()=>{G.busy=false;startTurn();});
 }
 // コイントス：コインが回って、表（あなた）か裏（あいて）が出た方が先攻
@@ -2572,9 +2573,9 @@ function coinToss(first){
     if(gaps.length%2!==(first?1:0))gaps.push(g);
     let side=0,tm=500;
     const show=sd=>{L.classList.toggle('on',sd===0);R.classList.toggle('on',sd===1);};
-    setTimeout(()=>show(0),tm);
-    for(const d of gaps){tm+=d;side^=1;const sd=side;setTimeout(()=>show(sd),tm);}
-    setTimeout(()=>{(first?R:L).classList.add('win');},tm+250);
+    SFX.play('cut');setTimeout(()=>show(0),tm);
+    for(const d of gaps){tm+=d;side^=1;const sd=side;setTimeout(()=>{show(sd);SFX.play('tick',{x:sd?900:380});},tm);}
+    setTimeout(()=>{(first?R:L).classList.add('win');SFX.play('decide');},tm+250);
     setTimeout(()=>{t.classList.add('hidden');res();},tm+1300);
     });
   });
@@ -2585,7 +2586,7 @@ function startTurn(){
   draw(p);G.sel=clearSel();
   log(`― ターン${G.turn}：${p.name} ―`,'t');
   const fx=turnSkills(p);
-  render();showFx(G.cur,fx);banner(p.cpu?'あいてのターン':'あなたのターン',p.cpu?'op':'me');
+  render();showFx(G.cur,fx);banner(p.cpu?'あいてのターン':'あなたのターン',p.cpu?'op':'me');SFX.play(p.cpu?'foeturn':'myturn');SFX.play('draw',{delay:.34,vol:p.cpu?.6:1});
   const ps=KEYS.filter(k=>alive(p.z[k])&&p.z[k].psn>0);
   const go=()=>{if(G.over)return;if(p.cpu)cpuTurn();else saveGame(G);};
   const hs=KEYS.filter(k=>hasU(p.z[k],'hunt')&&alive(p.z[k]));
@@ -2593,8 +2594,8 @@ function startTurn(){
   (async()=>{
     G.busy=true;await sleep(700);const o=opp(p);
     // 毒：ベンチでも受ける。倒れたら相手にRANK分のコイン。あふれても主人公には入らない
-    for(const k of ps)if(alive(p.z[k])){const n=p.z[k].psn;log(`${p.name}：${cname(p.z[k])} 毒で-${n}`);FX.ring(slotEl(G.p.indexOf(p),k),STS.psn.col,.9,520);await directHit(o,{sk:[]},p,k,n);await sleep(300);}
-    for(const k of hs)if(alive(o.z.b)){log(`${p.name}：${SPECIAL.hunt.sn} ${skv(p.z[k],'hunt')}`);await directHit(p,p.z[k],o,'b',skv(p.z[k],'hunt'));await sleep(300);}
+    for(const k of ps)if(alive(p.z[k])){const n=p.z[k].psn;log(`${p.name}：${cname(p.z[k])} 毒で-${n}`);FX.ring(slotEl(G.p.indexOf(p),k),STS.psn.col,.9,520);SFX.play('poison');await directHit(o,{sk:[]},p,k,n);await sleep(300);}
+    for(const k of hs)if(alive(o.z.b)){log(`${p.name}：${SPECIAL.hunt.sn} ${skv(p.z[k],'hunt')}`);SFX.play('slash');await directHit(p,p.z[k],o,'b',skv(p.z[k],'hunt'));await sleep(300);}
     G.busy=false;render();go();
   })();
 }
@@ -2628,7 +2629,7 @@ function doClear(p,k){
   setRank(c,c.base);resetBuffs(c);resetSk(c);c.enter=null;p.discard.push(c);
   log(`${p.name}：${cname(c)}を片付けた`);return true;
 }
-function actClear(){const k=G.sel.zone;if(k&&doClear(G.p[0],k)){G.sel=clearSel();render();}}
+function actClear(){const k=G.sel.zone;if(k&&doClear(G.p[0],k)){SFX.play('card');G.sel=clearSel();render();}}
 // 通常召喚のコイン：1,3,6,10,15,21…（1からRANKまでの合計）
 const sumCost=r=>r*(r+1)/2;
 // 通常召喚：コインを払って手札から出す
@@ -2657,7 +2658,7 @@ function doFusion(p,hi,mats,k=fuseDest(p,mats)){
   const names=ms.map(x=>x.rank).join('+');
   resetBuffs(c);matSkills(p,ms,c);
   for(const m of mats){toDiscard(p,p.z[m]);p.z[m]=null;}
-  p.hand.splice(hi,1);p.z[k]=c;G.lastFuse=k;
+  p.hand.splice(hi,1);p.z[k]=c;G.lastFuse=k;FUSED=c;
   log(`${p.name}：特殊召喚 ${names}=${c.rank} → ${cname(c)}`);return{c,k,pool};
 }
 // 戦闘不能どうしは合体できない。片方だけ戦闘不能なら、戦闘不能でない方が主になる
@@ -2680,7 +2681,7 @@ function doMerge(p,main,sub,sk){
   const subs=[].concat(sub),a=p.z[main],bs=subs.map(k=>p.z[k]),r=a.rank,pool=skPool([...allSk(a),...bs.flatMap(b=>b.sk)]);   // sub は RANK1 のとき2枚
   setRank(a,mergeTo(a,...bs));a.stone=0;resetBuffs(a);matSkills(p,bs,a);
   subs.forEach((k,i)=>{toDiscard(p,bs[i]);p.z[k]=null;});
-  const k=(main==='b'||subs.includes('b')||!p.z.b)?'b':main;if(k!==main){p.z[main]=null;p.z[k]=a;}
+  FUSED=a;const k=(main==='b'||subs.includes('b')||!p.z.b)?'b':main;if(k!==main){p.z[main]=null;p.z[k]=a;}
   if(sk)setSk(a,sk);
   if(!p.cpu&&r===1&&subs.length===2)achFlag('m3','toast',900);
   log(`${p.name}：合体（RANK${r}→${a.rank}）${cname(a)}`);return{c:a,k,pool};
@@ -2716,7 +2717,7 @@ const halfTargets=p=>[['me',p],['op',opp(p)]].flatMap(([sd,q])=>KEYS.filter(k=>a
 const anyTargets=(p,c)=>c.eff==='half'?halfTargets(p):rankTargets(p,c.amt);
 function shiftRank(c,d){
   const r=c.rank+d,dmg=c.maxHp-c.hp,s=unitStats(c,r);s.hp+=wpHp(c);
-  c.rank=r;c.maxHp=s.hp;c.atk=s.atk;c.def=s.def;c.hp=Math.max(1,s.hp-dmg);
+  RKDN=d<0;c.rank=r;c.maxHp=s.hp;c.atk=s.atk;c.def=s.def;c.hp=Math.max(1,s.hp-dmg);
 }
 function canUseItem(p,c){
   if(!c||c.kind!=='item'||p.coins<c.cost)return false;
@@ -2787,7 +2788,7 @@ function applyDmg(o,d){
 async function onKill(kp,kc,vp,V){
   const ki=G.p.indexOf(kp),g=V.rank,sn=skCnt(kc,'sekika');
   if(sn){V.stone=(V.stone||0)+sn;log(`${vp.name}：${cname(V)}が封印された（${V.stone}）`);}
-  {const vk=KEYS.find(x=>vp.z[x]===V)||'b',vs=slotEl(G.p.indexOf(vp),vk);FX.burst(vs);FX.shake(7);SFX.play('garbagebreak');
+  {const vk=KEYS.find(x=>vp.z[x]===V)||'b',vs=slotEl(G.p.indexOf(vp),vk);FX.burst(vs);FX.shake(7);SFX.play('break',{x:sfxX(vs)});
    await sleep(260);const tgt=heroEl(ki).querySelector('.coin')||heroEl(ki);const t=FX.coins(vs,tgt,g);await sleep(Math.max(200,t-250));}
   kp.coins+=g;if(!kp.cpu&&RUN){runStat().ko++;achKo();}render();SFX.play('coin');
   {const cb=heroEl(ki).querySelector('.coin');if(cb){FX.ring(cb,'#fde047',.8,450);FX.sparks(cb,8,'#fde047',60);}}
@@ -2812,7 +2813,7 @@ function giveStates(p,A,o,D){
   const el=slotEl(G.p.indexOf(o),'b'),ks=STK.filter(k=>inflict(A,k)>0);
   for(const k of ks){const n=inflict(A,k);D[k]=(D[k]||0)+n;log(`${o.name}：${cname(D)}に ${STS[k].nm}${n}（合計${D[k]}）`);}
   if(!ks.length)return;
-  render();ks.forEach((k,i)=>setTimeout(()=>{floatText(el,STS[k].nm+'+'+inflict(A,k),'st-'+k);FX.ring(el,STS[k].col,.9,520);},i*260));
+  render();ks.forEach((k,i)=>setTimeout(()=>{floatText(el,STS[k].nm+'+'+inflict(A,k),'st-'+k);FX.ring(el,STS[k].col,.9,520);SFX.play(STSE[k]||'magic',{x:sfxX(el)});},i*260));
 }
 async function attack(p){
   const o=opp(p),pi=G.p.indexOf(p),A=p.z.b;
@@ -2824,7 +2825,7 @@ async function attack(p){
   if(!p.cpu&&RUN){if(phys>runStat().max)runStat().max=phys;achDmg(phys);}
   const r1=applyDmg(o,phys);render();showHits(1-pi,r1,'phys',phys,pi);
   log(`${p.name}：${cname(A)}で攻撃 ${phys}（カード-${r1.toCard} 主人公-${r1.toHero}）`);
-  if(r1.endure){floatText(slotEl(1-pi,'b'),SK.fukutsu.nm,'buff');log(`${o.name}：${SK.fukutsu.nm}でHP1で耐えた`);}
+  if(r1.endure){SFX.play('guard',{delay:.12});floatText(slotEl(1-pi,'b'),SK.fukutsu.nm,'buff');log(`${o.name}：${SK.fukutsu.nm}でHP1で耐えた`);}
   const suck=(has(A,'kyusyu')?.5:0)+(has(A,'kawaki')&&isHalf(A)?1:0);
   if(suck&&alive(A)){
     const h=Math.min(A.maxHp-A.hp,Math.floor((r1.toCard+r1.toHero)*suck));
@@ -2833,9 +2834,9 @@ async function attack(p){
   if(wasAlive&&!alive(D))await onKill(p,A,o,D);
   else if(wasAlive)giveStates(p,A,o,D);
   // 流れ矢・なぎ払い：相手のベンチユニットにもダメージ
-  if(has(A,'nagare')&&o.hp>0){const ks=['n0','n1','n2','n3'].filter(k=>alive(o.z[k])).sort((a,b)=>o.z[a].hp-o.z[b].hp);if(ks.length){await sleep(300);log(`${p.name}：${SK.nagare.nm} ${skv(A,'nagare')}`);await directHit(p,A,o,ks[0],skv(A,'nagare'));}}
-  if(has(A,'harai')&&o.hp>0&&['n0','n1','n2','n3'].some(k=>alive(o.z[k]))){await sleep(300);log(`${p.name}：${SK.harai.nm} ${skv(A,'harai')}`);for(const k of ['n0','n1','n2','n3'])if(alive(o.z[k]))await directHit(p,A,o,k,skv(A,'harai'));}
-  if(hasU(A,'dragon')&&o.hp>0){await sleep(350);const d=Math.min(o.hp,skv(A,'dragon'));o.hp-=d;render();showHits(1-pi,{toCard:0,toHero:d},'phys');log(`${p.name}：${SPECIAL.dragon.sn} 主人公-${d}`);}
+  if(has(A,'nagare')&&o.hp>0){const ks=['n0','n1','n2','n3'].filter(k=>alive(o.z[k])).sort((a,b)=>o.z[a].hp-o.z[b].hp);if(ks.length){await sleep(300);log(`${p.name}：${SK.nagare.nm} ${skv(A,'nagare')}`);SFX.play('slash');await directHit(p,A,o,ks[0],skv(A,'nagare'));}}
+  if(has(A,'harai')&&o.hp>0&&['n0','n1','n2','n3'].some(k=>alive(o.z[k]))){await sleep(300);log(`${p.name}：${SK.harai.nm} ${skv(A,'harai')}`);SFX.play('slashbig');for(const k of ['n0','n1','n2','n3'])if(alive(o.z[k]))await directHit(p,A,o,k,skv(A,'harai'));}
+  if(hasU(A,'dragon')&&o.hp>0){await sleep(350);const d=Math.min(o.hp,skv(A,'dragon'));o.hp-=d;SFX.play('fire');render();showHits(1-pi,{toCard:0,toHero:d},'phys');log(`${p.name}：${SPECIAL.dragon.sn} 主人公-${d}`);}
   if(hasU(A,'dual')&&alive(A)&&o.hp>0){
     await sleep(450);const D2=o.z.b,a2=alive(D2),d2=Math.floor(phys/2);
     if(el){el.classList.remove('lunge-up','lunge-dn');void el.offsetWidth;el.classList.add(pi?'lunge-dn':'lunge-up');}
@@ -2843,7 +2844,7 @@ async function attack(p){
     log(`${p.name}：${SPECIAL.dual.sn} 2回目 ${d2}（カード-${r2.toCard} 主人公-${r2.toHero}）`);
     if(a2&&!alive(D2))await onKill(p,A,o,D2);else if(a2)giveStates(p,A,o,D2);
   }
-  if(hasU(A,'mage')&&['n0','n1','n2','n3'].some(k=>alive(o.z[k]))){log(`${p.name}：${SPECIAL.mage.sn} ベンチユニット全員に${skv(A,'mage')}`);await sleep(300);for(const k of ['n0','n1','n2','n3'])if(alive(o.z[k]))await directHit(p,A,o,k,skv(A,'mage'));}
+  if(hasU(A,'mage')&&['n0','n1','n2','n3'].some(k=>alive(o.z[k]))){log(`${p.name}：${SPECIAL.mage.sn} ベンチユニット全員に${skv(A,'mage')}`);SFX.play('fire');await sleep(300);for(const k of ['n0','n1','n2','n3'])if(alive(o.z[k]))await directHit(p,A,o,k,skv(A,'mage'));}
   if(wasAlive&&has(D,'hangeki')&&alive(A)){
     await sleep(350);const d=Math.min(A.hp,skv(D,'hangeki'));A.hp-=d;render();
     floatText(slotEl(pi,'b'),'-'+d,'phys');log(`${o.name}：${SK.hangeki.nm} ${d}`);
@@ -2858,11 +2859,11 @@ async function attack(p){
 }
 function showHits(oi,r,kind,raw,ai){
   const se=slotEl(oi,'b'),ce=se.querySelector('.card'),big=(r.toCard+r.toHero)>=20;
-  if(ai!=null){FX.slash(se,ai===0,big);SFX.play(big?'crit':'attack');}
-  if(r.toCard){FX.flash(se);FX.sparks(se,big?16:10,null,big?130:95);FX.num(se,'-'+r.toCard,kind,big);if(ce){ce.classList.remove('hit');void ce.offsetWidth;ce.classList.add('hit');}if(ai!=null)setTimeout(()=>SFX.play('hit'),60);}
+  if(ai!=null){FX.slash(se,ai===0,big);SFX.play(big?'slashbig':'slash',{x:sfxX(se)});}
+  if(r.toCard){FX.flash(se);FX.sparks(se,big?16:10,null,big?130:95);FX.num(se,'-'+r.toCard,kind,big);if(ce){ce.classList.remove('hit');void ce.offsetWidth;ce.classList.add('hit');}if(ai!=null)SFX.play(big?'hitbig':'hit',{x:sfxX(se),delay:.09});}
   if(r.toHero){const h=heroEl(oi);setTimeout(()=>{FX.num(h,'-'+r.toHero,'hero',true);FX.vignette(oi);FX.ring(h,'#f87171',1.2,520);FX.sparks(h,14,'#fca5a5',120);FX.shake(r.toHero>=6?9:6);SFX.play('hurt');h.classList.remove('shake');void h.offsetWidth;h.classList.add('shake');},r.toCard?160:0);}
   else if(big)FX.shake(5);
-  if(!r.toCard&&!r.toHero){FX.num(se,'0',kind,false);SFX.play('guard');FX.ring(se,'#cbd5e1',.7,360);}
+  if(!r.toCard&&!r.toHero){FX.num(se,'0',kind,false);SFX.play('guard',{delay:ai!=null?.09:0,x:sfxX(se)});FX.ring(se,'#cbd5e1',.7,360);}
 }
 // 負けは3回でゲームオーバー。2回までは同じステージをやりなおせる（RUN.lose＝負けた回数。デッキはそのまま）
 const LOSE_MAX=3;
@@ -2881,7 +2882,7 @@ function gameOver(winner){
   log(winner.cpu?'あなたの負け':'あなたの勝ち','t');render();
   if(!winner.cpu){
     if(achOn()){if(winner.hp<=ACH_HP)achFlag('pinch','hold');if(RUN.endless){const s=stOf();if(RUN.stage>(s.end||0)){s.end=RUN.stage;saveHeroes();}achCheck('hold');}}
-    setTimeout(showReward,900);if(RUN&&RUN.stage!==RUN.len)addTurns();return;}
+    SFX.play('win',{delay:.45});setTimeout(showReward,900);if(RUN&&RUN.stage!==RUN.len)addTurns();return;}
   if(!RUN)return;
   RUN.lose=(RUN.lose||0)+1;addTurns();
   const cl=RUN.stage-1;
@@ -2910,7 +2911,7 @@ function openOver(kind,{h,sub='',map=0,stat=false,msg='',again='もう一度',ca
   q('.ostat').innerHTML=stat?[['たおした数',s.ko],['最大ダメージ',s.max],['ターン',s.turns]].map(([n,v])=>`<div><span>${n}</span><b>${v}</b></div>`).join(''):'';
   q('.oart').style.cssText=rsArt(hero().face);
   q('.ocards').innerHTML=cards.map((c,i)=>`<div class="oc" style="--i:${i}">${cardHTML(c)}</div>`).join('');
-  setTimeout(()=>{o.classList.remove('hidden');overFx(kind);SFX.play({win:'fanfare',lose:'hurt',dead:'gameover',endless:'record'}[kind]);},wait);
+  setTimeout(()=>{o.classList.remove('hidden');overFx(kind);SFX.play({win:'clear',lose:'lose',dead:'over',endless:'record'}[kind]);},wait);
 }
 // 紙ふぶき（クリア・エンドレス）／燃えがら（ゲームオーバー）
 function overFx(kind){
@@ -3085,11 +3086,11 @@ function revealPack(pack,box,pk,rp,nx){
   rp.innerHTML=pack.map((c,i)=>{const g=gradeOf(c);return `<div class="rw${g?' g-'+g:''}" style="--i:${i};--dx:${((n-1)/2-i)*GAP}px;--rz:${(i-(n-1)/2)*-7}deg;display:none"><i class="halo"></i><div class="flp"><div class="fbk"><i></i><b>RB</b></div><div class="ffr">${cardHTML(c,{cost:c.kind!=='unit'})}${gradeTag(c)}</div></div>${c.sp?'<div class="gpl"><i></i><b>SPECIAL</b><i></i></div>':''}</div>`;}).join('');
   const ws=[...rp.children],col=w=>getComputedStyle(w).getPropertyValue('--gc').trim();
   const mid=w=>{const r=loc(w);return[r.left+118,r.top+167];};
-  pk.classList.add('open');box.querySelector('.ptap').classList.add('gone');SFX.play('discard');
+  pk.classList.add('open');box.querySelector('.ptap').classList.add('gone');SFX.play('tear');
   at(170,()=>RFX.burst(640,262,36,'#ffe3a0',{sx:150,pow:5,up:2}));
-  at(560,()=>{box.classList.add('shown');pk.classList.add('gone');ws.forEach((w,i)=>{w.style.display='';at(i*90,()=>SFX.play('place'));});});
+  at(560,()=>{box.classList.add('shown');pk.classList.add('gone');ws.forEach((w,i)=>{w.style.display='';at(i*90,()=>SFX.play('card',{x:640+((i-(n-1)/2)*GAP)}));});});
   // 高いRANKほど強く光る：ため(wait)→めくる音(se)→光のつぶ(n)。SPは下で別に
-  const BIG={SR:{wait:0,se:'chest',n:44,pow:6},SSR:{wait:500,se:'bigclear',n:80,pow:9},UR:{wait:750,se:'record',n:120,pow:11},SP:{se:'crown'}};
+  const BIG={SR:{wait:0,se:'revSR',n:44,pow:6},SSR:{wait:500,se:'revSSR',n:80,pow:9},UR:{wait:750,se:'revUR',n:120,pow:11},SP:{se:'revSP'}};
   const TIER=['SR','SSR','UR','SP'],tier=w=>TIER.findIndex(g=>w.classList.contains('g-'+g));
   let end=false,best=null;   // best＝まだめくっていない中で、いちばんよい等級
   const left=()=>{const t=Math.max(...ws.filter(w=>!w.classList.contains('on')).map(tier),-1);return TIER[t]||null;};
@@ -3104,18 +3105,18 @@ function revealPack(pack,box,pk,rp,nx){
   let t=1320;
   for(const w of [...ws].sort((a,b)=>tier(a)-tier(b))){   // よいカードほど後
     if(w.classList.contains('g-SP')){
-      at(t+120,()=>{box.classList.add('dim');w.classList.add('chg');SFX.play('itemuse');const[x,y]=mid(w);RFX.gather(x,y,46,'#ffe3a0',820);});
-      at(t+970,()=>{w.classList.remove('chg');w.classList.add('pk','on');SFX.play('crown');});
+      at(t+120,()=>{box.classList.add('dim');w.classList.add('chg');SFX.play('charge3');const[x,y]=mid(w);RFX.gather(x,y,46,'#ffe3a0',820);});
+      at(t+970,()=>{w.classList.remove('chg');w.classList.add('pk','on');SFX.play('revSP');});
       at(t+1230,()=>{const[x,y]=mid(w);RFX.flare(x,y,'#fff1c4');RFX.burst(x,y,110,'#ffd978',{sx:90,sy:130,pow:11,up:1});});
       at(t+1900,()=>box.classList.remove('dim'));t+=2150;
     }else{
       const g=TIER[tier(w)],B=BIG[g];
-      if(!B){at(t,()=>{w.classList.add('on');SFX.play('swap');});t+=400;continue;}
+      if(!B){at(t,()=>{w.classList.add('on');SFX.play('flip');});t+=400;continue;}
       if(B.wait){
-        at(t,()=>{if(g==='UR')box.classList.add('dim');w.classList.add('chg');SFX.play('itemuse');const[x,y]=mid(w);RFX.gather(x,y,g==='UR'?40:24,col(w),B.wait);});
+        at(t,()=>{if(g==='UR')box.classList.add('dim');w.classList.add('chg');SFX.play(g==='UR'?'charge2':'charge1');const[x,y]=mid(w);RFX.gather(x,y,g==='UR'?40:24,col(w),B.wait);});
         t+=B.wait+20;
       }
-      at(t,()=>{w.classList.remove('chg');w.classList.add('on');SFX.play('swap');if(B.wait)w.classList.add('pk');});
+      at(t,()=>{w.classList.remove('chg');w.classList.add('on');SFX.play('flip');if(B.wait)w.classList.add('pk');});
       at(t+230,()=>{const[x,y]=mid(w);if(B.wait)RFX.flare(x,y,col(w));RFX.burst(x,y,B.n,col(w),{sx:100,sy:150,pow:B.pow,up:1});SFX.play(B.se);});
       if(g==='UR')at(t+800,()=>box.classList.remove('dim'));
       t+=g==='UR'?1050:B.wait?850:600;
@@ -3439,12 +3440,21 @@ function cpuPlanFusion(p){
 // 相手のアイテム：使ったカードを大きく見せてから、効果を出す
 async function showUse(c){
   const o=document.getElementById('usecard');o.querySelector('.uc').innerHTML=cardHTML(c,{cost:true});
-  o.classList.remove('show');void o.offsetWidth;o.classList.add('show');SFX.play('select');
+  o.classList.remove('show');void o.offsetWidth;o.classList.add('show');SFX.play('show');
   await sleep(1700);o.classList.remove('show');
+}
+// アイテムを使った音（回復・よみがえり・RANKは、効果の文字といっしょに鳴る）
+function itemSe(c){
+  const e=c.eff,dr=n=>{for(let i=0;i<n;i++)SFX.play('draw',{delay:.18+i*.11,rate:1+i*.03});};
+  if(e==='coin2'){SFX.play('coins');return;}
+  if(e==='draw2'){SFX.play('magic',{vol:.6});dr(2);}
+  else if(e==='redraw'||e==='foeredraw')SFX.play('shuffle');
+  else if(e==='search'){SFX.play('magic',{vol:.7});dr(1);}
+  else if(e==='bounce')SFX.play('swap');
 }
 async function cpuUse(p,c,take=null,target=null){
   await showUse(c);const pi=G.p.indexOf(p),u=c.eff==='bounce'?opp(p).z[target]:null;
-  doItem(p,c,take,target);render();
+  doItem(p,c,take,target);render();itemSe(c);
   if(c.eff==='heal'){floatText(target==='hero'?heroEl(pi):slotEl(pi,target),'+'+c.amt,'heal');}
   else if(c.eff==='revive')reviveFx(pi,target);
   else if(c.eff==='foeredraw')floatText(1-pi?document.getElementById('pile1'):document.getElementById('hand'),c.nm,'buff');
@@ -3663,7 +3673,7 @@ function actUse(){
   if(c.eff==='rank'||c.eff==='half'){s.mode='rank';render();return;}
   if(c.eff==='zap'){zapUse(p,c);return;}
   if(c.eff==='lure'){lureUse(p,c);return;}
-  doItem(p,c);G.sel=clearSel();render();
+  doItem(p,c);G.sel=clearSel();render();itemSe(c);
   floatText(c.eff==='foeredraw'?document.getElementById('pile1'):heroEl(0),c.nm,'buff');
 }
 function reviveFx(pi,k){popSlot(pi,k,'復活');FX.ring(slotEl(pi,k),'#fde68a',1.2,600);FX.sparks(slotEl(pi,k),16,'#fde68a',110);}
@@ -3679,7 +3689,7 @@ function healAt(target){
   floatText(target==='hero'?heroEl(0):slotEl(0,target),'+'+c.amt,'heal');
 }
 // 直接ダメージ：相手のバトルのカードに。HP0にしたらRANK分のコイン
-function halfFx(pi,k,d){const el=slotEl(pi,k);FX.ring(el,d>0?'#4ade80':'#c084fc',1.1,600);FX.num(el,(d>0?'+':'')+d,d>0?'heal':'phys',false);SFX.play(d>0?'heal':'hit');}
+function halfFx(pi,k,d){const el=slotEl(pi,k);FX.ring(el,d>0?'#4ade80':'#c084fc',1.1,600);FX.num(el,(d>0?'+':'')+d,d>0?'heal':'phys',false);SFX.play('magic');SFX.play(d>0?'heal':'hit',{delay:.15});}
 function rankAt(sd,k){
   const p=G.p[0],c=p.hand[G.sel.hand],t=sd+':'+k;
   if(!anyTargets(p,c).includes(t)){if(sd==='me')shakeSlot(k);return;}
@@ -3690,7 +3700,7 @@ function rankAt(sd,k){
 function bounceAt(k){
   const p=G.p[0],c=p.hand[G.sel.hand];
   if(!bounceTargets(p).includes(k))return;
-  const u=G.p[1].z[k];doItem(p,c,null,k);G.sel=clearSel();render();
+  const u=G.p[1].z[k];doItem(p,c,null,k);G.sel=clearSel();render();itemSe(c);
   floatText(document.getElementById('pile1'),cname(u),'buff');
 }
 // おびきだし：相手がベンチから1枚えらび、バトルと入れかえる
@@ -3698,7 +3708,7 @@ async function lureUse(p,c){
   const pi=G.p.indexOf(p),o=opp(p),oi=1-pi;
   G.sel=clearSel();if(!p.cpu)G.busy=true;
   if(p.cpu)await showUse(c);
-  doItem(p,c);render();
+  doItem(p,c);render();SFX.play('magic');
   let k;
   if(o.cpu){
     k=lureTargets(o).sort((a,b)=>battleScore(o,o.z[b],p)-battleScore(o,o.z[a],p))[0];
@@ -3716,7 +3726,7 @@ async function zapUse(p,c){
   const pi=G.p.indexOf(p),o=opp(p),D=o.z.b;
   G.sel=clearSel();if(!p.cpu)G.busy=true;
   if(p.cpu)await showUse(c);
-  doItem(p,c);render();floatText(slotEl(1-pi,'b'),'-'+c.amt,'phys');
+  doItem(p,c);render();SFX.play(c.amt>=20?'thunder':'fire');floatText(slotEl(1-pi,'b'),'-'+c.amt,'phys');
   const el=slotEl(1-pi,'b').querySelector('.card');if(el){el.classList.remove('hit');void el.offsetWidth;el.classList.add('hit');}
   if(!alive(D)&&!reviveCheck(o,D))await onKill(p,null,o,D);
   if(!p.cpu){G.busy=false;render();}
@@ -3737,7 +3747,7 @@ function actSearch(c){
   box.querySelector('.cgrid').onclick=e=>{
     const el=e.target.closest('.card');if(!el)return;
     const take=p.deck.find(x=>x.id===+el.dataset.id);
-    box.classList.add('hidden');doItem(p,c,take);G.sel=clearSel();render();
+    box.classList.add('hidden');doItem(p,c,take);G.sel=clearSel();render();itemSe(c);
   };
 }
 function actMerge(){
@@ -3747,7 +3757,7 @@ function actMerge(){
     floatText(slotEl(0,r.k),'R'+r.c.rank,'up');
   });
 }
-function actSwap(){const p=G.p[0],{a,b}=G.sel.pend;doSwap(p,a,b);G.sel=clearSel();render();}
+function actSwap(){SFX.play('swap');const p=G.p[0],{a,b}=G.sel.pend;doSwap(p,a,b);G.sel=clearSel();render();}
 function actCancel(){G.sel=clearSel();render();}
 function actDiscard(){
   const p=G.p[0],s=G.sel;
@@ -3893,7 +3903,7 @@ function achNext(){
   const q=ATQ.shift();if(!q){atBusy=false;return;}atBusy=true;
   setTimeout(()=>{
     const [a]=q,d=document.createElement('div');d.className='atoast';d.innerHTML=`<div class="atp"><span class="att"><small>実績達成</small><b>${a.nm}</b></span></div><i class="atm">${medal(a,true)}</i>`;
-    document.getElementById('container').appendChild(d);SFX.play('unlock');
+    document.getElementById('container').appendChild(d);SFX.play('medal');
     setTimeout(()=>d.classList.add('out'),3000);setTimeout(()=>{d.remove();achNext();},3450);
   },q[1]||0);
 }
@@ -3906,7 +3916,7 @@ function achFlush(){
     document.getElementById('container').appendChild(d);
     const fx=d.querySelector('.afx'),L=['#fff3c4','#f3cf62','#d8a13a','#fffdf2'];
     as.forEach((a,i)=>setTimeout(()=>{
-      if(!d.isConnected)return;SFX.play(i===as.length-1&&a.t===3?'fanfare':'unlock');
+      if(!d.isConnected)return;SFX.play(i===as.length-1&&a.t===3?'medalgold':'medal');
       const r=loc(d.querySelectorAll('.amw')[i]),x=r.left+r.width/2,y=r.top+r.height/2;
       for(let k=0;k<26+a.t*10;k++){const e=document.createElement('i'),g=Math.random()*Math.PI*2,R=r.width*(.55+Math.random()*.95),z=3+Math.random()*6;
         e.style.cssText=`left:${x}px;top:${y}px;width:${z}px;height:${z}px;background:${L[k%4]}`;fx.appendChild(e);
@@ -3940,7 +3950,7 @@ document.querySelector('#sub-ach .ag').onclick=e=>{const b=e.target.closest('.ac
 function achBadge(){achCheck('');const n=(hero().achNew||[]).length,b=document.getElementById('achB');b.textContent=n||'';b.classList.toggle('hidden',!n);}
 
 // ===== タイトルのボタンの先（名前・ランキング・遊び方・設定） =====
-const SFX=window.FGLSfx?FGLSfx.create({key:'rankbreaker'}):{play(){}};
+const SFX=window.FGLSfx?(window.RBSfx?RBSfx.create({key:'rankbreaker',src:'sound/sfx.mp3?v=20261227a',bgm:()=>BGM}):FGLSfx.create({key:'rankbreaker'})):{play(){}};
 const BGM=window.FGLBgm?FGLBgm.create({key:'rankbreaker'}):null;
 const TI={
   begin:'<svg viewBox="0 0 24 24"><path d="M3 2l9 6v14l-9-6z"/><path d="M21 2l-9 6v14l9-6z" opacity=".55"/></svg>',
@@ -4460,7 +4470,7 @@ function floatText(el,txt,cls){
   document.getElementById('container').appendChild(f);setTimeout(()=>f.remove(),1000);
   // 文字といっしょに光と音
   if(cls==='heal'){FX.ring(el,'#4ade80',.9,520);FX.sparks(el,10,'#86efac',70);SFX.play('heal');}
-  else if(cls==='phys'&&/^-\d/.test(txt)){FX.flash(el);FX.sparks(el,9,null,85);SFX.play('hit');}
+  else if(cls==='phys'&&/^-\d/.test(txt)){FX.flash(el);FX.sparks(el,9,null,85);SFX.play('hit',{x:sfxX(el),delay:.02});}
   else if(cls==='coin'){FX.ring(el,'#fde047',.7,420);FX.sparks(el,8,'#fde047',60);SFX.play('coin');}
   else if(cls==='up'){FX.sparks(el,8,'#fde68a',70);}
 }
@@ -4472,6 +4482,7 @@ const CUT_MS={7:900,8:1050,9:1450,10:1800};
 function summonFx(pi,k,el,c){
   const u=G&&G.p[pi].z[k];if(!u)return 0;
   const r=Math.min(10,u.rank),col=SUM_COL[r],cut=CUT_MS[r]||0,fall=r>=3?230:0;
+  if(FUSED===u)SFX.play('merge',{off:cut?0:Math.max(0,.33-fall/1000),vol:cut?.8:.9,x:sfxX(el)});FUSED=null;
   // カードが上から落ちてくる（高いRANKほど大きいところから）
   if(c&&fall)c.classList.remove('pop');
   const drop=()=>{if(c&&fall)c.animate([{transform:`scale(${1+r*.13}) rotate(${(pi?1:-1)*r*.8}deg)`,opacity:0},{transform:`scale(${1+r*.09}) rotate(${(pi?1:-1)*r*.5}deg)`,opacity:1,offset:.35},{transform:'scale(1)',opacity:1}],{duration:fall,easing:'cubic-bezier(.6,0,1,.6)'});
@@ -4484,7 +4495,7 @@ function summonFx(pi,k,el,c){
     if(r>=5){FX.flash(el,'#fff7d6');FX.shake((r-4)*2.4);}
     if(r>=7)FX.boom(el,.8+(r-6)*.25);
     if(r>=9){FX.white(r>=10?.75:.5);FX.motes(pi,r>=10?34:20,r>=10);setTimeout(()=>FX.shake(8),260);}
-    SFX.play(r>=9?'fanfare':r>=7?'crit':r>=5?'merge':'place');
+    SFX.play('sum'+Math.min(5,Math.ceil(r/2)),{x:sfxX(el)});
   };
   if(cut){
     const hide=c&&c.animate([{opacity:0},{opacity:0}],{duration:cut+400});   // カットインの間、カードはかくしておく
@@ -4504,16 +4515,19 @@ function cutIn(pi,u,r,ms,next){
   B.animate([{transform:'scaleY(0)'},{transform:'scaleY(1.06)',offset:.14},{transform:'scaleY(1)',offset:.2},{transform:'scaleY(1)',offset:.88},{transform:'scaleY(0)'}],{duration:ms,fill:'both',easing:'ease-out'});
   if(I)I.animate([{transform:`translateX(${s*700}px)`},{transform:`translateX(${s*24}px)`,offset:.24},{transform:`translateX(${-s*24}px)`}],{duration:ms,fill:'both',easing:'ease-out'});
   T.animate([{transform:`translateX(${-s*500}px)`,opacity:0},{transform:`translateX(${-s*12}px)`,opacity:1,offset:.32},{transform:`translateX(${s*12}px)`,opacity:1}],{duration:ms,fill:'both',easing:'ease-out'});
-  SFX.play('attack');
+  SFX.play(full?'cutbig':'cut');
   let fin=false;const end=()=>{if(fin)return;fin=true;d.remove();next();};d.onclick=e=>{e.stopPropagation();end();};setTimeout(end,ms);
 }
+// 効果音：鳴る場所（左右）と、直前の合体・RANKの上下
+let FUSED=null,RKDN=false;
+const STSE={psn:'poison',par:'para',pet:'stone'},sfxX=el=>{const r=el&&loc(el);return r?r.left+r.width/2:640;};
 function popSlot(pi,k,txt){
   const el=slotEl(pi,k),c=el&&el.querySelector('.card');
   if(c)c.classList.add('pop');
-  if(el){if(txt&&/^R\d/.test(txt)){FX.frame(el,'#fde047',true);FX.sparks(el,12,'#fde047',100);SFX.play('levelup');}
+  if(el){if(txt&&/^R\d/.test(txt)){FX.frame(el,'#fde047',true);FX.sparks(el,12,'#fde047',100);SFX.play(RKDN?'rankdown':'rankup',{x:sfxX(el)});}
     else if(txt==='装備'){FX.ring(el,'#93c5fd',.9,420);FX.sparks(el,8,'#bfdbfe',70);SFX.play('equip');}
     else if(!txt)return summonFx(pi,k,el,c);
-    else{FX.ring(el,'#fde68a',.8,420);}}
+    else{FX.ring(el,'#fde68a',.8,420);SFX.play(txt==='復活'?'revive':txt==='入れかえ'?'swap':'buff',{x:sfxX(el)});}}
   if(txt)floatText(el,txt,txt==='装備'?'buff':'up');
   return 0;
 }
