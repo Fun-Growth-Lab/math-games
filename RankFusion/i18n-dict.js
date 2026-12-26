@@ -13,6 +13,18 @@ const I18N_DICT=[
 ['通常モード','ふつうの モード','Normal mode'],['クリアした割合','クリアした わりあい','Cleared'],['勝ちぬいたステージ','かった ステージ','Stages won'],
 ['ワールド',null,'World'],['この端末','この きかい','This device'],['まだ記録がありません','まだ きろくが ありません','No records yet'],['読み込み中…','よみこみちゅう…','Loading...'],['読み込めませんでした','よみこめませんでした','Could not load'],
 ['ランキングに送信中…','ランキングに おくっています…','Sending to the ranking...'],['ランキングに登録しました！','ランキングに のりました！','Added to the ranking!'],['ランキングに送れませんでした','ランキングに おくれませんでした','Could not send to the ranking'],
+// ---- 実績
+['実績','じっせき','Awards'],['実績達成','じっせき たっせい','Award earned'],['称号にする','しょうごうに する','Use as title'],['称号をはずす','しょうごうを はずす','Remove title'],
+['冒険','ぼうけん','Runs'],['コレクション',null,'Collection'],
+['かけだしの挑戦者','かけだしの ちょうせんしゃ','New Challenger'],['剣の達人','けんの たつじん','Sword Master'],['戦いの達人','たたかいの たつじん','War Master'],['守りの達人','まもりの たつじん','Shield Master'],
+['すべてを制した者','すべてを せいした もの','Conqueror of All'],['負けしらず','まけしらず','Undefeated'],['がけっぷちの勝者','がけっぷちの しょうしゃ','Last-Second Winner'],
+['無限への挑戦者','むげんへの ちょうせんしゃ','Endless Challenger'],['十連の勝者','10れんの しょうしゃ','Ten-Win Victor'],['二十連の覇者','20れんの はしゃ','Twenty-Win Champion'],['三十連の英雄','30れんの えいゆう','Thirty-Win Hero'],['無限の王者','むげんの おうじゃ','Endless King'],
+['伝説をつれる者','でんせつを つれる もの','Legend Keeper'],['カードの王','カードの おう','King of Cards'],['三位一体','さんみいったい','Three as One'],
+['強打の使い手','きょうだの つかいて','Hard Hitter'],['必殺の使い手','ひっさつの つかいて','Deadly Striker'],['破壊の化身','はかいの けしん','Destroyer'],['頂点に立つ者','ちょうてんに たつ もの','Top of the Ranks'],['百体斬り','100たいぎり','Hundred Slayer'],['五百体斬り','500たいぎり','Five Hundred Slayer'],
+['RUNを1回クリア','RUNを 1かい クリア','Clear a run'],['剣士の道 9ステージをクリア','けんしの みち 9ステージを クリア','Clear Sword Path (9 stages)'],['戦士の道 9ステージをクリア','せんしの みち 9ステージを クリア','Clear Warrior Path (9 stages)'],['騎士の道 9ステージをクリア','きしの みち 9ステージを クリア','Clear Knight Path (9 stages)'],
+['3つの道を すべてクリア','3つの みちを すべて クリア','Clear all 3 paths at every length'],['1敗もせずに 9ステージをクリア','1かいも まけずに 9ステージを クリア','Clear 9 stages without losing'],['HP{0#}以下で勝利','HP{0}いかで しょうり','Win with {0} HP or less'],
+['ENDLESSで {0#}ステージ勝ちぬく','ENDLESSで {0}ステージ かちぬく','Win {0} stages in ENDLESS'],['SPユニットを 10種類 持ち帰る','SPユニットを 10しゅるい もちかえる','Bring home 10 different SP units'],['主人公の絵を 40枚 集める','しゅじんこうの えを 40まい あつめる','Collect 40 hero pictures'],
+['RANK1を 3枚合体','RANK1を 3まい がったい','Merge three RANK 1 units'],['1回の攻撃で {0#}ダメージ','1かいの こうげきで {0}ダメージ','Deal {0} damage in one attack'],['RANK10を 場に出す','RANK10を ばに だす','Get a RANK 10 unit on the field'],['相手を {0#}体 たおす','あいてを {0}たい たおす','Defeat {0} foes'],
 // ---- RUN・デッキの確認
 ['剣士の道','けんしの みち','Sword Path'],['戦士の道','せんしの みち','Warrior Path'],['騎士の道','きしの みち','Knight Path'],['ステージ',null,'stages'],['エンドレス',null,'Endless'],['？？？',null,'???'],['？',null,'?'],
 ['さいこう',null,'Best'],['このデッキで いいですか？',null,'Use this deck?'],['引きなおす','ひきなおす','Redraw'],['はじめる',null,'Start'],
