@@ -3,7 +3,8 @@
 import numpy as np, sys, os, json, wave, subprocess
 SR = 48000; OUT = sys.argv[1]
 T = lambda d: np.arange(int(d * SR)) / SR
-F = lambda m: 440 * 2 ** ((m - 69) / 12)
+KEY, LOW = -5, .74   # 落ち着いた音にするため、曲・鐘は5半音、金属の鳴りは約5半音下げる（2026-12-26 ユーザー指定）
+F = lambda m: 440 * 2 ** ((m + KEY - 69) / 12)
 def fast(n):   # 速く計算できる長さ（2・3・5だけの積）
     while True:
         m = n
@@ -37,12 +38,13 @@ def verb(x, r, wet):
     return o
 def swp(a, b, d, k=1.): t = T(d); return 2 * np.pi * np.cumsum(a * (b / a) ** ((t / d) ** k)) / SR
 def air(d, f0, f1, g, w=.6):   # 帯域が動く風
+    if not callable(f0): f0, f1 = f0 * LOW, f1 * LOW
     n = int(d * SR); x = g.normal(size=n + 4096); o = np.zeros(n + 4096); W = np.hanning(1024); fr = np.fft.rfftfreq(1024, 1 / SR)
     for i in range(0, n, 256):
         c = (f0(i / n) if callable(f0) else f0 * (f1 / f0) ** (i / n)); o[i:i + 1024] += np.fft.irfft(np.fft.rfft(x[i:i + 1024] * W) * np.exp(-(np.log2(np.maximum(fr, 20) / c) / w) ** 2)) * W
     return o[:n] / (np.abs(o[:n]).max() + 1e-9)
 def modes(fs, amps, decs, d, g, beat=3., atk=.0008):   # 固い物の鳴り：ずれた倍音がそれぞれの速さで消え、少しうなる
-    t = T(d); x = np.zeros(len(t))
+    t = T(d); x = np.zeros(len(t)); fs = np.asarray(fs) * LOW
     for f, a, q in zip(fs, amps, decs):
         if f > 20000: continue
         for s in (-1, 1): x += a * .5 * np.sin(2 * np.pi * (f + s * g.uniform(.2, beat)) * t + g.uniform(0, 6.28)) * np.exp(-t / q)
@@ -54,7 +56,7 @@ def plate(g, f=420., d=.8):   # 盾・よろい
 def coin1(g, f=2850., d=.5):   # 金貨
     r = np.array([1, 1.62, 2.27, 2.98, 3.9, 5.1]); return modes(f * r, [.55, 1, .8, .6, .4, .25], d * np.array([.3, .26, .2, .14, .1, .06]), d, g, 14, .0004)
 def bell(m, d, br=1., g=R0):   # 鐘
-    r = np.array([.5, 1, 1.19, 1.5, 2, 2.52, 3.01, 4.1, 5.4]); return modes(F(m) * r, [.22, 1, .3, .25, .6, .22 * br, .25 * br, .14 * br, .08 * br], d * np.array([.42, .34, .24, .2, .24, .14, .12, .08, .05]), d, g, 1.6, .002)
+    r = np.array([.5, 1, 1.19, 1.5, 2, 2.52, 3.01, 4.1, 5.4]); return modes(F(m) / LOW * r, [.22, 1, .26, .22, .42, .13 * br, .13 * br, .06 * br, .03 * br], d * np.array([.42, .34, .24, .2, .24, .14, .12, .08, .05]), d, g, 1.6, .002)
 def timp(m, d=1.4, g=R0, hard=1.):   # ティンパニ
     t = T(d); f = F(m); p = 1 + .05 * np.exp(-t / .03); x = sum(a * np.sin(2 * np.pi * np.cumsum(f * r * p) / SR) * np.exp(-t / (d * q)) for r, a, q in ((1, 1, .3), (1.5, .6, .22), (1.98, .4, .16), (2.44, .25, .12), (2.9, .15, .08)))
     return x * np.minimum(1, t / .002) + bp(g.normal(size=len(t)), 300, 2600) * np.exp(-t / .012) * .5 * hard
@@ -66,7 +68,7 @@ def brass(ms, d, g, br=1., rel=.12, sw=0.):   # 金管の合奏：息の強さ�
             f = F(m) * 2 ** (g.uniform(-5, 5) / 1200); vib = 1 + .0035 * np.sin(2 * np.pi * g.uniform(4.6, 5.6) * t + g.uniform(0, 6)) * np.minimum(1, t / .3) - .012 * np.exp(-t / .018); ph = 2 * np.pi * np.cumsum(f * vib) / SR + g.uniform(0, 6); x = 0
             for k in range(1, 22):
                 if f * k > 12000: break
-                x = x + np.sin(k * ph) / k ** .75 * np.exp(-k / (1.6 + 7.5 * br * e))
+                x = x + np.sin(k * ph) / k ** .75 * np.exp(-k / (1.5 + 5.2 * br * e))
             put(b, st(x * e * .16, g.uniform(-.7, .7)))
     return b
 def choir(ms, d, g, at=.12, rel=.35):   # 合唱「アー」
@@ -88,13 +90,13 @@ def debris(g, d, n, lo=900, hi=6500, dur=.03, k=1.6):   # くずれた石のか�
     return b
 def spark(g, d, n, sc, vol=.12, k=1.):   # きらめき（和音の中の高い音だけ）
     b = new(d + .8)
-    for i in range(n): u = (i / n) ** k * d; put(b, st(bell(g.choice(sc), g.uniform(.35, .75), .5, g) * vol * g.uniform(.4, 1) * (1 - .6 * i / n), g.uniform(-.95, .95)), u)
+    for i in range(n): u = (i / n) ** k * d; put(b, st(bell(g.choice(sc), g.uniform(.35, .75), .5, g) * vol * .75 * g.uniform(.4, 1) * (1 - .6 * i / n), g.uniform(-.95, .95)), u)
     return b
 def gliss(ms, step, d, amp, g, sp=.7):
     b = new(step * len(ms) + d)
     for i, m in enumerate(ms): put(b, st(bell(m, d, 1, g) * amp * (.8 + .4 * i / len(ms)), sp * (2 * i / max(1, len(ms) - 1) - 1)), i * step)
     return b
-PENT = [86, 88, 90, 93, 95, 98, 100, 102]; MINP = [86, 89, 91, 93, 96, 98, 101]
+PENT = [81, 83, 86, 88, 90, 93]; MINP = [81, 84, 86, 89, 91, 93]
 # ---------------------------------------------------------------- 音
 S = {}
 def snd(name, lv, end=None):   # lv＝いちばん大きいところの音量（dB）
@@ -185,10 +187,10 @@ def _():
 # ---- 戦い
 @variants('slash', 3, -16)
 def _(g):
-    d = g.uniform(.2, .24); b = new(.7); t = T(d); c = d * .45; x = air(d, lambda u: 1500 + 6500 * np.exp(-((u - .45) / .2) ** 2), 0, g, .55) * np.exp(-((t - c) / (d * .2)) ** 2); q = (np.linspace(-.7, .7, len(x)) + 1) * np.pi / 4; put(b, np.stack([x * np.cos(q), x * np.sin(q)], 1), 0, .8); y = air(d, 500, 1400, g, .7) * np.exp(-((t - c) / (d * .24)) ** 2); put(b, st(y), 0, .55); put(b, st(blade(g, 2500 * g.uniform(.93, 1.07), .5) * .075, .3), c); return verb(b, STONE, .18)
+    d = g.uniform(.2, .24); b = new(.7); t = T(d); c = d * .45; x = air(d, lambda u: 1000 + 4000 * np.exp(-((u - .45) / .2) ** 2), 0, g, .55) * np.exp(-((t - c) / (d * .2)) ** 2); q = (np.linspace(-.7, .7, len(x)) + 1) * np.pi / 4; put(b, np.stack([x * np.cos(q), x * np.sin(q)], 1), 0, .8); y = air(d, 500, 1400, g, .7) * np.exp(-((t - c) / (d * .24)) ** 2); put(b, st(y), 0, .55); put(b, st(blade(g, 2500 * g.uniform(.93, 1.07), .5) * .075, .3), c); return verb(b, STONE, .18)
 @variants('slashbig', 2, -14)
 def _(g):
-    b = new(1.2); t = T(.34); x = air(.34, lambda u: 700 + 7000 * np.exp(-((u - .5) / .2) ** 2), 0, g, .7) * np.exp(-((t - .16) / .07) ** 2); q = (np.linspace(-.9, .9, len(x)) + 1) * np.pi / 4; put(b, np.stack([x * np.cos(q), x * np.sin(q)], 1)); put(b, st(blade(g, 1700, 1.) * .15, .3), .14); put(b, st(np.sin(swp(300, 70, .3)) * np.sin(np.pi * T(.3) / .3) * .35), .05); return verb(b, STONE, .26)
+    b = new(1.2); t = T(.34); x = air(.34, lambda u: 600 + 4300 * np.exp(-((u - .5) / .2) ** 2), 0, g, .7) * np.exp(-((t - .16) / .07) ** 2); q = (np.linspace(-.9, .9, len(x)) + 1) * np.pi / 4; put(b, np.stack([x * np.cos(q), x * np.sin(q)], 1)); put(b, st(blade(g, 1700, 1.) * .15, .3), .14); put(b, st(np.sin(swp(300, 70, .3)) * np.sin(np.pi * T(.3) / .3) * .35), .05); return verb(b, STONE, .26)
 @variants('hit', 3, -14)
 def _(g): b = new(.7); put(b, st(crack(g)), 0, .85); put(b, st(thud(g, 74 * g.uniform(.92, 1.08), .35, .06)), .001, .9); put(b, st(plate(g, 520 * g.uniform(.9, 1.1), .35) * .2)); put(b, debris(g, .1, 8, dur=.02), .01, .35); return verb(b, STONE, .2)
 @variants('hitbig', 2, -11)
@@ -308,9 +310,10 @@ def _():
     g = rng(86); b = new(4.); put(b, st(plate(g, 420, 1.2) * .3)); put(b, st(crack(g)), 0, .4); put(b, st(timp(38, 1.5, g)), 0, .7); tune(g, [(0, .15, (62, 66, 69)), (.17, .15, (64, 69, 73)), (.34, 1.4, (50, 62, 66, 69, 74))], b, 1.15); put(b, choir((62, 66, 69, 74), 1.7, g, .15, .9), .34, .8); put(b, spark(g, 1.2, 28, PENT, .11), .36); return verb(b, HALL, .3)
 # ---------------------------------------------------------------- 仕上げ
 def finish(x, lv, end):
-    shelf = lambda f: (.42 + (f / 170) ** 2) / (1 + (f / 170) ** 2) / np.sqrt(1 + (36 / f) ** 4)   # 低すぎる音をしぼる
+    shelf = lambda f: (.42 + (f / 170) ** 2) / (1 + (f / 170) ** 2) / np.sqrt(1 + (36 / f) ** 4) * (1 + .38 * (f / 3000) ** 2) / (1 + (f / 3000) ** 2) / np.sqrt(1 + (f / 11000) ** 4)   # 低すぎる音と、耳につく高い音をしぼる
     x = np.stack([flt(x[:, c], shelf) for c in (0, 1)], 1); w = np.stack([hp(x[:, c], 260, 1) for c in (0, 1)], 1)   # 音量は、小さなスピーカーでも聞こえる高さで測ってそろえる
     e = np.sqrt(np.convolve((w ** 2).mean(1), np.ones(2400) / 2400, 'same')); pk = e.max()
+    lv = lv if lv < -17 else -17 + (lv + 17) * .72
     x = x * 10 ** ((lv - 3) / 20) / pk; x = np.where(np.abs(x) > .6, np.sign(x) * (.6 + .35 * np.tanh((np.abs(x) - .6) / .35)), x)   # 出すぎた頭だけ丸める
     e = np.sqrt(np.convolve((x ** 2).mean(1), np.ones(960) / 960, 'same')); q = np.nonzero(e > e.max() * 10 ** (-40 / 20))[0]; n = min(len(x), q[-1] + 1)
     s = max(0, np.nonzero(np.abs(x).max(1) > 10 ** (-60 / 20))[0][0] - 24); x = x[s:n].copy(); f = min(len(x) // 3, int(.12 * SR)); x[-f:] *= (np.cos(np.linspace(0, np.pi, f)) * .5 + .5)[:, None]; return x
