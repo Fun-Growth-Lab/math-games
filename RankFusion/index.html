@@ -1407,13 +1407,9 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 #prep.endl .edg .card{--w:112px}
 #prep .edg .pc{width:112px;content-visibility:auto;contain-intrinsic-size:112px 159px;overflow-clip-margin:14px}#prep .edg .pc.stk{filter:drop-shadow(3px 3px 0 #5c5340)}
 #prep .edg .xn{position:absolute;left:4px;top:53px;z-index:9;padding:3px 7px;border-radius:7px;font:normal 900 19px/1 var(--num);color:#fff;background:rgba(12,10,8,.88);box-shadow:0 0 0 1.5px #e6c46a;pointer-events:none}
-#prep .edg .mv{position:absolute;right:-5px;top:43px;z-index:9;width:44px;height:44px;padding:0;background:none}
 #prep.endl .pdc .dn small,#prep.endl .pdc .dr:not(.min){display:none}
-#prep .edg .mv::before{content:"";position:absolute;inset:8px;border-radius:50%;background:linear-gradient(#4fbf78,#1f7a43);box-shadow:0 0 0 2px #eafff0,0 3px 6px rgba(0,0,0,.6)}
-#prep .edg .mv.out::before{background:linear-gradient(#e06a62,#a52a2a);box-shadow:0 0 0 2px #fff0ee,0 3px 6px rgba(0,0,0,.6)}
-#prep .edg .mv::after{content:"";position:absolute;inset:0;margin:auto;width:15px;height:15px;background:linear-gradient(#fff,#fff) center/100% 4px no-repeat,linear-gradient(#fff,#fff) center/4px 100% no-repeat}
-#prep .edg .mv.out::after{background:linear-gradient(#fff,#fff) center/100% 4px no-repeat}
-#prep .edg .mv.no{filter:grayscale(1) brightness(.6)}#prep .edg .mv:active{transform:scale(.88)}
+#prep .edg{touch-action:pan-y}.rot *:not(input):not(textarea){touch-action:none!important}   /* 縦持ちは画面ごと回っていて標準のスクロールが効かない → rotScroll で動かす */
+#prep .edp.dropon{box-shadow:inset 0 0 0 3px #ffdf7e,0 0 22px rgba(255,205,90,.45)}#prep .edg .pc.ddsrc{opacity:.3}
 #prep .edg .pc.mvd .card{animation:mvd .7s ease-out}
 @keyframes mvd{0%{transform:scale(.8);box-shadow:0 0 0 4px #ffe08a,0 0 24px #ffd24a}100%{transform:none;box-shadow:0 0 0 0 transparent}}
 
@@ -1732,7 +1728,7 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 <script src="../fgl-nudge.js?v=20261104a"></script>
 <script src="../fgl-bgm.js?v=20261226a"></script>
 <script src="../tutorial-engine.js?v=20261222a"></script>
-<script src="i18n-dict.js?v=20261227a"></script>
+<script src="i18n-dict.js?v=20261227b"></script>
 <script src="i18n.js?v=20261220a"></script>
 <script>
 'use strict';
@@ -2962,8 +2958,8 @@ function endPanesHTML(){
   const pane=inD=>{
     const all=RUN.col.filter(c=>!!c.inDeck===inD),m=new Map();
     for(const c of all.filter(inD?EDF.all:EDF[EDV.f]).sort(ord)){const k=stackKey(c);m.has(k)?m.get(k).push(c):m.set(k,[c]);}
-    const cs=[...m.values()].map(a=>{const c=a[0],no=!inD&&sameFull(c);
-      return `<div class="pc${a.length>1?' stk':''}">${cardHTML(c,{cost:c.kind!=='unit',attrs:`data-cid="${c.id}"`})}${gradeTag(c)}${a.length>1?`<i class="xn">×${a.length}</i>`:''}<button class="mv ${inD?'out':'in'}${no?' no':''}" data-mv="${c.id}" aria-label="${tr(inD?'はずす':'入れる')}"></button></div>`;});EDV[inD?'dk':'rs']=cs;
+    const cs=[...m.values()].map(a=>{const c=a[0];
+      return `<div class="pc${a.length>1?' stk':''}">${cardHTML(c,{cost:c.kind!=='unit',attrs:`data-cid="${c.id}"`})}${gradeTag(c)}${a.length>1?`<i class="xn">×${a.length}</i>`:''}</div>`;});EDV[inD?'dk':'rs']=cs;
     const chip=(f,h)=>`<button class="${EDV.f===f?'on':''} f-${f}" data-f="${f}">${h}</button>`;
     return `<section class="edp ${inD?'dk':'rs'}"><header><b>${inD?'デッキ':'入れていないカード'}</b><span class="en">${all.length}</span>${inD?`<button class="eds" data-sort="1">RANK<i>${EDV.up?'▲':'▼'}</i></button>`:''}</header>`
       +(inD?'':`<nav>${chip('all','すべて')}${['atk','bal','tuf'].map(t=>chip(t,IC[t])).join('')}${chip('weapon','武器')}${chip('item','アイテム')}</nav>`)
@@ -2971,11 +2967,7 @@ function endPanesHTML(){
   };
   return pane(false)+pane(true);
 }
-// ＋−ボタン：1枚だけ移して、移った先のカードを光らせる
-function moveCard(c){
-  if(!c.inDeck&&(deckN()>=DECK_MAX||sameFull(c))){SFX.play('error');return;}
-  c.inDeck=!c.inDeck;SFX.play('select');endSaveOff();renderPrep();flashMoved(c);
-}
+// 移った先のカードを光らせる
 function flashMoved(c){
   const g=document.querySelector(`#prep .edp.${c.inDeck?'dk':'rs'} .edg`);if(!g)return;
   const same=RUN.col.filter(x=>!!x.inDeck===!!c.inDeck&&stackKey(x)===stackKey(c)).map(x=>x.id),el=[...g.querySelectorAll('.card')].find(x=>same.includes(+x.dataset.cid));if(!el)return;
@@ -3026,7 +3018,6 @@ document.querySelector('#prep .pshop').onclick=e=>{
 };
 document.querySelector('#prep .pbooks').onclick=e=>{const b=e.target.closest('.book');if(!b)return;const i=+b.dataset.bi;PREP.book=PREP.book===i?null:i;renderPrep();};
 document.querySelector('#prep .pcol').onclick=e=>{
-  const mv=e.target.closest('[data-mv]');if(mv){const c=RUN.col.find(x=>x.id===+mv.dataset.mv);if(c)moveCard(c);return;}
   const fb=e.target.closest('[data-f]');if(fb){EDV.f=fb.dataset.f;SFX.play('select');renderPrep();document.querySelector('#prep .edp.rs .edg').scrollTop=0;return;}
   if(e.target.closest('[data-sort]')){EDV.up=!EDV.up;SFX.play('select');renderPrep();document.querySelectorAll('#prep .edg').forEach(g=>g.scrollTop=0);return;}
   const el=e.target.closest('.card');if(!el||lpShown)return;
@@ -4239,6 +4230,13 @@ function cardAt(t){
 }
 // 手札のユニットをドラッグして自分の場へ（空き＝コインで召喚、カードの上＝特殊召喚の材料にえらぶ）
 let DRAG=null,dragEaten=false;
+// 画面の座標 → ゲーム(1280×720)の座標。スマホの縦持ちで90度回っているときも合う
+function toGame(x,y){
+  const ct=document.getElementById('container'),r=ct.getBoundingClientRect();
+  if(ct.classList.contains('rot')){const s=r.height/1280;return[(y-r.top)/s,(r.right-x)/s];}
+  const s=r.width/1280;return[(x-r.left)/s,(y-r.top)/s];
+}
+function gamePos(el){const r=el.getBoundingClientRect();return toGame(document.getElementById('container').classList.contains('rot')?r.right:r.left,r.top);}
 function dragSlotAt(x,y){const el=document.elementFromPoint(x,y);return el&&el.closest('.slot[data-p="0"]');}
 document.addEventListener('pointerdown',e=>{
   dragEaten=false;const h=e.target.closest('#hand .hcard');if(!h||!G||!myTurn()||G.pick||G.lure||G.sel.mode)return;
@@ -4248,11 +4246,11 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('pointermove',e=>{
   if(!DRAG)return;
   if(!DRAG.g){if(Math.hypot(e.clientX-DRAG.x,e.clientY-DRAG.y)<12)return;
-    hideZoom();const ct=document.getElementById('container'),cr=ct.getBoundingClientRect(),sc=cr.width/1280,r=DRAG.el.getBoundingClientRect(),g=DRAG.el.cloneNode(true);
+    hideZoom();const ct=document.getElementById('container'),p0=toGame(DRAG.x,DRAG.y),r0=gamePos(DRAG.el),g=DRAG.el.cloneNode(true);
     g.classList.add('dragg');g.style.setProperty('--hw',getComputedStyle(DRAG.el).getPropertyValue('--hw'));g.style.width=DRAG.el.offsetWidth+'px';
-    DRAG.sc=sc;DRAG.cr=cr;DRAG.dx=(e.clientX-r.left)/sc;DRAG.dy=(e.clientY-r.top)/sc;
+    DRAG.dx=p0[0]-r0[0];DRAG.dy=p0[1]-r0[1];
     ct.appendChild(g);DRAG.g=g;DRAG.el.classList.add('dragsrc');document.body.classList.add('dragging');}
-  DRAG.g.style.left=((e.clientX-DRAG.cr.left)/DRAG.sc-DRAG.dx)+'px';DRAG.g.style.top=((e.clientY-DRAG.cr.top)/DRAG.sc-DRAG.dy)+'px';
+  {const p=toGame(e.clientX,e.clientY);DRAG.g.style.left=(p[0]-DRAG.dx)+'px';DRAG.g.style.top=(p[1]-DRAG.dy)+'px';}
   const s=dragSlotAt(e.clientX,e.clientY);if(s!==DRAG.over){DRAG.over&&DRAG.over.classList.remove('dhov');s&&s.classList.add('dhov');DRAG.over=s;}
 });
 function dragEnd(e){
@@ -4261,6 +4259,56 @@ function dragEnd(e){
   const s=e.type==='pointerup'&&dragSlotAt(e.clientX,e.clientY);
   G.sel=clearSel();if(s){G.sel.hand=d.i;onMySlot(s.dataset.k);}else render();
 }
+// スマホの縦持ち（画面が90度回っている）：一覧のスクロールを指に合わせて動かす。はなしたあとは少しすべって止まる
+let RS=null,rsRun=0;
+const isRot=()=>document.getElementById('container').classList.contains('rot');
+function rotScroller(e){
+  for(;e&&e.id!=='container'&&e.nodeType===1;e=e.parentNode){const s=getComputedStyle(e);
+    if(/auto|scroll/.test(s.overflowY)&&e.scrollHeight>e.clientHeight+1)return{e,k:'scrollTop',a:1};
+    if(/auto|scroll/.test(s.overflowX)&&e.scrollWidth>e.clientWidth+1)return{e,k:'scrollLeft',a:0};}
+  return null;
+}
+document.addEventListener('pointerdown',e=>{
+  rsRun++;RS=null;if(e.pointerType==='mouse'||!e.isPrimary||!isRot()||e.target.closest('input,textarea'))return;
+  const s=rotScroller(e.target);if(s)RS={...s,p0:toGame(e.clientX,e.clientY),on:false,v:0,t:e.timeStamp};
+});
+document.addEventListener('pointermove',e=>{
+  if(!RS||!e.isPrimary)return;const p=toGame(e.clientX,e.clientY),d=[p[0]-RS.p0[0],p[1]-RS.p0[1]];
+  if(!RS.on){if(Math.hypot(...d)<14)return;if(Math.abs(d[RS.a])<Math.abs(d[1-RS.a])||DRAG&&DRAG.g){RS=null;return;}RS.on=true;dragEaten=true;}
+  const m=d[RS.a],dt=Math.max(1,e.timeStamp-RS.t);RS.e[RS.k]-=m;RS.v=RS.v*.4-m/dt*.6;RS.t=e.timeStamp;RS.p0=p;
+});
+function rsEnd(e){
+  if(!RS||!e.isPrimary)return;const r=RS,n=++rsRun;RS=null;if(!r.on||e.timeStamp-r.t>90)return;
+  let v=Math.max(-3.5,Math.min(3.5,r.v)),t=performance.now(),x=r.e[r.k];
+  const f=now=>{if(n!==rsRun||Math.abs(v)<.03)return;const dt=Math.min(40,now-t);t=now;x+=v*dt;v*=Math.pow(.996,dt);r.e[r.k]=x;requestAnimationFrame(f);};requestAnimationFrame(f);
+}
+document.addEventListener('pointerup',rsEnd);document.addEventListener('pointercancel',rsEnd);
+// デッキ作り（エンドレス）：カードを反対側の棚へ引っぱって移す。指で縦になぞったときはスクロール
+let DD=null;
+const ddPane=(x,y,c)=>{const e=document.elementFromPoint(x,y),p=e&&e.closest('#prep .edp');return p&&p.classList.contains('dk')!==!!c.inDeck?p:null;};
+document.addEventListener('pointerdown',e=>{
+  if(DD)return;
+  const el=e.button===0&&e.isPrimary&&e.target.closest('#prep .edg .card');if(!el)return;
+  const c=RUN.col.find(x=>x.id===+el.dataset.cid);if(c)DD={c,el,id:e.pointerId,x:e.clientX,y:e.clientY,g:null,over:null,ok:c.inDeck||(deckN()<DECK_MAX&&!sameFull(c))};
+});
+document.addEventListener('pointermove',e=>{
+  if(!DD||e.pointerId!==DD.id)return;const p=toGame(e.clientX,e.clientY);
+  if(!DD.g){if(Math.hypot(e.clientX-DD.x,e.clientY-DD.y)<8)return;
+    if(e.pointerType!=='mouse'&&isRot()){const q=toGame(DD.x,DD.y);if(Math.abs(p[1]-q[1])>Math.abs(p[0]-q[0])){DD=null;return;}}   // 縦になぞった → スクロール
+    const r=gamePos(DD.el),g=document.createElement('div'),k=DD.el.cloneNode(true);k.style.setProperty('--w','112px');g.className='dragg';g.appendChild(k);
+    {const p0=toGame(DD.x,DD.y);DD.dx=p0[0]-r[0];DD.dy=p0[1]-r[1];}document.getElementById('container').appendChild(g);DD.g=g;
+    if(!DD.el.parentNode.classList.contains('stk'))DD.el.parentNode.classList.add('ddsrc');}
+  DD.g.style.left=(p[0]-DD.dx)+'px';DD.g.style.top=(p[1]-DD.dy)+'px';
+  const o=DD.ok?ddPane(e.clientX,e.clientY,DD.c):null;if(o!==DD.over){DD.over&&DD.over.classList.remove('dropon');o&&o.classList.add('dropon');DD.over=o;}
+});
+function ddEnd(e){
+  if(!DD||e.pointerId!==DD.id)return;const d=DD;DD=null;if(!d.g)return;
+  d.g.remove();d.el.parentNode&&d.el.parentNode.classList.remove('ddsrc');d.over&&d.over.classList.remove('dropon');dragEaten=true;
+  if(e.type!=='pointerup'||!ddPane(e.clientX,e.clientY,d.c))return;
+  if(!d.ok){SFX.play('error');return;}
+  d.c.inDeck=!d.c.inDeck;SFX.play('ok');endSaveOff();renderPrep();flashMoved(d.c);
+}
+document.addEventListener('pointerup',ddEnd);document.addEventListener('pointercancel',ddEnd);
 // 絵(img)のブラウザ標準のドラッグを止める（止めないと pointercancel になって置けない）
 document.addEventListener('dragstart',e=>{if(e.target.closest&&e.target.closest('.card'))e.preventDefault();});
 document.addEventListener('pointerup',dragEnd);document.addEventListener('pointercancel',dragEnd);
@@ -4297,7 +4345,8 @@ function scaleContainer(){
   const el=document.getElementById('container'),vp=window.visualViewport;
   const w=vp?vp.width:innerWidth,h=vp?vp.height:innerHeight;if(w<=0||h<=0)return;
   el.style.left=`${w/2-640}px`;el.style.top=`${h/2-360}px`;
-  if(w<h&&w<=900)el.style.transform=`rotate(90deg) scale(${Math.min(h/1280,w/720)})`;
+  const rot=w<h&&w<=900;el.classList.toggle('rot',rot);
+  if(rot)el.style.transform=`rotate(90deg) scale(${Math.min(h/1280,w/720)})`;
   else el.style.transform=`scale(${Math.min(w/1280,h/720)})`;
 }
 window.addEventListener('resize',scaleContainer);
