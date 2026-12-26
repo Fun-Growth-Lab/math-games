@@ -9,7 +9,7 @@ CH={"sp_dragon": "炎翼を纏う紅髪の魔竜騎士", "sp_saint": "聖堂に�
 ZOOM={'bal_10':1.0}   # 絵の幅（画面の幅を1とする）。書いていないものは 1.1
 FC={'bal_10':(.655,.27),'sp_sage':(.54,.29),'sp_dragon':(.51,.245)}   # 顔の場所を直すもの
 SC={'forest':'苔むした','ice':'氷晶洞窟','lava':'溶岩が流れる','star':'天空に浮かぶ','palace':'星明かりの'}
-TT={'tea':'月明かりの'}
+TT={'tea':'月明かりの','dragon':'天空城と白竜'}
 def faces():
     s=open('index.html',encoding='utf8').read();s=s[s.index('const FACE={'):];s=s[:s.index('};')]
     return {m[0]:(float(m[1]),float(m[2])) for m in re.findall(r'(\w+):\[([\d.]+),([\d.]+)\]',s)}
