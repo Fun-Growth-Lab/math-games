@@ -1728,7 +1728,7 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 <script src="../fgl-nudge.js?v=20261104a"></script>
 <script src="../fgl-bgm.js?v=20261226a"></script>
 <script src="../tutorial-engine.js?v=20261222a"></script>
-<script src="i18n-dict.js?v=20261227b"></script>
+<script src="i18n-dict.js?v=20261227c"></script>
 <script src="i18n.js?v=20261220a"></script>
 <script>
 'use strict';
@@ -2025,7 +2025,7 @@ const fxText=fx=>['atk','def','hp'].filter(k=>fx[k]).map(k=>({atk:'攻',def:'防
 
 // ===== RUN：持ちカード・スキルの書・ステージ =====
 let RUN=null;
-const DECK_MIN=10,DECK_MAX=Infinity,PACK_N=3,RANK_MAX=10,RARE_P=.3,MERGE_MIN=2;
+const DECK_MIN=10,DECK_MAX=Infinity,PACK_N=3,RANK_MAX=10,RARE_P=.3;
 const deckN=()=>RUN.col.filter(c=>c.inDeck).length;
 // 新しいカード：デッキが上限ならはずしたまま入れる
 // エンドレスだけ：同じ名前のカードは、デッキに3枚まで（スキルがちがっても同じカード）。持つだけなら何枚でもよい。ふつうのRUNは制限なし（2026-12-23 ユーザー指定）
@@ -2443,15 +2443,26 @@ function doFusion(p,hi,mats,k=fuseDest(p,mats)){
   log(`${p.name}：特殊召喚 ${names}=${c.rank} → ${cname(c)}`);return{c,k,pool};
 }
 // 戦闘不能どうしは合体できない。片方だけ戦闘不能なら、戦闘不能でない方が主になる
-// 合体：同じRANK（2以上）の2枚で RANK+1。大合体1つにつき さらに+1
-const mergeTo=(x,y)=>Math.min(RANK_MAX,x.rank+1+skCnt(x,'gousei')+skCnt(y,'gousei'));
-function canMerge(p,a,b){const x=p.z[a],y=p.z[b];return a!==b&&!!x&&!!y&&x.rank>=MERGE_MIN&&x.rank<RANK_MAX&&x.rank===y.rank&&!stoned(x)&&!stoned(y)&&(alive(x)||alive(y));}
+// 合体：同じRANKの2枚で RANK+1。RANK1だけは3枚（2枚だと 1+1=2 で損がなく、RANK2のカードがいらなくなるため）。大合体1つにつき さらに+1
+const mergeN=r=>r===1?3:2;
+const mergeTo=(...xs)=>Math.min(RANK_MAX,xs[0].rank+1+xs.reduce((n,x)=>n+skCnt(x,'gousei'),0));
+function canMergeSet(p,ks){const u=ks.map(k=>p.z[k]);return !!u[0]&&ks.length===mergeN(u[0].rank)&&new Set(ks).size===ks.length&&u[0].rank<RANK_MAX&&u.every(x=>x&&x.rank===u[0].rank&&!stoned(x))&&u.some(alive);}
+// いま場でできる合体の組（場所の名前の配列）
+function mergeSets(p){
+  const o=[];
+  for(let i=0;i<KEYS.length;i++)for(let j=i+1;j<KEYS.length;j++){
+    const a=KEYS[i],b=KEYS[j];if(canMergeSet(p,[a,b]))o.push([a,b]);
+    for(let l=j+1;l<KEYS.length;l++)if(canMergeSet(p,[a,b,KEYS[l]]))o.push([a,b,KEYS[l]]);
+  }
+  return o;
+}
+const canMerge=(p,a,b)=>a!==b&&mergeSets(p).some(q=>q.includes(a)&&q.includes(b));
 // main＝主（名前・絵・タイプはこのカードのまま RANK だけ上がる）。合体のあとバトルゾーンが空いていればそこへ
 function doMerge(p,main,sub,sk){
-  const a=p.z[main],b=p.z[sub],r=a.rank,pool=skPool([...allSk(a),...b.sk]);
-  setRank(a,mergeTo(a,b));a.stone=0;resetBuffs(a);matSkills(p,[b],a);
-  toDiscard(p,b);p.z[sub]=null;
-  const k=(main==='b'||sub==='b'||!p.z.b)?'b':main;if(k!==main){p.z[main]=null;p.z[k]=a;}
+  const subs=[].concat(sub),a=p.z[main],bs=subs.map(k=>p.z[k]),r=a.rank,pool=skPool([...allSk(a),...bs.flatMap(b=>b.sk)]);   // sub は RANK1 のとき2枚
+  setRank(a,mergeTo(a,...bs));a.stone=0;resetBuffs(a);matSkills(p,bs,a);
+  subs.forEach((k,i)=>{toDiscard(p,bs[i]);p.z[k]=null;});
+  const k=(main==='b'||subs.includes('b')||!p.z.b)?'b':main;if(k!==main){p.z[main]=null;p.z[k]=a;}
   if(sk)setSk(a,sk);
   log(`${p.name}：合体（RANK${r}→${a.rank}）${cname(a)}`);return{c:a,k,pool};
 }
@@ -3047,17 +3058,14 @@ function battleScore(p,c,o){
   const inn=alive(D)?Math.max(0,st(o,D,'atk')-defVs(p,c,D)):0;
   return out*1.5-inn+c.hp*.3;
 }
+// CPU：合体の主にするカード（バトルゾーン → 武器つき → 攻めるタイプの順。戦闘不能は選ばない）
+const mergeMain=(p,q)=>q.filter(k=>alive(p.z[k])).sort((a,b)=>(b==='b')-(a==='b')||!!p.z[b].wp-!!p.z[a].wp||TYPE_PREF[p.z[b].type]-TYPE_PREF[p.z[a].type])[0];
 function cpuPickMerge(p){
   let best=null;
-  for(let i=0;i<KEYS.length;i++)for(let j=i+1;j<KEYS.length;j++){
-    const a=KEYS[i],b=KEYS[j];if(!canMerge(p,a,b))continue;
-    const x=p.z[a],y=p.z[b];
-    const hurt=x.hp<x.maxHp*.6||y.hp<y.maxHp*.6;
+  for(const q of mergeSets(p)){
+    const hurt=q.some(k=>p.z[k].hp<p.z[k].maxHp*.6);
     if(!hurt&&freeKeys(p).length>0)continue;
-    let main=a,sub=b;
-    if(b==='b'||(a!=='b'&&(y.wp&&!x.wp||TYPE_PREF[y.type]>TYPE_PREF[x.type]))){main=b;sub=a;}
-    if(!alive(p.z[main]))[main,sub]=[sub,main];
-    best={main,sub};
+    const main=mergeMain(p,q);best={main,sub:q.filter(k=>k!==main)};
   }
   return best;
 }
@@ -3274,9 +3282,8 @@ function cpuThink(p,o){
     for(const c of h0){if(!isUnit(c)||c.rank<2)continue;const tag=c.rank+c.type+c.sk.join();if(did.has(tag))continue;did.add(tag);
       for(const mats of fusionSubsets(p,c.rank)){if(mats.length===1&&power(z0[mats[0]])>=power(c)*.9)continue;const k=fuseDest(p,mats);for(const m of mats)p.z[m]=null;p.z[k]=c;p.hand=h0.filter(x=>x!==c);path.push({t:'f',c,mats,k});go();back();}}
     // 合体
-    for(let i=0;i<KEYS.length;i++)for(let j=i+1;j<KEYS.length;j++){let a=KEYS[i],b=KEYS[j];if(!canMerge(p,a,b))continue;
-      const x=z0[a],y=z0[b];if(!alive(x)||(a!=='b'&&alive(y)&&(y.wp&&!x.wp||TYPE_PREF[y.type]>TYPE_PREF[x.type])))[a,b]=[b,a];
-      const m={...z0[a],buf:{...z0[a].buf}};setRank(m,mergeTo(z0[a],z0[b]));resetBuffs(m);const k=(a==='b'||b==='b'||!p.z.b)?'b':a;p.z[a]=p.z[b]=null;p.z[k]=m;path.push({t:'m',x:z0[a],y:z0[b]});go();back();}
+    for(const q of mergeSets(p)){const a=mergeMain(p,q),sub=q.filter(k=>k!==a);
+      const m={...z0[a],buf:{...z0[a].buf}};setRank(m,mergeTo(z0[a],...sub.map(k=>z0[k])));resetBuffs(m);const k=q.includes('b')||!p.z.b?'b':a;for(const t of q)p.z[t]=null;p.z[k]=m;path.push({t:'m',x:z0[a],ys:sub.map(k=>z0[k])});go();back();}
     // 通常召喚
     const fk=freeKeys(p),did2=new Set();
     if(fk.length)for(const c of h0){if(!isUnit(c)||sumCost(c.rank)>c0)continue;const tag=c.rank+c.type+c.sk.join();if(did2.has(tag))continue;did2.add(tag);
@@ -3293,7 +3300,7 @@ async function cpuBuild(p,o){
     for(const a of path){
       if(a.t==='s'){const fk=freeKeys(p),k=fk.includes('b')?'b':fk[0],i=p.hand.indexOf(a.c);if(!k||i<0||!doCoinSummon(p,i,k))break;render();await sleep(popSlot(1,k)+700);}
       else if(a.t==='c'){const k=keyOf(p,a.c);if(!k||!doClear(p,k))break;render();await sleep(500);}
-      else if(a.t==='m'){const x=keyOf(p,a.x),y=keyOf(p,a.y);if(!x||!y||!canMerge(p,x,y))break;const r=doMerge(p,x,y);await chooseSkills(p,r.c,r.pool);render();await sleep(popSlot(1,r.k)+700);break;}   // 合体のあとは考えなおす
+      else if(a.t==='m'){const x=keyOf(p,a.x),ys=a.ys.map(c=>keyOf(p,c));if(!x||!canMergeSet(p,[x,...ys]))break;const r=doMerge(p,x,ys);await chooseSkills(p,r.c,r.pool);render();await sleep(popSlot(1,r.k)+700);break;}   // 合体のあとは考えなおす
       else{const i=p.hand.indexOf(a.c),r=i>=0&&a.mats.every(k=>p.z[k])&&doFusion(p,i,a.mats);if(!r)break;await chooseSkills(p,r.c,r.pool);onSummon(p,r.c);render();await sleep(popSlot(1,r.k)+800);}
     }
   }
@@ -3391,11 +3398,18 @@ function onMySlot(k){
     if(!s.mats.length&&p.coins>=sumCost(c.rank)){doCoinSummon(p,s.hand,k);G.sel=clearSel();render();popSlot(0,k);alchHuman(p.z[k]).then(render);return;}
     shakeSlot(k);return;
   }
-  s.pend=null;
+  const pd=s.pend;s.pend=null;
   if(s.zone==null){if(p.z[k])s.zone=k;render();return;}
   if(s.zone===k){s.zone=null;render();return;}
   const a=s.zone;
-  if(canMerge(p,a,k)){s.pend={a,b:k};render();return;}
+  if(canMerge(p,a,k)){
+    let ks=[a,k];
+    if(mergeN(p.z[a].rank)===3){   // RANK1は3枚を1枚ずつ選ぶ。もう一度押すと、はずれる
+      const old=pd?pd.ks.filter(x=>x!==a):[];
+      if(old.includes(k)){ks=[a,...old.filter(x=>x!==k)];if(ks.length<2){render();return;}}
+      else if(old.length)ks=[a,old[0],k];
+    }
+    s.pend={a,b:ks[1],ks};render();return;}
   if(a==='b'||k==='b'){doSwap(p,a,k);G.sel=clearSel();render();return;}
   s.zone=p.z[k]?k:null;render();
 }
@@ -3501,8 +3515,8 @@ function actSearch(c){
   };
 }
 function actMerge(){
-  const p=G.p[0],{a,b}=G.sel.pend;G.busy=true;render();
-  openMergePick(p,a,b,({main,sub,sk})=>{
+  const p=G.p[0],{a,b,ks=[a,b]}=G.sel.pend;if(!canMergeSet(p,ks))return;G.busy=true;render();
+  openMergePick(p,ks,({main,sub,sk})=>{
     const r=doMerge(p,main,sub,sk);G.sel=clearSel();G.busy=false;render();popSlot(0,r.k);
     floatText(slotEl(0,r.k),'R'+r.c.rank,'up');
   });
@@ -3613,7 +3627,7 @@ function howRows(t){
     ['#fde047',cn('bal',1)+cn('tuf',2)+cn('atk',3),'コインでユニットを出す','コインは毎ターン <em>+2</em>。相手をたおすと<em>RANKの数</em>だけもらえる。'],
   ],[
     ['#f472b6',u('atk',1,'dead')+op('+')+u('tuf',2)+op('=')+u('bal',3,'up'),'合体召喚','場のRANKの合計が、手札のRANKと<em>ぴったり</em>ならコインなしで出せる。<em>戦闘不能</em>のカードも使える。'],
-    ['#c084fc',u('atk',3)+op('+')+u('bal',3)+op('=')+u('atk',4,'up'),'合体でRANKアップ','<em>RANK2以上</em>の同じRANK 2枚で、RANK +1。戦闘不能どうしはできない。'],
+    ['#c084fc',u('atk',3)+op('+')+u('bal',3)+op('=')+u('atk',4,'up'),'合体でRANKアップ','同じRANK 2枚で、RANK +1。<em>RANK1だけは3枚</em>。戦闘不能どうしはできない。'],
     ['#60a5fa',bn('ベンチエリア',u('tuf',3))+op('⇄')+bn('バトルエリア',u('atk',2)),'ベンチユニットと入れ替え','バトルユニットとベンチユニットは、<em>いつでも</em>入れ替えられる。'],
   ],[
     ['#94a3b8',g('ショートソード')+g('バックラー')+op('／')+g('やくそう')+g('ひのたま'),'武器とアイテム','<em>武器</em>はユニットにつけて強くする。<em>アイテム</em>は使うと効果が出る。'],
@@ -3925,7 +3939,7 @@ function renderMain(){
         if(canMerge(me,s.zone,k))slotEl(0,k).classList.add('mdest');
         else if(s.zone==='b'||k==='b')slotEl(0,k).classList.add('dest');
       }
-      if(s.pend)slotEl(0,s.pend.b).classList.add('mat');
+      if(s.pend)for(const k of (s.pend.ks||[s.pend.b]))if(k!==s.zone){const e=slotEl(0,k);e.classList.remove('mdest');e.classList.add('mat');}
     }
   }
   // 手札
@@ -3978,8 +3992,9 @@ function renderMain(){
     }else{const cst=isUnit(handC)?sumCost(handC.rank):handC.cost;info=`<span class="eq${me.coins<cst?' short':''}"><small>コスト</small><i class="cn"></i>${cst}</span>`;}
     btns+=can;
   }else if(myTurn()&&s.pend){
-    const pa=me.z[s.pend.a];
-    btns=`<button class="b-fuse mg" data-act="merge">合体（RANK${pa.rank}→${mergeTo(pa,me.z[s.pend.b])}）</button>`;
+    const ks=s.pend.ks||[s.pend.a,s.pend.b],pa=me.z[s.pend.a];
+    if(canMergeSet(me,ks))btns=`<button class="b-fuse mg" data-act="merge">合体（RANK${pa.rank}→${mergeTo(...ks.map(k=>me.z[k]))}）</button>`;
+    else info=`<span class="eq">RANK1 <span class="ng">${ks.length}</span> / 3</span>`;
     btns+=`<div class="row2">${(s.pend.a==='b'||s.pend.b==='b')?`<button class="b-end" data-act="swap">入れ替え</button>`:''}${can}</div>`;
   }else if(myTurn()&&s.zone&&isUnit(me.z[s.zone])&&!stoned(me.z[s.zone])){
     btns=`<button class="b-end" data-act="clear">片付ける</button>`+can;
@@ -4158,15 +4173,15 @@ const skOpt=id=>SK[id]?skPill(id):uqPill(id);
 const skLine=(id,c)=>`<div class="sl">${SK[id]?skPill(id):uqPill(id)}<span>${skTx(id,c)}</span></div>`;
 // のこすスキルを選ぶ画面
 // 合体：主にするカードと、のこすスキルを同じ画面でえらぶ
-function openMergePick(p,ka,kb,done){
-  const A=p.z[ka],B=p.z[kb],to=mergeTo(A,B),box=document.getElementById('skpick');
-  let mi=alive(A)?0:1,on=[],pool,need;
-  const initOn=()=>{const M=mi?B:A,O=mi?A:B,used=new Set();on=[];pool=skPool([...allSk(M),...O.sk]);need=Math.min(2,pool.length);if(pool.length<=2){on=pool.map((_,i)=>i);return;}
+function openMergePick(p,ks,done){
+  const U=ks.map(k=>p.z[k]),to=mergeTo(...U),box=document.getElementById('skpick');
+  let mi=U.findIndex(alive),on=[],pool,need;
+  const initOn=()=>{const M=U[mi],used=new Set();on=[];pool=skPool([...allSk(M),...U.filter(x=>x!==M).flatMap(x=>x.sk)]);need=Math.min(2,pool.length);if(pool.length<=2){on=pool.map((_,i)=>i);return;}
     for(const id of allSk(M)){const i=pool.findIndex((x,j)=>x===id&&!used.has(j));if(i>=0&&on.length<2){on.push(i);used.add(i);}}};
   const draw_=()=>{
-    const M=mi?B:A,t={...M,buf:{...M.buf}};noSt(t);setRank(t,to);setSk(t,on.map(i=>pool[i]));
-    box.querySelector('.dt').textContent=`合体（RANK${A.rank}→${to}）`;
-    box.querySelector('.mpk').innerHTML=`<span>主にするカード</span>`+[A,B].map((x,i)=>`<button class="mc${i===mi?' on':''}" data-mi="${i}"${alive(x)?'':' disabled'}>${cardHTML(x)}</button>`).join('');
+    const M=U[mi],t={...M,buf:{...M.buf}};noSt(t);setRank(t,to);setSk(t,on.map(i=>pool[i]));
+    box.querySelector('.dt').textContent=`合体（RANK${U[0].rank}→${to}）`;
+    box.querySelector('.mpk').innerHTML=`<span>主にするカード</span>`+U.map((x,i)=>`<button class="mc${i===mi?' on':''}" data-mi="${i}"${alive(x)?'':' disabled'}>${cardHTML(x)}</button>`).join('');
     box.querySelector('.skc').innerHTML=cardHTML(t);
     box.querySelector('.sko').innerHTML=pool.map((id,j)=>`<button class="opt${on.includes(j)?' on':''}" data-id="${j}">${skOpt(id)}<small>${skTx(id,t)}</small></button>`).join('');
     box.querySelector('.skok').disabled=on.length!==need;
@@ -4178,7 +4193,7 @@ function openMergePick(p,ka,kb,done){
     draw_();
   };
   box.querySelector('.skok').onclick=e=>{e.stopPropagation();if(on.length!==need)return;box.classList.add('hidden');box.querySelector('.mpk').innerHTML='';box.querySelector('.dt').textContent='のこすスキル';
-    done({main:mi?kb:ka,sub:mi?ka:kb,sk:on.map(i=>pool[i])});};
+    done({main:ks[mi],sub:ks.filter((_,i)=>i!==mi),sk:on.map(i=>pool[i])});};
   initOn();draw_();box.classList.remove('hidden');
 }
 function openSkillPick(c,pool,done,pp=G.p[0]){
@@ -4417,7 +4432,7 @@ function startTutorial(){
     say('normal','そうそう、これはアイテムのカードです。\nこまったときに使ってくださいね。',{target:card(herb),pos:'top'}),
     put('smile','さて、コインがたまりました。\nもう1枚の RANK3 を、ベンチエリアに出しましょう。',r3b,'n0',()=>me.z.n0===r3b),
     run(()=>{if(me.z.n0!==r3b){G.sel=clearSel();doCoinSummon(me,me.hand.indexOf(r3b),'n0');render();}}),
-    act('normal','RANK2以上で同じRANKの2枚は、\n合体させてRANKを上げられます。\n2枚をつづけてえらんでください。',()=>!!G.sel.pend,{target:[slot('b'),slot('n0')],pos:'bottom',only:{from:{any:[slot('b'),slot('n0')]}}}),
+    act('normal','同じRANKの2枚は、\n合体させてRANKを上げられます。\nRANK1だけは3枚です。\n2枚をつづけてえらんでください。',()=>!!G.sel.pend,{target:[slot('b'),slot('n0')],pos:'bottom',only:{from:{any:[slot('b'),slot('n0')]}}}),
     run(()=>{if(!G.sel.pend){G.sel=clearSel();G.sel.pend={a:'b',b:'n0'};render();}}),
     act('smile','「合体」を押してください。',()=>!document.getElementById('skpick').classList.contains('hidden'),{target:btn('merge'),only:{from:btn('merge')}}),
     run(()=>{if(document.getElementById('skpick').classList.contains('hidden'))actMerge();}),
