@@ -635,6 +635,10 @@ button:disabled{box-shadow:0 5px 0 rgba(0,0,0,.35)}
 .rkl li.r3{background:linear-gradient(90deg,rgba(217,119,6,.3),rgba(255,255,255,.06))}
 .rkl li.me{box-shadow:inset 0 0 0 2px #60a5fa}
 .rkl li.rk-msg{display:block;text-align:center;line-height:50px;color:#94a3b8;background:none}
+/* 上の切り替え（記録の種類・ワールド／この端末）と、総獲得ルーンの一覧 */
+.rk-top{flex:none;display:flex;justify-content:space-between;margin-bottom:14px}.rk-top .rk-tabs{margin:0}
+.rk-cols .ru{display:none}.rk-cols.rune{grid-template-columns:minmax(0,760px);justify-content:center}.rk-cols.rune section{display:none}.rk-cols.rune .ru{display:flex}
+.ru .sc{display:flex;align-items:center;justify-content:flex-end;gap:9px}.ru .sc .rn{width:24px;height:24px}
 #sub.rank .sboard{width:1160px;height:590px;max-height:none;overflow:hidden;display:flex;flex-direction:column;padding:20px 26px}
 #overMsg .ork{display:block}
 /* クリア画面のご意見らん（クリアのときだけ） */
@@ -1992,7 +1996,7 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 <div class="sboard" id="sub-name">
   <div class="hl"><div class="nm-form"><input type="text" id="nm-input" maxlength="12" placeholder="なまえを入力"><button class="tb c-orange" onclick="addName()">追加</button></div><div class="nm-err" id="nm-err"></div><ul id="nm-list"></ul></div>
   <div class="hr"><div class="hrt"><div class="hbig" id="hr-big"></div><div class="hrn"><div class="hnm"><em id="nm-ttl"></em><b id="nm-cur"></b></div><button class="tb c-purple" id="hr-deck" onclick="openHeroDeck()"></button><div class="hcl hidden" id="hr-col"></div></div></div><div class="hfs" id="hr-faces"></div></div></div>
-<div class="sboard" id="sub-rank"><div class="rk-tabs" id="rk-tab"></div><div class="rk-cols"><section><h3>通常モード<small>クリアした割合</small></h3><ol class="rkl" id="rk-normal"></ol></section><section class="e"><h3>ENDLESS<small>勝ちぬいたステージ</small></h3><ol class="rkl" id="rk-endless"></ol></section></div></div>
+<div class="sboard" id="sub-rank"><div class="rk-top"><div class="rk-tabs" id="rk-kind"></div><div class="rk-tabs" id="rk-tab"></div></div><div class="rk-cols" id="rk-cols"><section><h3>通常モード<small>クリアした割合</small></h3><ol class="rkl" id="rk-normal"></ol></section><section class="e"><h3>ENDLESS<small>勝ちぬいたステージ</small></h3><ol class="rkl" id="rk-endless"></ol></section><section class="ru"><h3>総獲得ルーン<small id="rk-n"></small></h3><ol class="rkl" id="rk-rune"></ol></section></div></div>
 <div class="sboard" id="sub-ach"><div class="ad"></div><div class="ar"><div class="ah"></div><div class="ag"></div></div></div>
 <div class="sboard" id="sub-shop"><div class="sd"></div><div class="sr"><div class="sh"></div><div class="sg"></div></div></div>
 <div class="sboard" id="sub-howto"><div class="htabs"></div><div class="hlist"></div></div>
@@ -2007,7 +2011,7 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 <script src="../fgl-nudge.js?v=20261104a"></script>
 <script src="../fgl-bgm.js?v=20261227a"></script>
 <script src="../tutorial-engine.js?v=20261222a"></script>
-<script src="i18n-dict.js?v=20261227h"></script>
+<script src="i18n-dict.js?v=20261228a"></script>
 <script src="i18n.js?v=20261220a"></script>
 <script>
 'use strict';
@@ -2984,6 +2988,7 @@ const OVER_K={win:'RUN CLEAR',lose:'DEFEAT',dead:'GAME OVER',endless:'ENDLESS'};
 const runStat=()=>RUN.stat||(RUN.stat={ko:0,max:0,turns:0});
 function addTurns(){runStat().turns+=G.p[0].turns||0;}
 function openOver(kind,{h,sub='',map=0,stat=false,msg='',again='もう一度',cards=[],wait=700}){
+  sendRune();
   const o=document.getElementById('over'),q=c=>o.querySelector(c),R=runOf(RUN.run),s=runStat();
   o.className='hidden '+kind;
   q('.okick').textContent=OVER_K[kind];q('#overTxt').textContent=h;q('#overSub').innerHTML=sub;q('#overMsg').innerHTML=msg+(kind==='win'||kind==='endless'?`<span class="ork">${RKMSG}</span>`:'');q('#btnAgain').textContent=again;
@@ -3975,7 +3980,7 @@ const ACH_HOLD=[];
 function achCheck(how,wait=0){
   const h=hero(),g=achGot(h),nw=ACH.filter(a=>!g[a.id]&&a.cur()>=(a.go||1));if(!nw.length)return nw;
   runes(h);if(!Array.isArray(h.achNew))h.achNew=[];
-  for(const a of nw){g[a.id]=Date.now();h.achNew.push(a.id);h.rune+=RUNE_ACH[a.t];}
+  for(const a of nw){g[a.id]=Date.now();h.achNew.push(a.id);h.rune+=RUNE_ACH[a.t];h.runeAll+=RUNE_ACH[a.t];}
   if(how&&RUN){const s=runStat();(s.ach=s.ach||[]).push(...nw.map(a=>a.id));}
   saveHeroes();
   if(how==='toast')for(const a of nw)achToast(a,wait);else if(how==='hold')ACH_HOLD.push(...nw);
@@ -4047,9 +4052,12 @@ const runeWin=st=>!RUN||!RUN.endless?5:st<=10?15:st<=20?20:25;
 // はじめて読むとき：それより前のクリアと実績の分をわたす
 function runes(h=hero()){
   if(typeof h.rune!=='number'){h.rune=RUNE_NEW*clrCount(h.clr)+ACH.reduce((t,a)=>t+(achGot(h)[a.id]?RUNE_ACH[a.t]:0),0);saveHeroes();}
+  // 使っても減らない合計（ランキング用）。2026-12-28 より前の分は、持っている数＋買ったマットなどの値段（絵に使った分は記録がないので入らない）
+  if(typeof h.runeAll!=='number'){h.runeAll=h.rune+Object.entries(h.goods||{}).reduce((t,[k,a])=>t+a.reduce((u,x)=>u+runeSpent(k,x),0),0);saveHeroes();}
   return h.rune;
 }
-function addRune(n){const h=hero();runes(h);h.rune+=n;if(RUN)RUN.rune=(RUN.rune||0)+n;saveHeroes();}
+const runeSpent=(t,id)=>{const m=GOODS[t]&&GOODS[t].ls.find(x=>x.id===id);return m?gdPr(t,m):0;};
+function addRune(n){const h=hero();runes(h);h.rune+=n;h.runeAll+=n;if(RUN)RUN.rune=(RUN.rune||0)+n;saveHeroes();if(!h.rsent)sendRune();}
 function showRune(){document.getElementById('subRune').innerHTML=`<i class="rn"></i><b>${runes()}</b>`;}
 // 絵のガチャ：かぶりなし。まず組を割合で選び、その組のまだ持っていない絵から1枚。なくなった組の分は、残りの組で分ける
 const PIC_P=100,PIC_ONE=300;
@@ -4253,12 +4261,12 @@ function delName(i){
 }
 // ランキング（仮）：通常＝9ステージ（3つの道×3・6・9）のうちクリアした数、ENDLESS＝勝ちぬいた数。
 // rankings テーブルはほかのゲームと共有で、game 列で分ける。正式版にするときは RANK_GAMES の名前を変えれば、記録はゼロから始まる。localhost・file では送らない
-const RANK_GAMES={normal:'rank_breaker_beta',endless:'rank_breaker_beta_endless2'},RANK_ALL=RUNS.length*DIFFS.length;
+const RANK_GAMES={normal:'rank_breaker_beta',endless:'rank_breaker_beta_endless2',rune:'rank_breaker_beta_rune'},RANK_ALL=RUNS.length*DIFFS.length;
 const SB_BASE='https://rpxassndgiunoqkxqcco.supabase.co/rest/v1',SB_KEY='sb_publishable_Wnge6OPvSf5l2YEgaPg4rw_nj4CyYAH';
 const SB_HDR={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json','Prefer':'return=minimal'};
 const dispName=n=>window.FGLName?FGLName.display(n||NO_NAME):(n||NO_NAME);
-window.saveOnlineScore=async(name,score,kind)=>{
-  const res=await fetch(`${SB_BASE}/rankings`,{method:'POST',headers:SB_HDR,keepalive:true,body:JSON.stringify({game:RANK_GAMES[kind],difficulty:'normal',player_name:dispName(name),point_score:score,stage_score:score,turns:score,class_name:''})});
+window.saveOnlineScore=async(name,score,kind,id='')=>{
+  const res=await fetch(`${SB_BASE}/rankings${kind==='rune'?'#rune':''}`,{method:'POST',headers:SB_HDR,keepalive:true,body:JSON.stringify({game:RANK_GAMES[kind],difficulty:'normal',player_name:dispName(name),point_score:score,stage_score:score,turns:score,class_name:id})});
   if(!res.ok)throw new Error('HTTP '+res.status);
 };
 let RKMSG='';
@@ -4268,6 +4276,17 @@ function sendRank(kind,score){
   rkMsg('ランキングに送信中…');
   window.saveOnlineScore(curName(),score,kind).then(()=>rkMsg('ランキングに登録しました！')).catch(()=>rkMsg('ランキングに送れませんでした'));
 }
+// 総獲得ルーン：クリアできなくても、1勝すればのる。何人遊んでいるかを知るためのもの（2026-12-28）
+// 勝つたびに送ると行が増えすぎるので、はじめて勝ったとき・RUNの終わり・画面を閉じるとき・開いたときに、増えていれば1回だけ送る
+// 名前なしの人や同じ名前の人を分けて数えるため、主人公ごとのでたらめな番号 uid を class_name に入れる（だれかは分からない）
+// URL の #rune は、fgl-track.js に「1回遊び終わった」と数えられないための目印
+function sendRune(){
+  const h=hero(),old=h.rsent||0,n=(runes(h),h.runeAll);if(IS_LOCAL||n<=old)return;
+  if(!h.uid)h.uid=Math.random().toString(36).slice(2,12);h.rsent=n;saveHeroes();
+  window.saveOnlineScore(curName(),n,'rune',h.uid).catch(()=>{if(h.rsent===n){h.rsent=old;saveHeroes();}});
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)sendRune();});
+setTimeout(sendRune,1500);
 // ===== ご意見：クリア画面から送る（任意）。ランキングと同じ rankings テーブルに、game を分けて class_name へ文を入れる。だれが書いたかは送らない。
 // URL の #feedback は、fgl-track.js に「1回遊び終わった」と数えられないための目印（通信では送られない）
 // 読むとき： ?debug=1 をつけて開くと、タイトルの右上に「ご意見」ボタンが出る
@@ -4301,37 +4320,51 @@ async function openFeedback(){
 if(new URLSearchParams(location.search).get('debug')==='1'){
   const b=document.createElement('button');b.id='fbOpen';b.textContent='ご意見';b.onclick=openFeedback;document.getElementById('title').appendChild(b);
 }
-let rkTab='world',rkSeq=0;
+const RK_DEBUG=new URLSearchParams(location.search).get('debug')==='1';   // 参加している人数は ?debug=1 のときだけ出す
+let rkTab='world',rkKind='clear',rkSeq=0;
 function rkSet(t){rkTab=t;SFX.play('select');loadRank();}
+function rkKindSet(k){rkKind=k;SFX.play('select');loadRank();}
+async function fetchRune(){
+  const a=[];
+  for(let p=0;p<5;p++){   // 1回に読めるのは1000行まで
+    const q=new URLSearchParams({select:'player_name,point_score,class_name',game:`eq.${RANK_GAMES.rune}`,order:'point_score.desc,created_at.asc,id.asc',limit:'1000',offset:String(p*1000)});
+    const r=await fetch(`${SB_BASE}/rankings?${q}`,{headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY}});if(!r.ok)throw new Error('HTTP '+r.status);
+    const b=await r.json();a.push(...b);if(b.length<1000)break;
+  }
+  const seen=new Set();return a.map(x=>({name:x.player_name,score:x.point_score,id:x.class_name||''})).filter(x=>!seen.has(x.id)&&seen.add(x.id));
+}
 async function fetchRank(kind){
+  if(kind==='rune')return fetchRune();
   const q=new URLSearchParams({select:'player_name,point_score',game:`eq.${RANK_GAMES[kind]}`,point_score:'gt.0',order:'point_score.desc,created_at.asc',limit:'300'});
   const r=await fetch(`${SB_BASE}/rankings?${q}`,{headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY}});
   if(!r.ok)throw new Error('HTTP '+r.status);
   return(await r.json()).map(x=>({name:x.player_name,score:x.point_score}));
 }
 function localRank(kind){
-  return Object.entries(heroes()).map(([k,h])=>({name:k.slice(1),score:kind==='normal'?clrCount(heroClr(h)):h.best2||0})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
+  return Object.entries(heroes()).map(([k,h])=>({name:k.slice(1),id:k,score:kind==='rune'?(runes(h),h.runeAll):kind==='normal'?clrCount(heroClr(h)):h.best2||0})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
 }
 // 同じ名前は いちばん良い記録だけ。同じ記録は同じ順位
 function rankRows(kind,rows){
-  const seen=new Set(),a=[];let no=0,last=null;
+  const seen=new Set(),a=[],ru=kind==='rune',my=ru?rkTab==='local'?'@'+curName():hero().uid:'';let no=0,last=null;
   for(const r of rows){
-    const n=dispName(r.name),v=kind==='normal'?Math.min(RANK_ALL,r.score):r.score;if(seen.has(n))continue;seen.add(n);
+    const n=dispName(r.name),v=kind==='normal'?Math.min(RANK_ALL,r.score):r.score;if(!ru){if(seen.has(n))continue;seen.add(n);}
     if(v!==last){no=a.length+1;last=v;}
-    a.push(`<li class="${no<=3?'r'+no:''}${n===dispName(curName())?' me':''}"><span class="no">${no}</span><span class="nm">${escHTML(n)}</span>`
-      +(kind==='normal'?`<span class="bar"><i style="width:${v/RANK_ALL*100}%"></i></span><span class="sc">${Math.round(v/RANK_ALL*100)}<small>%</small></span><span class="fr">${v}/${RANK_ALL}</span>`:`<span class="sc">${v}<small>ステージ</small></span>`)+'</li>');
-    if(a.length>=30)break;
+    a.push(`<li class="${no<=3?'r'+no:''}${(ru?r.id===my:n===dispName(curName()))?' me':''}"><span class="no">${no}</span><span class="nm">${escHTML(n)}</span>`
+      +(ru?`<span class="sc"><i class="rn"></i>${v}</span>`:kind==='normal'?`<span class="bar"><i style="width:${v/RANK_ALL*100}%"></i></span><span class="sc">${Math.round(v/RANK_ALL*100)}<small>%</small></span><span class="fr">${v}/${RANK_ALL}</span>`:`<span class="sc">${v}<small>ステージ</small></span>`)+'</li>');
+    if(a.length>=(ru?100:30))break;
   }
   return a.join('')||'<li class="rk-msg">まだ記録がありません</li>';
 }
 async function loadRank(){
   document.getElementById('rk-tab').innerHTML=[['world','ワールド'],['local','この端末']].map(([v,l])=>`<button class="${v===rkTab?'on':''}" onclick="rkSet('${v}')">${l}</button>`).join('');
+  document.getElementById('rk-kind').innerHTML=[['clear','クリア記録'],['rune','総獲得ルーン']].map(([v,l])=>`<button class="${v===rkKind?'on':''}" onclick="rkKindSet('${v}')">${l}</button>`).join('');
+  document.getElementById('rk-cols').classList.toggle('rune',rkKind==='rune');document.getElementById('rk-n').textContent='';
   const my=++rkSeq;
-  await Promise.all(['normal','endless'].map(async kind=>{
+  await Promise.all((rkKind==='rune'?['rune']:['normal','endless']).map(async kind=>{
     const list=document.getElementById('rk-'+kind);
     if(rkTab==='local'){list.innerHTML=rankRows(kind,localRank(kind));return;}
     list.innerHTML='<li class="rk-msg">読み込み中…</li>';let h;
-    try{h=rankRows(kind,await fetchRank(kind));}catch(e){h='<li class="rk-msg">読み込めませんでした</li>';}
+    try{const d=await fetchRank(kind);h=rankRows(kind,d);if(kind==='rune'&&my===rkSeq&&RK_DEBUG)document.getElementById('rk-n').textContent=d.length+'人';}catch(e){h='<li class="rk-msg">読み込めませんでした</li>';}
     if(my===rkSeq)list.innerHTML=h;
   }));
 }
