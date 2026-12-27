@@ -64,7 +64,7 @@ const I18N_DICT=[
 ['勝利！','しょうり！','Victory!'],['もう1パック','もう 1パック','One more pack'],['ステージ {0#} クリア',null,'Stage {0} clear'],['ステージ {0#}',null,'Stage {0}'],['ステージ {0#} へ',null,'Go to stage {0}'],['{0#}ステージ',null,'{0} stages'],
 ['タップしてひらく','タップして ひらく','Tap to open'],['つぎへ',null,'Next'],
 ['負け…','まけ…','You lost...'],['あと',null,'Tries left'],['回','かい',''],['やりなおす',null,'Try again'],['拠点へ','きちへ','To camp'],['もう一度','もういちど','Play again'],
-['新記録！','しんきろく！','New record!'],['ゲームオーバー',null,'Game Over'],['クリア！',null,'Clear!'],['持ち帰るカード','もちかえる カード','Cards to keep'],['もらう',null,'Take'],
+['新記録！','しんきろく！','New record!'],['ゲームオーバー',null,'Game Over'],['クリア！',null,'Clear!'],['自分のデッキ','じぶんの デッキ','My deck'],['このカードを選ぶ','この カードを えらぶ','Choose this card'],['選ぶのをやめる','えらぶのを やめる','Unselect'],['選べるのは{0}枚まで','えらべるのは {0}まいまで','Up to {0} cards'],['まだカードがありません','まだ カードが ありません','No cards yet'],['持ち帰るカード','もちかえる カード','Cards to keep'],['もらう',null,'Take'],
 ['たおした数','たおした かず','KOs'],['最大ダメージ','さいだいダメージ','Best damage'],['ターン',null,'Turns'],
 ['<b>ENDLESS</b> が開いた！','<b>ENDLESS</b> が ひらいた！','<b>ENDLESS</b> unlocked!'],['はじめてのクリア +{0#}',null,'First clear +{0}'],
 ['感想やご要望（書かなくてもOK）\n名前や学校のことは書かないでね','かんそうや おねがい（かかなくても OK）\nなまえや がっこうの ことは かかないでね','Comments or requests (optional)\nPlease do not write your name or school'],['送る','おくる','Send'],
