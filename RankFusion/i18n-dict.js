@@ -28,8 +28,8 @@ const I18N_DICT=[
 // ---- RUN・デッキの確認
 ['剣士の道','けんしの みち','Sword Path'],['戦士の道','せんしの みち','Warrior Path'],['騎士の道','きしの みち','Knight Path'],['ステージ',null,'stages'],['エンドレス',null,'Endless'],['？？？',null,'???'],['？',null,'?'],
 ['さいこう',null,'Best'],['このデッキで いいですか？',null,'Use this deck?'],['引きなおす','ひきなおす','Redraw'],['はじめる',null,'Start'],
-// ---- ルーンショップ
-['ルーンショップ','ルーンの みせ','Rune Shop'],
+// ---- コレクション（ルーンで買う・使うものを選ぶ画面）
+
 ['主人公の絵','しゅじんこうの え','Hero Pictures'],
 ['バトルマット',null,'Battle Mats'],
 ['絵のガチャ','えの ガチャ','Picture Draw'],
@@ -51,7 +51,7 @@ const I18N_DICT=[
 ['カード・絵・ルーンも 消えます','カード・え・ルーンも きえます','Cards, pictures and runes will be deleted too'],
 ['ルーン',null,'Runes'],['ルーンをためる',null,'Earn runes'],['絵を選んで買う','えを えらんで かう','Buy a picture you like'],
 ['<em>1勝ごと</em>にもらえる。<em>エンドレス</em>はたくさん。<em>はじめてのクリア</em>と<em>実績</em>でも、もらえる。','<em>1かい かつごと</em>に もらえる。<em>エンドレス</em>は たくさん。<em>はじめての クリア</em>と <em>じっせき</em>でも、もらえる。','You get some for <em>every win</em>. <em>Endless</em> gives more. <em>First clears</em> and <em>awards</em> give them too.'],
-['タイトルの<em>ショップ</em>で、主人公の絵を<em>1枚</em>ひける。<em>同じ絵は出ない</em>。','タイトルの <em>みせ</em>で、しゅじんこうの えを <em>1まい</em> ひける。<em>おなじ えは でない</em>。','Draw <em>1</em> hero picture at the <em>Shop</em> on the title screen. <em>You never get the same one twice</em>.'],
+['タイトルの<em>コレクション</em>で、主人公の絵を<em>1枚</em>ひける。<em>同じ絵は出ない</em>。','タイトルの <em>コレクション</em>で、しゅじんこうの えを <em>1まい</em> ひける。<em>おなじ えは でない</em>。','Draw <em>1</em> hero picture in your <em>Collection</em> on the title screen. <em>You never get the same one twice</em>.'],
 ['<em>最初のデッキ</em>か、<em>持ち帰ったカード</em>の絵は、選んで買える。','<em>さいしょの デッキ</em>か、<em>もちかえった カード</em>の えは、えらんで かえる。','You can pick and buy pictures from your <em>first deck</em> or <em>cards you brought home</em>.'],
 // ---- 拠点・ショップ
 ['拠点','きち','Camp'],['デッキ',null,'Deck'],['ショップ','みせ','Shop'],['売る','うる','Sell'],['デッキからはずす','デッキから はずす','Remove from deck'],['デッキに入れる','デッキに いれる','Add to deck'],['同じカードは3枚まで','おなじ カードは 3まいまで','Max 3 of a card'],['たたかう',null,'Fight!'],['決定','けってい','OK'],
