@@ -1823,6 +1823,7 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 #skpick .skw{gap:34px}#skpick .skc .card{--w:250px}#skpick .sko{width:540px;gap:12px}
 #skpick .opt{min-height:72px;padding:12px 18px;gap:16px;border-radius:10px;background:linear-gradient(#26242a,#18171b);box-shadow:inset 0 0 0 1px rgba(214,172,88,.28);opacity:.72}
 #skpick .opt small{font-size:17px;color:#e7e1d4}#skpick .opt .skl{width:124px;font-size:18px;border-radius:6px}
+#skpick .opt.fix{cursor:default}#skpick .opt.fix::after{content:"";flex:none;width:24px;height:28px;margin-left:auto;background:#e6c46a;-webkit-mask:var(--lk) center/contain no-repeat;mask:var(--lk) center/contain no-repeat;--lk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 28'%3E%3Cpath d='M6 12V8a6 6 0 0 1 12 0v4' fill='none' stroke='%23000' stroke-width='3.500'/%3E%3Cpath fill-rule='evenodd' d='M4 12h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V14a2 2 0 0 1 2-2zm8 4a2.500 2.500 0 0 0-1.200 4.700V24h2.400v-3.300A2.500 2.500 0 0 0 12 16z'/%3E%3C/svg%3E")}
 #skpick .opt.on{opacity:1;background:linear-gradient(#3a3223,#221d16);box-shadow:inset 0 0 0 2px #e6c46a,0 0 18px rgba(230,196,106,.22)}
 #skpick .skok{min-width:240px;height:58px;padding:0}#skpick .skok:disabled{opacity:1;filter:grayscale(.8) brightness(.55)}
 #skpick.mgp{display:grid;grid-template:auto 1fr auto/auto auto;justify-content:center;align-items:center;justify-items:center;padding:44px 40px 34px;gap:14px 0}#skpick.mgp.hidden{display:none}
@@ -2184,7 +2185,7 @@ const has=(c,id)=>isUnit(c)&&c.sk.includes(id);
 function resetBuffs(c){noSt(c);c.buf={atk:0,def:0};c.fury=0;c.svUsed=false;}
 
 // ===== 特別ユニット：各RANKに1枚ずつのレアカード。強さはそのRANKの1.25倍（HP＋攻撃×2＋防御×3）。
-// 固有スキル(c.sp)は、ほかのカードに移らない（そのカードが主のときだけ選べる）
+// 固有スキル(c.sp)は、ほかのカードに移らない（そのカードが主のときだけ残る）
 const SPECIAL={
   bard:  {nm:'吟遊詩人',r:1, type:'tuf',hp:16,atk:7, def:3, sn:'旋律',  tx:'ベンチエリアにいると、自分のターンのはじめに味方のバトルユニットの攻撃と防御が{n}ずつ上がる'},
   curse: {nm:'呪い師',  r:2, type:'bal',hp:24,atk:12,def:4, sn:'呪い',  tx:'攻撃すると、相手のバトルユニットに毒・石化・麻痺を{n}ずつつける'},
@@ -2199,11 +2200,11 @@ const SPECIAL={
 };
 const SP_P=.05; // パックのユニットが特別ユニットになる確率
 const hasU=(c,id)=>isUnit(c)&&uqOf(c)===id;
-// 固有スキルも2枠のうちの1つ。合体で選ばなかったら spOff（捨て札・手札にもどると元どおり）
-const uqOf=c=>c.sp&&!c.spOff?c.sp:null;
+// 固有スキルは2枠のうちの1つで、外せない（1枚に1つだけ。別のカードを主にしたときだけ なくなる。2026-12-28 ユーザー指定）
+const uqOf=c=>c.sp||null;
 const allSk=c=>[...(uqOf(c)?[c.sp]:[]),...c.sk];
-function setSk(c,ids){c.sk=ids.filter(i=>SK[i]);if(c.sp)c.spOff=!ids.includes(c.sp);}
-function resetSk(c){c.sk=[...c.perm];c.spOff=false;}
+function setSk(c,ids){c.sk=ids.filter(i=>SK[i]).slice(0,c.sp?1:2);}
+function resetSk(c){c.sk=[...c.perm];}
 const skNm=id=>SK[id]?SK[id].nm:SPECIAL[id].sn;
 // RANKの倍率：足す量が 0.5, 0.6, 0.7… と少しずつふえる（1, 1.5, 2.1, 2.8, 3.6, 4.5, 5.5, 6.6, 7.8, 9.1）。ずっと同じ量だと、高RANKほど上がる割合が小さくなるため（2026-12-23）
 const rankMul=r=>1+(r-1)/2+(r-1)*(r-2)/20;
@@ -2577,7 +2578,7 @@ function fixCards(cs){
 }
 const cardDef=c=>(c.kind==='weapon'?[...WEAPONS,...RWEAPONS]:c.kind==='item'?ITEMS:[]).find(x=>x.nm===c.nm);
 function refresh(c){
-  if(isUnit(c)){if(c.wp)c.wp=cardDef(c.wp)?refresh(c.wp):null;return restat(c);}
+  if(isUnit(c)){if(c.sp)setSk(c,c.sk);if(c.wp)c.wp=cardDef(c.wp)?refresh(c.wp):null;return restat(c);}   // 固有スキルを外したままのセーブは、通常スキルを1つにする
   const d=cardDef(c);if(d)for(const k of['fx','eff','ic','tx','amt','cost','only','minR'])c[k]=k==='fx'?d.fx||{}:d[k];
   return c;
 }
@@ -3081,7 +3082,7 @@ const endOff=()=>hero().off;
 function endSaveOff(){if(!RUN||!RUN.endless)return;hero().off=RUN.col.map((c,i)=>c.inDeck?-1:i).filter(i=>i>=0);saveHeroes();}
 // edit=true：主人公の画面から、デッキだけ組む
 function openEndless(edit){
-  const mine=myCards().map(m=>{const c=structuredClone(m);c.id=++UID;if(isUnit(c)){c.sk=[...(c.perm||[])];c.spOff=false;resetBuffs(c);}return c;});
+  const mine=myCards().map(m=>{const c=structuredClone(m);c.id=++UID;if(isUnit(c)){c.sk=[...(c.perm||[])];resetBuffs(c);}return c;});
   const col=mine,off=new Set(endOff());
   col.forEach((c,i)=>c.inDeck=!off.has(i));
   if(col.filter(c=>c.inDeck).length<DECK_MIN)col.forEach(c=>c.inDeck=true);
@@ -3179,7 +3180,7 @@ function openClearPick(done){
     });
   };
   // エンドレス用の自分のデッキ（見るだけ）。はずしているカードは、うしろに暗く
-  const off=new Set(endOff()),mine=myCards().map((m,i)=>{const c=structuredClone(m);c.id=-1-i;if(isUnit(c)){c.sk=[...(c.perm||[])];c.spOff=false;resetBuffs(c);}c.out=off.has(i);return c;})
+  const off=new Set(endOff()),mine=myCards().map((m,i)=>{const c=structuredClone(m);c.id=-1-i;if(isUnit(c)){c.sk=[...(c.perm||[])];resetBuffs(c);}c.out=off.has(i);return c;})
     .sort((a,b)=>a.out-b.out||KORD[a.kind]-KORD[b.kind]||(isUnit(a)?b.rank-a.rank:(b.minR||0)-(a.minR||0)||a.nm.localeCompare(b.nm)));
   const dk=box.querySelector('.cpd'),tabs=box.querySelector('.cptb');
   dk.innerHTML=mine.map(c=>`<div class="pc${c.out?' out':''}" data-cid="${c.id}">${cardHTML(c)}${gradeTag(c)}</div>`).join('')||'<p class="cpe">まだカードがありません</p>';
@@ -4926,13 +4927,14 @@ function openMergePick(p,ks,done){
     box.classList.add('mgp');box.style.setProperty('--n',U.length);box.querySelector('.dt').textContent=`合体（RANK${U[0].rank}→${to}）`;
     box.querySelector('.mpk').innerHTML=`<span>主にするカード</span>`+U.map((x,i)=>`<button class="mc${i===mi?' on':''}" data-mi="${i}"${alive(x)?'':' disabled'}>${cardHTML(x)}</button>`).join('');
     box.querySelector('.skc').innerHTML=cardHTML(t);
-    box.querySelector('.sko').innerHTML=pool.map((id,j)=>`<button class="opt${on.includes(j)?' on':''}" data-id="${j}">${skOpt(id)}<small>${skTx(id,t)}</small></button>`).join('');
+    box.querySelector('.sko').innerHTML=pool.map((id,j)=>`<button class="opt${on.includes(j)?' on':''}${SPECIAL[id]?' fix':''}" data-id="${j}">${skOpt(id)}<small>${skTx(id,t)}</small></button>`).join('');
     box.querySelector('.skok').disabled=on.length!==need;
   };
   box.querySelector('.mpk').onclick=e=>{const b=e.target.closest('.mc');if(!b||b.disabled)return;e.stopPropagation();mi=+b.dataset.mi;initOn();draw_();};
   box.querySelector('.sko').onclick=e=>{
     const b=e.target.closest('.opt');if(!b||pool.length<=2)return;e.stopPropagation();const id=+b.dataset.id;
-    if(on.includes(id))on=on.filter(x=>x!==id);else{on.push(id);if(on.length>2)on.shift();}
+    if(SPECIAL[pool[id]]){SFX.play('back');return;}   // 固有スキルは外せない
+    if(on.includes(id))on=on.filter(x=>x!==id);else{on.push(id);if(on.length>2)on.splice(on.findIndex(x=>!SPECIAL[pool[x]]),1);}
     draw_();
   };
   box.querySelector('.skok').onclick=e=>{e.stopPropagation();if(on.length!==need)return;box.classList.add('hidden');box.querySelector('.mpk').innerHTML='';box.querySelector('.dt').textContent='のこすスキル';
@@ -4943,12 +4945,13 @@ function openSkillPick(c,pool,done,pp=G.p[0]){
   const box=document.getElementById('skpick');box.classList.remove('mgp');box.querySelector('.mpk').innerHTML='';box.querySelector('.dt').textContent='のこすスキル';let on=[];{const used=new Set();for(const id of allSk(c)){const i=pool.findIndex((x,j)=>x===id&&!used.has(j));if(i>=0&&on.length<2){on.push(i);used.add(i);}}}
   const draw_=()=>{
     const keep=allSk(c);setSk(c,on.map(i=>pool[i]));box.querySelector('.skc').innerHTML=cardHTML(c,{p:pp&&KEYS.some(k=>pp.z[k]===c)?pp:null});setSk(c,keep);
-    box.querySelector('.sko').innerHTML=pool.map((id,j)=>`<button class="opt${on.includes(j)?' on':''}" data-id="${j}">${skOpt(id)}<small>${skTx(id,c)}</small></button>`).join('');
+    box.querySelector('.sko').innerHTML=pool.map((id,j)=>`<button class="opt${on.includes(j)?' on':''}${SPECIAL[id]?' fix':''}" data-id="${j}">${skOpt(id)}<small>${skTx(id,c)}</small></button>`).join('');
     box.querySelector('.skok').disabled=on.length!==2;
   };
   box.querySelector('.sko').onclick=e=>{
     const b=e.target.closest('.opt');if(!b)return;e.stopPropagation();const id=+b.dataset.id;
-    if(on.includes(id))on=on.filter(x=>x!==id);else{on.push(id);if(on.length>2)on.shift();}
+    if(SPECIAL[pool[id]]){SFX.play('back');return;}   // 固有スキルは外せない
+    if(on.includes(id))on=on.filter(x=>x!==id);else{on.push(id);if(on.length>2)on.splice(on.findIndex(x=>!SPECIAL[pool[x]]),1);}
     draw_();
   };
   box.querySelector('.skok').onclick=e=>{e.stopPropagation();if(on.length!==2)return;setSk(c,on.map(i=>pool[i]));box.classList.add('hidden');log(`あなた：スキル ${allSk(c).map(skNm).join('・')}`);done();};
