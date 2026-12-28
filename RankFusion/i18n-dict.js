@@ -11,7 +11,7 @@ const I18N_DICT=[
 ['のデッキ',null,"'s deck"],['収集率','あつめた わりあい','Collected'],
 ['手に入れたカード {0}まいも 消えます','あつめた カード {0}まいも きえます','{0} collected card(s) will be deleted too'],['もう一度おすと 消えます','もういちど おすと きえます','Press again to delete'],
 ['通常モード','ふつうの モード','Normal mode'],['クリアした割合','クリアした わりあい','Cleared'],['勝ちぬいたステージ','かった ステージ','Stages won'],
-['クリア記録','クリアの きろく','Clears'],['総獲得ルーン','あつめた ルーン','Total runes'],['ワールド',null,'World'],['この端末','この きかい','This device'],['まだ記録がありません','まだ きろくが ありません','No records yet'],['読み込み中…','よみこみちゅう…','Loading...'],['読み込めませんでした','よみこめませんでした','Could not load'],
+['クリア達成率','クリアの かず','Clears'],['クリア',null,'Clears'],['ワールド',null,'World'],['この端末','この きかい','This device'],['まだ記録がありません','まだ きろくが ありません','No records yet'],['読み込み中…','よみこみちゅう…','Loading...'],['読み込めませんでした','よみこめませんでした','Could not load'],
 ['ランキングに送信中…','ランキングに おくっています…','Sending to the ranking...'],['ランキングに登録しました！','ランキングに のりました！','Added to the ranking!'],['ランキングに送れませんでした','ランキングに おくれませんでした','Could not send to the ranking'],
 // ---- 実績
 ['実績','じっせき','Awards'],['実績達成','じっせき たっせい','Award earned'],['称号にする','しょうごうに する','Use as title'],['称号をはずす','しょうごうを はずす','Remove title'],
