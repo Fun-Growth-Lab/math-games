@@ -116,12 +116,11 @@
             'color:#2a1a00;background:linear-gradient(180deg,#ffe27a,#ffb300);box-shadow:0 4px 0 #b37700;}',
             '.fgl-tut-btn:active{transform:translateY(2px);box-shadow:0 2px 0 #b37700;}',
             '.fgl-tut-skip{font-family:inherit;font-size:18px;font-weight:700;padding:6px 18px;border:2px solid #aaa;border-radius:999px;cursor:pointer;color:#ddd;background:transparent;}',
-            '.fgl-tut-warn{display:none;margin:0 0 10px;padding:8px 14px;border-radius:12px;background:#ff5a4a;color:#fff;font-size:22px;font-weight:800;line-height:1.4;}',
-            '.fgl-tut-warn.on{display:block;animation:fglTutShake .4s ease;}',
+            '.fgl-tut-warn{display:none;position:absolute;box-sizing:border-box;align-items:center;margin:0;padding:4px 14px;overflow:hidden;z-index:2;border-radius:12px;background:#ff5a4a;color:#fff;font-size:22px;font-weight:800;line-height:1.4;}',
+            '.fgl-tut-warn.on{display:flex;animation:fglTutShake .4s ease;}',
             '@keyframes fglTutShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}',
             '.fgl-tut-cap.side{padding:14px 16px 12px;}',
             '.fgl-tut-cap.side .fgl-tut-text{font-size:20px;line-height:1.5;}',
-            '.fgl-tut-cap.side .fgl-tut-warn{font-size:18px;}',
             '.fgl-tut-ring{position:absolute;box-sizing:border-box;border-radius:12px;pointer-events:none;border:4px solid #ffd24a;box-shadow:0 0 14px 4px rgba(255,210,74,0.9);animation:fglTutRing 1s ease-in-out infinite;}',
             '.fgl-tut-ring.to{border:4px dashed #ffffff;box-shadow:0 0 12px 3px rgba(255,255,255,0.8);animation:none;}',
             '@keyframes fglTutRing{0%,100%{opacity:1}50%{opacity:.45}}',
@@ -166,7 +165,7 @@
             '.fgl-tut-arrow.up{animation:fglTutArrowU .8s ease-in-out infinite;}',
             '@keyframes fglTutArrowD{0%,100%{transform:translateY(-10px)}50%{transform:translateY(4px)}}',
             '@keyframes fglTutArrowU{0%,100%{transform:translateY(10px) rotate(180deg)}50%{transform:translateY(-4px) rotate(180deg)}}',
-            '.fgl-tut-warn.gentle{background:#fff3c4;color:#5a3a00;border:3px solid #ffb84a;font-size:21px;}',
+            '.fgl-tut-warn.gentle{background:#fff3c4;color:#5a3a00;border:3px solid #ffb84a;}',
             '.fgl-tut-warn.gentle.on{animation:fglTutSoft .35s ease-out;}',
             '@keyframes fglTutSoft{0%{transform:scale(.9);opacity:0}100%{transform:scale(1);opacity:1}}'
         ].join('');
@@ -501,11 +500,39 @@
         if (o && o.hint && !/^(おしい|So close|Almost)/.test(msg)) msg = pick(UI.soft) + msg;
         capWarn.textContent = msg;
         capWarn.classList.toggle('gentle', !!(cfg.fancy || cfg.gentle));
-        capWarn.classList.remove('on'); void capWarn.offsetWidth; capWarn.classList.add('on');
+        placeWarn(msg, o);
         if (cfg.guide) setFace('panic');
         clearTimeout(warnTimer);
-        warnTimer = setTimeout(function () { capWarn.classList.remove('on'); if (cfg.guide && curStep) setFace(stepFace(curStep, idx)); }, 3200);
-        layout();
+        warnTimer = setTimeout(hideWarn, WARN_MS);
+    }
+    // 注意は 説明の文と入れかわりで、同じ場所に出す。吹き出しの大きさと位置は ぜったいに変えない
+    // (前は 注意の分だけ吹き出しが大きくなり、盤面や カードに かぶって 操作しづらかった)
+    const WARN_MS = 2200;
+    function placeWarn(msg, o) {
+        capWarn.classList.remove('on'); void capWarn.offsetWidth;
+        const row = capText.nextElementSibling, inner = cap.clientHeight;
+        const skipOn = capSkip.style.display !== 'none' || capBtn.style.display !== 'none';
+        const top = Math.max(6, capText.offsetTop - (cap.classList.contains('tiny') ? 0 : 4)), bottom = skipOn && row ? row.offsetTop - 4 : inner - 8;
+        capWarn.style.left = (capText.offsetLeft - 8) + 'px'; capWarn.style.width = (capText.offsetWidth + 16) + 'px';
+        capWarn.style.top = top + 'px'; capWarn.style.height = Math.max(24, bottom - top) + 'px';
+        capText.style.visibility = 'hidden';
+        capWarn.classList.add('on');
+        // 入りきらない時は 字を小さく。それでも だめなら 短い標準の文にする
+        const base = parseFloat(getComputedStyle(capText).fontSize) || 22, min = Math.min(base, 14);
+        const fit = function () {
+            for (let f = Math.min(base, 22); ; f -= 1) {
+                capWarn.style.fontSize = f + 'px';
+                if (capWarn.scrollHeight <= capWarn.clientHeight) return true;
+                if (f <= min) return false;
+            }
+        };
+        if (!fit() && o && o.hint) { capWarn.textContent = pick(cfg.warn || UI.warn); fit(); }
+    }
+    function hideWarn() {
+        clearTimeout(warnTimer); warnTimer = null;
+        if (!capWarn || !capWarn.classList.contains('on')) return;
+        capWarn.classList.remove('on'); capText.style.visibility = '';
+        if (cfg.guide && curStep) setFace(stepFace(curStep, idx));
     }
     function setFace(f) { capFace.style.backgroundImage = 'url("' + (f.indexOf('/') >= 0 ? f : faceUrl(cfg.guide, f)) + '")'; }
     // 表情: 書いてあればそれ。なければ 操作=smile / 操作がうまくいった直後の説明=surprise / そのほか=normal
@@ -571,15 +598,15 @@
             if (isUp && downAt) { block(e); releaseAt(e); warn(o); endPress(); return; }   // 光っている所で押して、暗い所で離した → 取り消し
             return;
         }
-        if (!o) { if (isDown) { downAt = pt; downTarget = e.target; } else if (isUp) endPress(); return; }
+        if (!o) { if (isDown) { downAt = pt; downTarget = e.target; hideWarn(); } else if (isUp) endPress(); return; }
         const okFrom = !o.from || inTarget(o.from, pt);
         const okTo = !o.to || inTarget(o.to, pt);
         if (isDown) {
-            if (okFrom || (o.tap && okTo)) { downAt = pt; downTarget = e.target; return; }
+            if (okFrom || (o.tap && okTo)) { downAt = pt; downTarget = e.target; hideWarn(); return; }
             downAt = null; block(e); warn(o);
         } else if (t === 'click') {
             if (okFrom || okTo) return;
-            block(e); warn(o);
+            block(e);   // 注意は 押した時・離した時に出している。ここで出すと、うまくいった直後の 次の場面で まちがって出る
         } else if (isUp) {
             if (!downAt) return;                                  // 押し始めが許されなかった操作の「離す」
             if (o.dir) {                                          // スワイプ: 向きが違えば「動かさずに離した」ことにして取り消す
@@ -600,7 +627,7 @@
         const o = curStep.only, k = e.key;
         if (!(k === ' ' || k === 'Enter' || k.length === 1 || ARROW_DIR[k])) return;   // 修飾キーやF5などは触らない
         const ok = o.keys ? o.keys.indexOf(k) >= 0 : (o.dir ? ARROW_DIR[k] === o.dir : false);
-        if (!ok) { block(e); warn(o); }
+        if (!ok) { block(e); warn(o); } else hideWarn();
     }
     function installGuard() {
         window.addEventListener('keydown', guardKey, { capture: true });
@@ -644,7 +671,7 @@
                 capFace.style.backgroundImage = 'url("' + img + '")';
                 capName.textContent = spk && spk.name ? pick(spk.name) : '';
             } else { cap.classList.remove('has-face'); capName.textContent = ''; }
-            capWarn.classList.remove('on'); downAt = null;
+            hideWarn(); downAt = null;
             capCount.textContent = s.noCount ? '' : (s.no || '');
             if (s.type === 'say') {
                 capBtn.style.display = ''; capBtn.textContent = pick(s.btn || UI.ok);
@@ -720,6 +747,7 @@
     };
     T.hide = function () { clearTimers(); curStep = null; rings.forEach(function (e) { e.style.display = 'none'; }); if (arrowEl) arrowEl.style.display = 'none'; if (layer) layer.style.display = 'none'; };
     T.complete = function (msg) {
+        hideWarn();
         clearTimers();
         buildLayer();
         layer.style.display = 'block';
