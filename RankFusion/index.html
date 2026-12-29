@@ -1861,6 +1861,12 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 #prep:not(.endl) .pcol{min-width:100%;justify-content:space-evenly}
 #prep .pgrp .pgh b,#prep .edf button{font-family:var(--dg);font-weight:400}
 #prep .edg:empty{background:radial-gradient(ellipse at 50% 46%,transparent 20%,#1c1b1f 74%),var(--back,url(images/ui/back.webp)) center 46%/190px auto no-repeat;opacity:.3}
+/* つづきの矢印：スクロールで隠れている側に出る（2026-12-29 要望） */
+.scq{position:absolute;z-index:30;display:none;place-items:center;border:0;padding:0;margin:0;cursor:pointer;background:linear-gradient(#34302c,#1b191d);box-shadow:inset 0 0 0 1.5px #e6c46a,0 4px 14px rgba(0,0,0,.75)}
+.scq.v{display:grid}.scq.x{width:44px;height:96px;border-radius:12px}.scq.y{width:96px;height:34px;border-radius:10px}
+.scq i{width:16px;height:16px;border:solid #f6dc92;border-width:5px 5px 0 0;animation:scq 1.3s ease-in-out infinite}
+.scq.r i{--a:45deg;--p:-7px,0}.scq.l i{--a:-135deg;--p:7px,0}.scq.d i{--a:135deg;--p:0,-7px}.scq.u i{--a:-45deg;--p:0,7px}
+@keyframes scq{0%,100%{transform:translate(var(--p)) rotate(var(--a))}50%{transform:rotate(var(--a))}}
 #container *{scrollbar-color:rgba(201,162,77,.5) transparent;scrollbar-width:thin}
 .hud .hl1{gap:6px}.hud .hmax{font-size:14px}
 #dpick .cgrid .card{--w:120px}#dpick .cgrid:not(:has(.card:nth-child(15))) .card{--w:152px}#dpick .cgrid:has(.card:nth-child(28)) .card{--w:96px}
@@ -5044,6 +5050,25 @@ function rsEnd(e){
   const f=now=>{if(n!==rsRun||Math.abs(v)<.03)return;const dt=Math.min(40,now-t);t=now;x+=v*dt;v*=Math.pow(.996,dt);r.e[r.k]=x;requestAnimationFrame(f);};requestAnimationFrame(f);
 }
 document.addEventListener('pointerup',rsEnd);document.addEventListener('pointercancel',rsEnd);
+// つづきの矢印：隠れているカードがある側に出す。おすと、その向きに送る
+const SCQ='#prep .pbody,#prep .edg,#clpick .cpg,#sub-shop .sg,#sub-name .hfs,#sub-ach .ag';
+function scrollCues(){
+  for(const e of document.querySelectorAll(SCQ)){
+    if(!e.clientWidth){if(e.scq)e.scq.forEach(b=>b.classList.remove('v'));continue;}
+    const w=e.clientWidth,h=e.clientHeight,s=getComputedStyle(e),ok=(o,over)=>/auto|scroll/.test(o)&&over>12;
+    const X=ok(s.overflowX,e.scrollWidth-w),Y=!X&&ok(s.overflowY,e.scrollHeight-h);
+    if(!e.scq){if(!X&&!Y)continue;
+      e.scq=['l','r','u','d'].map(d=>{const b=document.createElement('button');b.className='scq '+(d==='l'||d==='r'?'x ':'y ')+d;b.tabIndex=-1;b.setAttribute('aria-hidden','true');b.innerHTML='<i></i>';
+        b.onclick=ev=>{ev.stopPropagation();SFX.play('select');const n=(d==='r'||d==='d'?1:-1)*.8;e.scrollBy({left:d==='l'||d==='r'?n*e.clientWidth:0,top:d==='u'||d==='d'?n*e.clientHeight:0,behavior:'smooth'});};
+        return b;});}
+    if(e.scq[0].parentNode!==e.parentNode)e.parentNode.append(...e.scq);
+    const x=e.offsetLeft,y=e.offsetTop,on=[X&&e.scrollLeft>12,X&&e.scrollLeft<e.scrollWidth-w-12,Y&&e.scrollTop>12,Y&&e.scrollTop<e.scrollHeight-h-12];
+    const at=[[x+4,y+h/2-48],[x+w-48,y+h/2-48],[x+w/2-48,y+4],[x+w/2-48,y+h-38]];
+    e.scq.forEach((b,i)=>{b.classList.toggle('v',on[i]);if(on[i]){b.style.left=at[i][0]+'px';b.style.top=at[i][1]+'px';}});
+  }
+}
+document.addEventListener('scroll',scrollCues,true);document.addEventListener('click',()=>setTimeout(scrollCues));setInterval(scrollCues,250);
+document.querySelectorAll('#clpick .cpg').forEach(b=>b.addEventListener('wheel',e=>{if(Math.abs(e.deltaX)>Math.abs(e.deltaY))return;b.scrollLeft+=e.deltaY;e.preventDefault();},{passive:false}));   // マウスのホイールでも横に送れる
 // デッキ作り（エンドレス）：カードを反対側の棚へ引っぱって移す。指で縦になぞったときはスクロール
 let DD=null;
 const ddPane=(x,y,c)=>{const e=document.elementFromPoint(x,y),p=e&&e.closest('#prep .edp');return p&&p.classList.contains('dk')!==!!c.inDeck?p:null;};
