@@ -100,7 +100,7 @@ body{font-family:"Hiragino Maru Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;
 .ohand{display:flex;padding-left:4px;min-height:17px}
 .ohand i{width:10px;height:15px;border-radius:2px;background:#4338ca;border:1.5px solid var(--gold);margin-left:-4px}
 /* 長押しで拡大 */
-#zoom{position:absolute;inset:0;z-index:58;display:none;place-items:center;background:rgba(5,8,25,.55);pointer-events:none}
+#zoom{position:absolute;inset:0;z-index:58;display:none;place-items:center;background:rgba(5,8,25,.55);cursor:pointer}
 #zoom.show{display:grid}
 #zoom .zr{display:flex;gap:14px;align-items:center;animation:pop .2s}
 #zoom .card{--w:280px}
@@ -691,6 +691,7 @@ button:disabled{box-shadow:0 5px 0 rgba(0,0,0,.35)}
 #buyq .pack.pkA{--pw:190px;margin:0;animation:none;pointer-events:none}
 #buyq .abox,#cardq .abox{padding:16px 36px 18px;border-radius:16px;background:linear-gradient(#2a282d,#1a191d);box-shadow:inset 0 0 0 1.5px #c9a24d,0 14px 34px rgba(0,0,0,.6);text-align:center}
 #buyq .aq{display:flex;align-items:center;justify-content:center;gap:14px;font-weight:900;font-size:22px;color:#fff;margin-bottom:14px}
+#buyq.no .aq>:not(.bqp){display:none}#buyq.no .bqp{color:#ff8f86}#buyq .tb:disabled{filter:grayscale(1);opacity:.45;cursor:default}
 #buyq .bqp{display:flex;align-items:center;gap:6px;font-family:var(--num);font-size:26px;color:#fff}#buyq .bqp .gm{font-size:24px}
 #buyq .abtn,#cardq .abtn{display:flex;gap:16px;justify-content:center}#buyq .tb,#cardq .tb{height:50px;padding:0 34px;font-size:20px}
 /* 拠点のカードを押したとき：大きいカード＋はずす・売る */
@@ -2517,8 +2518,9 @@ function buyPack(i){
 let BUYQ=null;
 function askBuy(kind,i){
   const x=kind==='pack'?PACKS[i]:RUN.shop[i];if(!x||x.sold)return;
-  if((RUN.gems||0)<x.price){SFX.play('error');return;}
-  const q=document.getElementById('buyq');BUYQ={kind,i};SFX.play('select');
+  const q=document.getElementById('buyq'),no=(RUN.gems||0)<x.price;   // ジェムが足りなくても、中身は見られる
+  q.classList.toggle('no',no);document.getElementById('bqYes').disabled=no;document.getElementById('bqNo').textContent=no?'もどる':'やめる';
+  BUYQ={kind,i};SFX.play('select');
   q.querySelector('.bqz').innerHTML=kind==='pack'
     ?`<div><div class="pack pkA ${x.col}" style="--k:${(PACK_LOOK[x.col]||PACK_LOOK['']).k}">${packFace(x.nm.replace('パック',''),x.col,PACK_N)}</div></div>`
     :zoomHTML(x.c,null);
@@ -5107,20 +5109,24 @@ function zoomHTML(c,p){
       return cardHTML(hit.c,{p:hit.p,cost:hit.c.kind!=='unit'})+((hit.c.wp||sks.length||uqOf(hit.c)||stOn.length||stW)?`<div class="wbox">${stOn.map(stTip).join('')}${stW?tipHTML(hit.c):''}${hit.c.wp?tipHTML(hit.c.wp):''}${uqOf(hit.c)?skLine(hit.c.sp,hit.c):''}${sks.map(i=>skLine(i,isUnit(hit.c)?hit.c:null)).join('')}</div>`:'');
 }
 let lpTimer=null,lpShown=false,lpStart=null;
-function hideZoom(){clearTimeout(lpTimer);lpTimer=null;document.getElementById('zoom').classList.remove('show');}
+const lpStop=()=>{clearTimeout(lpTimer);lpTimer=null;};
+const zoomOn=()=>document.getElementById('zoom').classList.contains('show');
+function hideZoom(){lpStop();document.getElementById('zoom').classList.remove('show');}
+// 出た拡大は、指をはなしても残る。次にどこかを押すと閉じる（その押しは、操作にしない）
+window.addEventListener('pointerdown',e=>{if(!zoomOn())return;e.stopImmediatePropagation();hideZoom();lpShown=true;},true);
 document.addEventListener('pointerdown',e=>{
-  lpShown=false;
+  lpShown=false;lpStop();if(!e.isPrimary)return;
   if(!e.target.closest('.card')||e.target.closest('#prep'))return;   // 拠点は、押すと大きい画面が開く
   const hit=cardAt(e.target);if(!hit)return;
   lpStart=[e.clientX,e.clientY];
   lpTimer=setTimeout(()=>{
     const z=document.getElementById('zoom');
     z.querySelector('.zr').innerHTML=zoomHTML(hit.c,hit.p);
-    z.classList.add('show');lpShown=true;showTip(null,null);
+    z.classList.add('show');lpShown=true;lpTimer=null;showTip(null,null);if(DRAG&&!DRAG.g)DRAG=null;RS=null;
   },420);
 });
-document.addEventListener('pointermove',e=>{if(lpTimer&&lpStart&&Math.hypot(e.clientX-lpStart[0],e.clientY-lpStart[1])>10)hideZoom();});
-['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,hideZoom));
+document.addEventListener('pointermove',e=>{if(lpTimer&&lpStart&&Math.hypot(e.clientX-lpStart[0],e.clientY-lpStart[1])>10)lpStop();});
+['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,lpStop));
 // 長押しのあとのクリックは操作にしない
 document.addEventListener('click',e=>{if(lpShown){lpShown=false;e.stopPropagation();e.preventDefault();}},true);
 document.addEventListener('contextmenu',e=>{if(e.target.closest('.card'))e.preventDefault();});
