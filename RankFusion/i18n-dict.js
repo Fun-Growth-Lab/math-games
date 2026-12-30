@@ -57,7 +57,7 @@ const I18N_DICT=[
 ['拠点','きち','Camp'],['デッキ',null,'Deck'],['ショップ','みせ','Shop'],['売る','うる','Sell'],['デッキからはずす','デッキから はずす','Remove from deck'],['デッキに入れる','デッキに いれる','Add to deck'],['同じカードは3枚まで','おなじ カードは 3まいまで','Max 3 of a card'],['たたかう',null,'Fight!'],['決定','けってい','OK'],
 ['つぎ：ステージ {0#}',null,'Next: Stage {0}'],['つぎ：ステージ {0#}（中ボス）','つぎ：ステージ {0}（ちゅうボス）','Next: Stage {0} (Mid-boss)'],['つぎ：ステージ {0#}（ボス）',null,'Next: Stage {0} (Boss)'],
 ['/ {0#}まい',null,'/ {0}'],['入れている','いれている','In deck'],['入れていないカード','いれていない カード','Not in deck'],['すべて',null,'All'],['はずしている',null,'Left out'],['{0#}まい以上','{0}まい から','At least {0}'],['あと{0#}',null,'{0} more'],['はずす',null,'Out'],
-['ユニット',null,'Units'],['武器','ぶき','Weapons'],['アイテム',null,'Items'],['パック',null,'Packs'],['うりきれ',null,'Sold out'],
+['ユニット',null,'Units'],['武器','ぶき','Weapons'],['アイテム',null,'Items'],['パック',null,'Packs'],['うりきれ',null,'Sold out'],['手札に加える','てふだに いれる','Add to hand'],
 ['通常パック','ふつうパック','Basic Pack'],['ユニットパック',null,'Unit Pack'],['武器パック','ぶきパック','Weapon Pack'],['アイテムパック',null,'Item Pack'],['勝利パック','しょうりパック','Victory Pack'],
 ['通常','ふつう','Basic'],['のこすスキル','のこす スキル','Skills to keep'],
 // ---- 勝利・ゲームオーバー・クリア
@@ -78,7 +78,7 @@ const I18N_DICT=[
 ['ベンチ',null,'Bench'],['ベンチエリア',null,'Bench Area'],['バトルエリア',null,'Battle Area'],['バトル',null,'Battle'],['攻撃','こうげき','Attack'],['防御','ぼうぎょ','Defense'],['ターン終了','ターンおわり','End turn'],['キャンセル','やめる','Cancel'],
 ['使う','つかう','Use'],['召喚','しょうかん','Summon'],['入れ替え','いれかえ','Swap'],['片付ける','かたづける','Discard'],['すてる',null,'Discard'],['すてる {0}',null,'Discard {0}'],
 ['コスト',null,'Cost'],['合計','ごうけい','Total'],['HPを半分に','HPを はんぶんに','Halve HP'],['合体（RANK{0#}→{1#}）','がったい（RANK{0}→{1}）','Merge (RANK {0}→{1})'],
-['主にするカード','メインの カード','Main card'],['バトルエリアに出すカードをえらぶ','バトルエリアに だす カードを えらぶ','Choose a card for the Battle Area'],['RANK+1 にするカードをえらぶ','RANK+1 に する カードを えらぶ','Choose a card for RANK +1'],['RANK+3 にするカードをえらぶ','RANK+3 に する カードを えらぶ','Choose a card for RANK +3'],
+['主にするカード','メインの カード','Main card'],['使ったカード','つかった カード','Cards used'],['バトルエリアに出すカードをえらぶ','バトルエリアに だす カードを えらぶ','Choose a card for the Battle Area'],['RANK+1 にするカードをえらぶ','RANK+1 に する カードを えらぶ','Choose a card for RANK +1'],['RANK+3 にするカードをえらぶ','RANK+3 に する カードを えらぶ','Choose a card for RANK +3'],
 ['装備','そうび','Equip'],['復活','ふっかつ','Revived'],['入れかえ','いれかえ','Swap'],['防御無視','ぼうぎょ むし','Ignore DEF'],
 ['攻+{0}','こう+{0}','ATK +{0}'],['攻−{0}','こう−{0}','ATK −{0}'],['防+{0}','ぼう+{0}','DEF +{0}'],['HP+{0}',null,'HP +{0}'],['防−{0}','ぼう−{0}','DEF −{0}'],
 ['RANK{0#}以上','RANK{0} いじょう','RANK {0}+'],['{0}専用','{0} だけ','{0} only'],['：{0}',null,': {0}'],
