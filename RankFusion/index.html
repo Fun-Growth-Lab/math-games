@@ -2051,7 +2051,7 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 <script src="../fgl-nudge.js?v=20261104a"></script>
 <script src="../fgl-bgm.js?v=20261227a"></script>
 <script src="../tutorial-engine.js?v=20261228a"></script>
-<script src="i18n-dict.js?v=20261230b"></script>
+<script src="i18n-dict.js?v=20261230c"></script>
 <script src="i18n.js?v=20261220a"></script>
 <script>
 'use strict';
@@ -2326,7 +2326,9 @@ function st(p,c,k){
 const defVs=(o,D,A)=>Math.max(0,st(o,D,'def')-(has(A,'kantsu')?skv(A,'kantsu'):0));
 function log(t,cls){G.log.unshift({t,cls});if(G.log.length>150)G.log.pop();}
 function draw(p){
-  if(!p.deck.length&&p.discard.length){p.deck=shuffle(p.discard);p.discard=[];log(`${p.name}：捨て札を山にもどした`);}
+  // この番に使ったアイテムは、番が終わるまで山札にもどさない（小さいデッキで、同じアイテムを何度も使えてしまうため。2026-12-31）
+  const back=p.deck.length?[]:p.discard.filter(c=>c.usedT!==G.turn);
+  if(back.length){p.discard=p.discard.filter(c=>c.usedT===G.turn);p.deck=shuffle(back);log(`${p.name}：捨て札を山にもどした`);}
   if(p.deck.length){const c=p.deck.pop();p.hand.push(c);if(!p.cpu)DRAWN.add(c.id);}
   sortHand(p);
 }
@@ -2895,7 +2897,7 @@ function canUseItem(p,c){
 // アイテムを使う。search は take（山札から取るカード）を渡す
 function doItem(p,c,take=null,target=null){
   if(!canUseItem(p,c))return false;
-  p.coins-=c.cost;p.hand.splice(p.hand.indexOf(c),1);p.discard.push(c);
+  p.coins-=c.cost;p.hand.splice(p.hand.indexOf(c),1);p.discard.push(c);c.usedT=G.turn;
   if(c.eff==='coin2')p.coins+=2;
   else if(c.eff==='draw2'){draw(p);draw(p);}
   else if(c.eff==='heal'){
@@ -3460,7 +3462,7 @@ document.querySelector('#prep .pcol').onclick=e=>{
 };function endTurn(){
   if(G.over)return;
   const p=cur();
-  if(p.hand.length>HAND_MAX&&!p.cpu){G.sel=clearSel();G.sel.mode='discard';G.busy=false;render();return;}
+  if(p.hand.length>HAND_MAX&&!p.cpu){G.sel=clearSel();G.sel.mode='discard';G.sel.end=true;G.busy=false;render();return;}
   for(const k of KEYS)if(stoned(p.z[k]))p.z[k].stone--; // 封印はターンの終わりに1つへる
   G.cur=1-G.cur;startTurn();
 }
@@ -3670,7 +3672,7 @@ async function cpuItems(p){
       return false;
     });
     if(!c)break;
-    await cpuUse(p,c,c.eff==='search'?cpuSearchPick(p):null);await sleep(600);
+    await cpuUse(p,c,c.eff==='search'?cpuSearchPick(p):null);cpuTrim(p);await sleep(600);
   }
 }
 // たからさがし：この場ですぐ出せるいちばん強いユニット。なければ、近いうちに出せるもの
@@ -3747,9 +3749,16 @@ async function cpuBuild(p,o){
     }
   }
 }
+// CPUも同じ：上限をこえたら、RANKのいちばん低いユニットから捨てる
+function cpuTrim(p){
+  while(p.hand.length>HAND_MAX){
+    let li=-1;p.hand.forEach((c,i)=>{if(isUnit(c)&&(li<0||c.rank<p.hand[li].rank))li=i;});
+    if(li<0)li=0;toDiscard(p,p.hand.splice(li,1)[0]);
+  }
+}
 async function cpuTurn(){
   G.busy=true;const p=cur(),o=opp(p);
-  await sleep(1100);
+  await sleep(1100);cpuTrim(p);render();
   await cpuItems(p);
   if(p.aim)await cpuBuild(p,o);
   for(let guard=0;guard<10&&!p.aim;guard++){
@@ -3775,7 +3784,7 @@ async function cpuTurn(){
     let best=-1;p.hand.forEach((c,i)=>{if(isUnit(c)&&sumCost(c.rank)<=p.coins&&(best<0||c.rank>p.hand[best].rank))best=i;});
     if(best<0)return false;
     const k=fk.includes('b')?'b':fk[0];
-    doCoinSummon(p,best,k);render();await sleep(popSlot(1,k)+700);return true;
+    doCoinSummon(p,best,k);cpuTrim(p);render();await sleep(popSlot(1,k)+700);return true;
   };
   // 低RANKをコインで出して、強いユニットを合体召喚する
   for(let g=0;g<2&&!p.aim;g++){
@@ -3788,7 +3797,7 @@ async function cpuTurn(){
   if(!p.z.b)await summon();
   if(cpuArrange(p,o)){render();await sleep(600);}
   // 武器・アイテム：点数がいちばん上がるものから順に使う
-  for(let g=0;g<6;g++){const m=cpuPickPlay(p,o);if(!m)break;await cpuPlay(p,o,m);if(G.over)return;if(cpuArrange(p,o)){render();await sleep(400);}}
+  for(let g=0;g<6;g++){const m=cpuPickPlay(p,o);if(!m)break;await cpuPlay(p,o,m);cpuTrim(p);if(G.over)return;if(cpuArrange(p,o)){render();await sleep(400);}}
   // ボス：顔のユニットが手札にあれば、場の合計がぴったりになるユニットを先に出して合体する（カードもコインも増やさない）
   for(let guard=0;guard<3&&p.faceR&&!p.aim;guard++){
     if(!p.hand.some(c=>isUnit(c)&&!c.sp&&c.type===p.faceT&&c.base===p.faceR))break;
@@ -3802,15 +3811,12 @@ async function cpuTurn(){
   }
   if(p.aim)await cpuBuild(p,o);
   else for(let guard=0;guard<6;guard++)if(!await summon())break;
-  for(let g=0;g<4;g++){const m=cpuPickPlay(p,o);if(!m)break;await cpuPlay(p,o,m);if(G.over)return;}
+  for(let g=0;g<4;g++){const m=cpuPickPlay(p,o);if(!m)break;await cpuPlay(p,o,m);cpuTrim(p);if(G.over)return;}
   if(cpuArrange(p,o)){render();await sleep(600);}
   if(canAttackNow()){
     await attack(p);if(G.over)return;
   }
-  while(p.hand.length>HAND_MAX){
-    let li=-1;p.hand.forEach((c,i)=>{if(isUnit(c)&&(li<0||c.rank<p.hand[li].rank))li=i;});
-    if(li<0)li=0;toDiscard(p,p.hand.splice(li,1)[0]);
-  }
+  cpuTrim(p);
   await sleep(300);
   G.busy=false;endTurn();
 }
@@ -3974,7 +3980,7 @@ function actDiscard(){
   if(p.hand.length-s.pick.size!==HAND_MAX)return;
   [...s.pick].sort((a,b)=>b-a).forEach(i=>toDiscard(p,p.hand.splice(i,1)[0]));
   log(`あなた：手札を${s.pick.size}枚すてた`);
-  G.sel=clearSel();endTurn();
+  G.sel=clearSel();SFX.play('back');if(s.end)endTurn();else{render();saveGame(G);}
 }
 async function actAtk(){
   if(!myTurn()||!canAttackNow()||G.sel.mode)return;
@@ -4332,7 +4338,7 @@ function howRows(t){
     ['#c084fc',u('atk',3)+op('+')+u('bal',3)+op('=')+u('atk',4,'up'),'合体でRANKアップ','同じRANK 2枚で、RANK +1。<em>RANK1だけは3枚</em>。戦闘不能どうしはできない。'],
     ['#4ade80',hp(3,12)+op('▶')+hp(27,100)+`<span class="hsk">${skPill('kyusyu')}${skPill('teppeki')}</span>`,'HPは満タン、スキルは引きつぐ','合体召喚でも合体でも、HPは<em>満タン</em>になり、スキルを<em>2つまで</em>引きつげる。武器は、合体の<em>主</em>の分だけ残る。'],
   ],[
-    ['#94a3b8',g('ショートソード')+g('バックラー')+op('／')+g('やくそう')+g('ひのたま'),'武器とアイテム','<em>武器</em>はユニットにつけて強くする。<em>アイテム</em>は使うと効果が出る。'],
+    ['#94a3b8',g('ショートソード')+g('バックラー')+op('／')+g('やくそう')+g('ひのたま'),'武器とアイテム','<em>武器</em>はユニットにつけて強くする。<em>アイテム</em>は使うと効果が出る。手札は<em>8枚</em>まで。'],
     ['#a855f7',tl(3,'毒',STS.psn.col)+tl(3,'石化','#78716c')+tl(3,'麻痺','#b8860b'),'毒・石化・麻痺','<em>毒</em>は毎ターンその数だけダメージ。<em>石化</em>は防御、<em>麻痺</em>は攻撃が、その数だけ下がる。'],
     ['#e6c46a',`<div class="pack pkA" style="--k:#e6c46a">${P}</div>`+op('▶')+g('ロングソード')+op('▶')+u(...HOW_BOSS,'up'),'勝ってデッキを強くする','勝つと<em>カードパック</em>と<em>ジェム</em>。残ったコイン1枚で、ジェム +1（10まで）。ボスをたおせばクリア！ <em>3回</em>負けるとゲームオーバー。'],
   ],[
@@ -4655,7 +4661,9 @@ function renderDmg(){
   const pos=`${((a.left+b.right)/2-cr.left)/sc}|${(Math.max(a.bottom,b.bottom)-cr.top)/sc}`;
   if(pos!==DMG_POS){DMG_POS=pos;const[x,y]=pos.split('|');el.style.left=x+'px';el.style.top=(+y+4)+'px';}
 }
-function render(){renderMain();renderDmg();achBoard();}
+// 手札が上限をこえたら、いつでもその場で捨ててもらう（2026-12-30。前は番の終わりだけで、番の途中は何枚でも引けた）
+function handCheck(){if(myTurn()&&G.p[0].hand.length>HAND_MAX&&!G.sel.mode&&!G.pick&&!G.lure){G.sel=clearSel();G.sel.mode='discard';}}
+function render(){handCheck();renderMain();renderDmg();achBoard();}
 function renderMain(){
   const s=G.sel,me=G.p[0];
   for(let pi=0;pi<2;pi++){
