@@ -2076,7 +2076,7 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 <script src="../fgl-nudge.js?v=20261104a"></script>
 <script src="../fgl-bgm.js?v=20261227a"></script>
 <script src="../tutorial-engine.js?v=20261228a"></script>
-<script src="i18n-dict.js?v=20270101a"></script>
+<script src="i18n-dict.js?v=20270101b"></script>
 <script src="i18n.js?v=20261220a"></script>
 <script>
 'use strict';
@@ -2172,13 +2172,13 @@ const ITEMS=[
   // 相手のバトルのカードに直接ダメージ（防御は無視・あふれた分は主人公に行かない）
   {nm:'ひのたま',eff:'zap',amt:20,cost:1,ic:'fire',tx:'相手のバトルユニットに20ダメージ（防御は無視する）'},
   {nm:'いかずち',eff:'zap',amt:40,cost:3,ic:'bolt',tx:'相手のバトルユニットに40ダメージ（防御は無視する）'},
-  {nm:'おびきだし',eff:'lure',cost:3,ic:'swap',tx:'相手はベンチユニット1枚を選び、バトルユニットと入れかえる'},
-  {nm:'おいかえし',eff:'bounce',cost:2,ic:'back',tx:'相手のベンチユニットを1枚選び、相手の手札にもどす'},
+  {nm:'おびきだし',eff:'lure',cost:1,ic:'swap',tx:'相手のベンチユニットを1枚選び、相手のバトルユニットと入れかえる'},
+  {nm:'おいかえし',eff:'bounce',cost:0,ic:'back',tx:'相手のベンチユニットを1枚選び、相手の手札にもどす'},
   // RANKを1つ動かす。敵も味方も選べる（HPは減っていた分をそのまま引きつぐ。0にはならない）
   {nm:'昇格の冠',eff:'rank',amt:1,cost:2,ic:'rup',tx:'味方か相手のユニット1枚のRANKを1上げる'},
-  {nm:'降格の鎖',eff:'rank',amt:-1,cost:2,ic:'rdn',tx:'味方か相手のユニット1枚のRANKを1下げる'},
+  {nm:'降格の鎖',eff:'rank',amt:-1,cost:1,ic:'rdn',tx:'味方か相手のユニット1枚のRANKを1下げる'},
   // 満タンの敵を弱らせる・自分の「HPが半分以下の間」スキルを出す・半分より減ったHPを回復する、の3とおり。端数は切り捨て（切り上げると条件からはずれる）
-  {nm:'命の天秤',eff:'half',cost:3,ic:'scale',tx:'味方か相手のユニット1枚のHPを、最大HPの半分（切り捨て）にする'},
+  {nm:'命の天秤',eff:'half',cost:2,ic:'scale',tx:'味方か相手のユニット1枚のHPを、最大HPの半分（切り捨て）にする'},
   {nm:'きよめの水',eff:'cure',amt:10,cost:0,ic:'pure',tx:'味方のユニット1枚の毒・石化・麻痺を消し、HPを10回復する'},
   {nm:'はたきおとし',eff:'strip',cost:0,ic:'knock',tx:'相手のユニット1枚の装備を外す'},   // 外した装備は相手の捨て札へ
 ];
@@ -2625,7 +2625,7 @@ function splitSave(){
 }
 function saveGame(g){
   if(!RUN)return;
-  try{localStorage.setItem(svKey(),JSON.stringify({v:1,uid:UID,RUN,G:g?Object.assign({},g,{sel:null,lure:null}):null}));}catch(e){}
+  try{localStorage.setItem(svKey(),JSON.stringify({v:1,uid:UID,RUN,G:g?Object.assign({},g,{sel:null}):null}));}catch(e){}
 }
 // なくしたスキルは近い働きのものに置きかえる（セーブを読むとき）。JSON.parse の第2引数に渡す
 const OLD_SK={ougon:'syonin',ikenie:'keisyo',kizuna:'gekoku'};
@@ -3090,7 +3090,7 @@ function actGiveup(){
   b.classList.remove('hidden');
 }
 document.getElementById('guNo').onclick=()=>{SFX.play('back');document.getElementById('giveup').classList.add('hidden');};
-document.getElementById('guYes').onclick=()=>{document.getElementById('giveup').classList.add('hidden');if(RUN&&RUN.tut){FGLTutorial.exit();return;}if(!myTurn())return;SFX.play('click');G.sel=clearSel();G.lure=null;log('あきらめた');gameOver(G.p[1]);};
+document.getElementById('guYes').onclick=()=>{document.getElementById('giveup').classList.add('hidden');if(RUN&&RUN.tut){FGLTutorial.exit();return;}if(!myTurn())return;SFX.play('click');G.sel=clearSel();log('あきらめた');gameOver(G.p[1]);};
 function gameOver(winner){
   if(G.over)return;
   G.over=true;G.busy=false;
@@ -3632,9 +3632,7 @@ function cpuPickPlay(p,o){
     }else if(c.eff==='strip'){
       for(const t of stripTargets(p)){const u=o.z[t.split(':')[1]],keep={wp:u.wp,hp:u.hp,maxHp:u.maxHp};setWp(u,null);const g=boardScore(p,o)-base;Object.assign(u,keep);add({t:'pick',c,target:t},g,c.cost,3);}
     }else if(c.eff==='lure'){
-      // 相手は、自分にとっていちばん良いユニットを出してくると考える
-      const ks=lureTargets(o),k=ks.sort((a,b)=>battleScore(o,o.z[b],p)-battleScore(o,o.z[a],p))[0];
-      doSwap(o,'b',k);const g=boardScore(p,o)-base;doSwap(o,'b',k);add({t:'lure',c},g,c.cost,4);
+      for(const k of lureTargets(o)){doSwap(o,'b',k);const g=boardScore(p,o)-base;doSwap(o,'b',k);add({t:'lure',c,k},g,c.cost,3);}
     }else if(c.eff==='bounce'){
       for(const k of bounceTargets(p)){const u=o.z[k];o.z[k]=null;const g=boardScore(p,o)-base+(u.wp?fxValue(u.wp.fx)*.1:0)+(sumCost(u.base)>o.coins?u.base:0);o.z[k]=u;add({t:'it',c,target:k},g,c.cost,3);}
     }
@@ -3644,7 +3642,7 @@ function cpuPickPlay(p,o){
 async function cpuPlay(p,o,m){
   if(m.t==='wp'){await showUse(p.hand[m.hi]);doEquip(p,m.hi,m.k);render();popSlot(1,m.k,'装備');await sleep(700);return;}
   if(m.t==='zap'){await zapUse(p,m.c);await sleep(400);return;}
-  if(m.t==='lure'){await lureUse(p,m.c);await sleep(400);return;}
+  if(m.t==='lure'){await showUse(m.c);lureUse(p,m.c,m.k);await sleep(400);return;}
   if(m.t==='half'){const[sd,k]=m.target.split(':'),u=(sd==='me'?p:o).z[k],old=u.hp;await cpuUse(p,m.c,null,m.target);halfFx(sd==='me'?1:0,k,u.hp-old);await sleep(700);return;}
   await cpuUse(p,m.c,null,m.target);
   if(m.t==='pick'){const[sd,k]=m.target.split(':');pickFx(m.c,sd==='me'?1:0,k);}
@@ -3921,10 +3919,9 @@ function actUse(){
   if(c.eff==='heal'){s.mode='heal';render();return;}
   if(c.eff==='revive'){s.mode='revive';render();return;}
   if(c.eff==='book'){s.mode='book';render();return;}
-  if(c.eff==='bounce'){s.mode='bounce';render();return;}
+  if(c.eff==='bounce'||c.eff==='lure'){s.mode='bounce';render();return;}   // どちらも、相手のベンチから1枚えらぶ
   if(PICK_EFF.includes(c.eff)){s.mode='rank';render();return;}
   if(c.eff==='zap'){zapUse(p,c);return;}
-  if(c.eff==='lure'){lureUse(p,c);return;}
   const fx=itemFx(p,c);doItem(p,c);G.sel=clearSel();render();itemSe(c);fx();
 }
 function reviveFx(pi,k){popSlot(pi,k,'復活');FX.ring(slotEl(pi,k),'#fde68a',1.2,600);FX.sparks(slotEl(pi,k),16,'#fde68a',110);}
@@ -3955,27 +3952,15 @@ function rankAt(sd,k){
 function bounceAt(k){
   const p=G.p[0],c=p.hand[G.sel.hand];
   if(!bounceTargets(p).includes(k))return;
+  if(c.eff==='lure'){lureUse(p,c,k);return;}
   const fx=itemFx(p,c,k);doItem(p,c,null,k);G.sel=clearSel();render();itemSe(c);fx();
 }
-// おびきだし：相手がベンチから1枚えらび、バトルと入れかえる
-async function lureUse(p,c){
-  const pi=G.p.indexOf(p),o=opp(p),oi=1-pi;
-  G.sel=clearSel();if(!p.cpu)G.busy=true;
-  if(p.cpu)await showUse(c);
-  doItem(p,c);render();SFX.play('magic');
-  let k;
-  if(o.cpu){
-    k=lureTargets(o).sort((a,b)=>battleScore(o,o.z[b],p)-battleScore(o,o.z[a],p))[0];
-    await sleep(700);
-  }else{
-    k=await new Promise(res=>{G.lure=res;render();});
-    G.lure=null;
-  }
-  doSwap(o,'b',k);log(`${o.name}：${cname(o.z.b)}をバトルエリアに出した`);
-  render();popSlot(oi,'b','入れかえ');
-  if(!p.cpu){G.busy=false;render();}
+// おびきだし：相手のベンチから1枚えらび、相手のバトルと入れかえる（2026年までは相手がえらんでいた。18種類でいちばん弱かったので、使う側がえらぶ形に）
+function lureUse(p,c,k){
+  const o=opp(p),oi=G.p.indexOf(o);
+  doItem(p,c);doSwap(o,'b',k);log(`${o.name}：${cname(o.z.b)}をバトルエリアに出した`);
+  if(!p.cpu)G.sel=clearSel();render();SFX.play('magic');popSlot(oi,'b','入れかえ');
 }
-function lurePick(k){if(G.lure&&lureTargets(G.p[0]).includes(k))G.lure(k);}
 async function zapUse(p,c){
   const pi=G.p.indexOf(p),o=opp(p),D=o.z.b;
   G.sel=clearSel();if(!p.cpu)G.busy=true;
@@ -4599,7 +4584,6 @@ document.addEventListener('click',e=>{
   const os=e.target.closest('.slot[data-p="1"]');if(os&&myTurn()&&G.sel.mode==='bounce'){bounceAt(os.dataset.k);return;}
   if(os&&myTurn()&&G.sel.mode==='rank'){rankAt('op',os.dataset.k);return;}
   const sl=e.target.closest('.slot[data-p="0"]');if(sl&&G.pick){if(G.pick.keys.includes(sl.dataset.k))G.pick.res(sl.dataset.k);return;}
-  if(sl&&G.lure){lurePick(sl.dataset.k);return;}
   if(sl){onMySlot(sl.dataset.k);return;}
   const b=e.target.closest('[data-act]');if(b){({atk:actAtk,end:actEnd,use:actUse,fuse:actFuse,merge:actMerge,swap:actSwap,clear:actClear,cancel:actCancel,discard:actDiscard,giveup:actGiveup})[b.dataset.act]();}
 });
@@ -4715,7 +4699,7 @@ function renderDmg(){
   if(pos!==DMG_POS){DMG_POS=pos;const[x,y]=pos.split('|');el.style.left=x+'px';el.style.top=(+y+4)+'px';}
 }
 // 手札が上限をこえたら、いつでもその場で捨ててもらう（2026-12-30。前は番の終わりだけで、番の途中は何枚でも引けた）
-function handCheck(){if(myTurn()&&G.p[0].hand.length>HAND_MAX&&!G.sel.mode&&!G.pick&&!G.lure){G.sel=clearSel();G.sel.mode='discard';}}
+function handCheck(){if(myTurn()&&G.p[0].hand.length>HAND_MAX&&!G.sel.mode&&!G.pick){G.sel=clearSel();G.sel.mode='discard';}}
 function render(){handCheck();renderMain();renderDmg();achBoard();}
 function renderMain(){
   const s=G.sel,me=G.p[0];
@@ -4737,7 +4721,6 @@ function renderMain(){
   else if(myTurn()&&s.mode==='bounce'){for(const k of bounceTargets(me))slotEl(1,k).classList.add('dest');}
   else if(myTurn()&&s.mode==='rank'){for(const t of anyTargets(me,handC)){const[sd,k]=t.split(':');slotEl(sd==='me'?0:1,k).classList.add('dest');}}
   if(G.pick)for(const k of G.pick.keys)slotEl(0,k).classList.add('dest');
-  if(G.lure)for(const k of lureTargets(me))slotEl(0,k).classList.add('dest');
   else if(myTurn()){
     if(handC&&handC.kind==='weapon'){
       if(me.coins>=handC.cost)for(const k of KEYS)if(canWear(handC,me.z[k]))slotEl(0,k).classList.add('dest');
@@ -4786,8 +4769,6 @@ function renderMain(){
   const can='<button class="b-can" data-act="cancel">キャンセル</button>';
   if(G.pick){
     info=`<span class="eq">${G.pick.label}</span>`;
-  }else if(G.lure){
-    info=`<span class="eq">バトルエリアに出すカードをえらぶ</span>`;
   }else if(myTurn()&&s.mode==='discard'){
     const need=me.hand.length-HAND_MAX;
     info=`<span class="eq">すてる ${s.pick.size}/${need}</span>`;
@@ -5258,7 +5239,7 @@ function toGame(x,y){
 function gamePos(el){const r=el.getBoundingClientRect();return toGame(document.getElementById('container').classList.contains('rot')?r.right:r.left,r.top);}
 function dragSlotAt(x,y){const el=document.elementFromPoint(x,y);return el&&el.closest('.slot[data-p="0"]');}
 document.addEventListener('pointerdown',e=>{
-  dragEaten=false;const h=e.target.closest('#hand .hcard');if(!h||!G||!myTurn()||G.pick||G.lure||G.sel.mode)return;
+  dragEaten=false;const h=e.target.closest('#hand .hcard');if(!h||!G||!myTurn()||G.pick||G.sel.mode)return;
   const c=G.p[0].hand[+h.dataset.i];if(!c||c.kind==='item')return;
   DRAG={i:+h.dataset.i,el:h,x:e.clientX,y:e.clientY,g:null,over:null};
 });
