@@ -74,7 +74,7 @@ const I18N_DICT=[
 // ---- バトルの画面
 ['あなた',null,'You'],['あいて',null,'Foe'],['ボス',null,'Boss'],['中ボス','ちゅうボス','Mid-boss'],['先攻！','さきに やる！','First!'],['きろく',null,'Log'],
 ['あなたのターン',null,'Your turn'],['あいてのターン',null,"Foe's turn"],['ターン{0#}',null,'Turn {0}'],['あなたのばん',null,'Your turn'],['あいてのばん',null,"Foe's turn"],['おわり',null,'End'],
-['コイン',null,'Coins'],['山札','やまふだ','Deck'],['捨て札','すてふだ','Discard'],['手札','てふだ','Hand'],['山札から1枚','やまふだから 1まい','Pick 1 from your deck'],
+['コイン',null,'Coins'],['山札','やまふだ','Deck'],['捨て札','すてふだ','Discard'],['相手の捨て札','あいての すてふだ',"Foe's discard"],['手札','てふだ','Hand'],['山札から1枚','やまふだから 1まい','Pick 1 from your deck'],
 ['ベンチ',null,'Bench'],['ベンチエリア',null,'Bench Area'],['バトルエリア',null,'Battle Area'],['バトル',null,'Battle'],['攻撃','こうげき','Attack'],['防御','ぼうぎょ','Defense'],['ターン終了','ターンおわり','End turn'],['キャンセル','やめる','Cancel'],
 ['使う','つかう','Use'],['召喚','しょうかん','Summon'],['入れ替え','いれかえ','Swap'],['片付ける','かたづける','Discard'],['すてる',null,'Discard'],['すてる {0}',null,'Discard {0}'],
 ['コスト',null,'Cost'],['合計','ごうけい','Total'],['HPを半分に','HPを はんぶんに','Halve HP'],['合体（RANK{0#}→{1#}）','がったい（RANK{0}→{1}）','Merge (RANK {0}→{1})'],
