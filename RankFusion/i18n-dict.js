@@ -17,6 +17,9 @@ const I18N_DICT=[
 ['実績','じっせき','Awards'],['実績達成','じっせき たっせい','Award earned'],['称号にする','しょうごうに する','Use as title'],['称号をはずす','しょうごうを はずす','Remove title'],
 ['冒険','ぼうけん','Runs'],['コレクション',null,'Collection'],
 ['かけだしの挑戦者','かけだしの ちょうせんしゃ','New Challenger'],['剣の達人','けんの たつじん','Sword Master'],['戦いの達人','たたかいの たつじん','War Master'],['守りの達人','まもりの たつじん','Shield Master'],
+['異界への挑戦者','いかいへの ちょうせんしゃ','Extra Challenger'],['異界の勇士','いかいの ゆうし','Extra Warrior'],['異界の英雄','いかいの えいゆう','Extra Hero'],['異界の覇者','いかいの はしゃ','Extra Champion'],['無敗の伝説','むはいの でんせつ','Unbeaten Legend'],
+['EXTRAで はじめて勝つ','EXTRAで はじめて かつ','Win your first EXTRA battle'],['EXTRAの {0#}ステージをクリア','EXTRAの {0}ステージを クリア','Clear a {0}-stage EXTRA run'],['1敗もせずに EXTRAの9ステージをクリア','1かいも まけずに EXTRAの 9ステージを クリア','Clear a 9-stage EXTRA run without losing'],
+['1枚えらぶ','1まい えらぶ','Pick one'],['もらう',null,'Take it'],
 ['すべてを制した者','すべてを せいした もの','Conqueror of All'],['負けしらず','まけしらず','Undefeated'],['がけっぷちの勝者','がけっぷちの しょうしゃ','Last-Second Winner'],
 ['無限への挑戦者','むげんへの ちょうせんしゃ','Endless Challenger'],['十連の勝者','10れんの しょうしゃ','Ten-Win Victor'],['二十連の覇者','20れんの はしゃ','Twenty-Win Champion'],['三十連の英雄','30れんの えいゆう','Thirty-Win Hero'],['無限の王者','むげんの おうじゃ','Endless King'],
 ['伝説をつれる者','でんせつを つれる もの','Legend Keeper'],['カードの王','カードの おう','King of Cards'],['三位一体','さんみいったい','Three as One'],
@@ -26,7 +29,7 @@ const I18N_DICT=[
 ['ENDLESSで {0#}ステージ勝ちぬく','ENDLESSで {0}ステージ かちぬく','Win {0} stages in ENDLESS'],['SPユニットを 10種類 持ち帰る','SPユニットを 10しゅるい もちかえる','Bring home 10 different SP units'],['主人公の絵を 40枚 集める','しゅじんこうの えを 40まい あつめる','Collect 40 hero pictures'],
 ['RANK1を 3枚合体','RANK1を 3まい がったい','Merge three RANK 1 units'],['1回の攻撃で {0#}ダメージ','1かいの こうげきで {0}ダメージ','Deal {0} damage in one attack'],['RANK10を 場に出す','RANK10を ばに だす','Get a RANK 10 unit on the field'],['相手を {0#}体 たおす','あいてを {0}たい たおす','Defeat {0} foes'],
 // ---- RUN・デッキの確認
-['剣士の道','けんしの みち','Sword Path'],['戦士の道','せんしの みち','Warrior Path'],['騎士の道','きしの みち','Knight Path'],['ステージ',null,'stages'],['エンドレス',null,'Endless'],['？？？',null,'???'],['？',null,'?'],
+['剣士の道','けんしの みち','Sword Path'],['戦士の道','せんしの みち','Warrior Path'],['騎士の道','きしの みち','Knight Path'],['ステージ',null,'stages'],['エクストラ',null,'Extra'],['？？？',null,'???'],['？',null,'?'],
 ['さいこう',null,'Best'],['このデッキで いいですか？',null,'Use this deck?'],['引きなおす','ひきなおす','Redraw'],['はじめる',null,'Start'],
 // ---- コレクション（ルーンで買う・使うものを選ぶ画面）
 
@@ -50,7 +53,7 @@ const I18N_DICT=[
 ['王宮の広間','おうきゅうの ひろま','Palace Hall'],
 ['カード・絵・ルーンも 消えます','カード・え・ルーンも きえます','Cards, pictures and runes will be deleted too'],
 ['ルーン',null,'Runes'],['ルーンをためる',null,'Earn runes'],['絵を選んで買う','えを えらんで かう','Buy a picture you like'],
-['<em>1勝ごと</em>にもらえる。<em>エンドレス</em>はたくさん。<em>はじめてのクリア</em>と<em>実績</em>でも、もらえる。','<em>1かい かつごと</em>に もらえる。<em>エンドレス</em>は たくさん。<em>はじめての クリア</em>と <em>じっせき</em>でも、もらえる。','You get some for <em>every win</em>. <em>Endless</em> gives more. <em>First clears</em> and <em>awards</em> give them too.'],
+['<em>1勝ごと</em>にもらえる。<em>エクストラ</em>は2倍。<em>はじめてのクリア</em>と<em>実績</em>でも、もらえる。','<em>1かい かつごと</em>に もらえる。<em>エクストラ</em>は 2ばい。<em>はじめての クリア</em>と <em>じっせき</em>でも、もらえる。','You get some for <em>every win</em>. <em>Extra</em> gives double. <em>First clears</em> and <em>awards</em> give them too.'],
 ['タイトルの<em>コレクション</em>で、主人公の絵を<em>1枚</em>ひける。<em>同じ絵は出ない</em>。','タイトルの <em>コレクション</em>で、しゅじんこうの えを <em>1まい</em> ひける。<em>おなじ えは でない</em>。','Draw <em>1</em> hero picture in your <em>Collection</em> on the title screen. <em>You never get the same one twice</em>.'],
 ['<em>最初のデッキ</em>か、<em>持ち帰ったカード</em>の絵は、選んで買える。','<em>さいしょの デッキ</em>か、<em>もちかえった カード</em>の えは、えらんで かえる。','You can pick and buy pictures from your <em>first deck</em> or <em>cards you brought home</em>.'],
 // ---- 拠点・ショップ
@@ -66,7 +69,7 @@ const I18N_DICT=[
 ['負け…','まけ…','You lost...'],['あと',null,'Tries left'],['回','かい',''],['やりなおす',null,'Try again'],['拠点へ','きちへ','To camp'],['もう一度','もういちど','Play again'],
 ['新記録！','しんきろく！','New record!'],['ゲームオーバー',null,'Game Over'],['クリア！',null,'Clear!'],['自分のデッキ','じぶんの デッキ','My deck'],['このカードを選ぶ','この カードを えらぶ','Choose this card'],['選ぶのをやめる','えらぶのを やめる','Unselect'],['選べるのは{0}枚まで','えらべるのは {0}まいまで','Up to {0} cards'],['まだカードがありません','まだ カードが ありません','No cards yet'],['持ち帰るカード','もちかえる カード','Cards to keep'],['もらう',null,'Take'],
 ['たおした数','たおした かず','KOs'],['最大ダメージ','さいだいダメージ','Best damage'],['ターン',null,'Turns'],
-['<b>ENDLESS</b> が開いた！','<b>ENDLESS</b> が ひらいた！','<b>ENDLESS</b> unlocked!'],['はじめてのクリア +{0#}',null,'First clear +{0}'],
+['<b>EXTRA</b> が開いた！','<b>EXTRA</b> が ひらいた！','<b>EXTRA</b> is now open!'],['はじめてのクリア +{0#}',null,'First clear +{0}'],
 ['感想やご要望（書かなくてもOK）\n名前や学校のことは書かないでね','かんそうや おねがい（かかなくても OK）\nなまえや がっこうの ことは かかないでね','Comments or requests (optional)\nPlease do not write your name or school'],['送る','おくる','Send'],
 ['この対戦を あきらめますか？<small>負けになり、<b>ゲームオーバー</b></small>','この たたかいを あきらめますか？<small>まけになり、<b>ゲームオーバー</b></small>','Give up this battle?<small>You lose, and it is <b>Game Over</b></small>'],
 ['この対戦を あきらめますか？<small>負けになる（あと <b>{0#}</b> 回 やりなおせる）</small>','この たたかいを あきらめますか？<small>まけになる（あと <b>{0}</b> かい やりなおせる）</small>','Give up this battle?<small>You lose (<b>{0}</b> more tries after this)</small>'],
@@ -182,7 +185,7 @@ const I18N_DICT=[
 ['ベンチユニットと入れ替え','ベンチユニットと いれかえ','Swap with a Bench unit'],['バトルユニットとベンチユニットは、<em>いつでも</em>入れ替えられる。','バトルユニットと ベンチユニットは、<em>いつでも</em> いれかえられる。','Swap your Battle and Bench units <em>at any time</em> on your turn.'],
 ['武器とアイテム','ぶきと アイテム','Weapons and items'],['<em>武器</em>はユニットにつけて強くする。<em>アイテム</em>は使うと効果が出る。手札は<em>8枚</em>まで。','<em>ぶき</em>は ユニットに つけて つよくする。<em>アイテム</em>は つかうと いいことが おきる。てふだは <em>8まい</em>まで。','Equip <em>weapons</em> to make units stronger. Use <em>items</em> for special effects. You can hold up to <em>8</em> cards.'],
 ['毒・石化・麻痺','どく・いし・しびれ','Poison, Petrify, Numb'],['<em>毒</em>は毎ターンその数だけダメージ。<em>石化</em>は防御、<em>麻痺</em>は攻撃が、その数だけ下がる。','<em>どく</em>は まいターン その かずだけ ダメージ。<em>いし</em>は ぼうぎょ、<em>しびれ</em>は こうげきが、その かずだけ さがる。','<em>Poison</em> deals that much damage each turn. <em>Petrify</em> lowers Defense and <em>Numb</em> lowers Attack by that much.'],
-['カードを持ち帰る','カードを もちかえる','Bring cards home'],['クリアすると、使ったデッキから好きなカードを持ち帰れる。<em>3ステージで1枚、6で2枚、9で3枚</em>。','クリアすると、つかった デッキから すきな カードを もちかえれる。<em>3ステージで 1まい、6で 2まい、9で 3まい</em>。','Clear a run to keep cards from your deck. <em>1 card for 3 stages, 2 for 6, 3 for 9</em>.'],['集めたカードで挑戦','あつめた カードで ちょうせん','Use the cards you collect'],['持ち帰ったカードが<em>10枚</em>そろうと、エンドレスが開く。デッキに同じカードは<em>3枚</em>まで。','もちかえった カードが <em>10まい</em> そろうと、エンドレスが ひらく。デッキに おなじ カードは <em>3まい</em>まで。','Endless opens once you have <em>10 cards</em>. Up to <em>3 copies</em> of a card per deck.'],['勝ってデッキを強くする','かって デッキを つよくする','Win and build your deck'],['勝つと<em>カードパック</em>と<em>ジェム</em>。残ったコイン1枚で、ジェム +1（10まで）。ボスをたおせばクリア！ <em>3回</em>負けるとゲームオーバー。','かつと <em>カードパック</em>と <em>ジェム</em>。のこった コイン 1まいで、ジェム +1（10まで）。ボスを たおせば クリア！ <em>3かい</em> まけると ゲームオーバー。',"Win <em>card packs</em> and <em>gems</em>. Each leftover coin gives +1 gem (up to 10). Beat the boss to clear! Lose <em>3 times</em> and it's game over."],
+['カードを持ち帰る','カードを もちかえる','Bring cards home'],['クリアすると、使ったデッキから好きなカードを持ち帰れる。<em>3ステージで1枚、6で2枚、9で3枚</em>。','クリアすると、つかった デッキから すきな カードを もちかえれる。<em>3ステージで 1まい、6で 2まい、9で 3まい</em>。','Clear a run to keep cards from your deck. <em>1 card for 3 stages, 2 for 6, 3 for 9</em>.'],['集めたカードで挑戦','あつめた カードで ちょうせん','Use the cards you collect'],['3つの道を<em>すべてクリア</em>すると、エクストラが開く。敵は最初から強い。勝つたびに<em>3枚から1枚</em>もらえる。同じカードは<em>3枚</em>まで。','3つの みちを <em>ぜんぶ クリア</em>すると、エクストラが ひらく。てきは さいしょから つよい。かつたびに <em>3まいから 1まい</em> もらえる。おなじ カードは <em>3まい</em>まで。','<em>Clear every run</em> on all three paths to open Extra. Enemies are strong from the start. <em>Pick 1 of 3</em> cards after each win. Up to <em>3 copies</em> of a card.'],['勝ってデッキを強くする','かって デッキを つよくする','Win and build your deck'],['勝つと<em>カードパック</em>と<em>ジェム</em>。残ったコイン1枚で、ジェム +1（10まで）。ボスをたおせばクリア！ <em>3回</em>負けるとゲームオーバー。','かつと <em>カードパック</em>と <em>ジェム</em>。のこった コイン 1まいで、ジェム +1（10まで）。ボスを たおせば クリア！ <em>3かい</em> まけると ゲームオーバー。',"Win <em>card packs</em> and <em>gems</em>. Each leftover coin gives +1 gem (up to 10). Beat the boss to clear! Lose <em>3 times</em> and it's game over."],
 // ---- チュートリアル
 ['ヴィオラ',null,'Viola'],['光っているところを さわってみてくださいね','ひかっている ところを さわってみてくださいね','Please try touching the glowing spot.'],
 ['はじめまして。ヴィオラと申します。\n今日は「アビスラビリンス」から出張で、\nこのゲームのご案内にまいりました。','はじめまして。ヴィオラです。\nきょうは「アビスラビリンス」から きました。\nこの ゲームの あそびかたを おしえますね。','Nice to meet you. I am Viola.\nI came from "Abyss Labyrinth" today\nto show you how this game works.'],
