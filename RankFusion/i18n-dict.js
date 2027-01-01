@@ -102,7 +102,7 @@ const I18N_DICT=[
 ['コインぶくろ',null,'Coin Bag'],['コインを2枚手に入れる','コインを 2まい もらう','Gain 2 coins'],
 ['ひらめき',null,'Inspiration'],['山札からカードを2枚引く','やまふだから カードを 2まい ひく','Draw 2 cards'],
 ['いれかえの風','いれかえのかぜ','Wind of Change'],['手札をすべて捨て、山札からカードを5枚引く','てふだを ぜんぶ すてて、カードを 5まい ひく','Discard your hand, then draw 5 cards'],
-['むかい風','むかいかぜ','Headwind'],['相手は手札をすべて捨て、山札からカードを2枚引く','あいては てふだを ぜんぶ すてて、カードを 2まい ひく','The foe discards their hand, then draws 2 cards'],
+['むかい風','むかいかぜ','Headwind'],['相手は手札をすべて捨て、山札からカードを3枚引く','あいては てふだを ぜんぶ すてて、カードを 3まい ひく','The foe discards their hand, then draws 3 cards'],
 ['たからさがし',null,'Treasure Hunt'],['山札からカードを1枚選び、手札に加える','やまふだから カードを 1まい えらんで、てふだに いれる','Choose 1 card from your deck and add it to your hand'],
 ['やくそう',null,'Herb'],['自分か味方のユニット1枚のHPを30回復する','じぶんか なかまの ユニット 1まいの HPを 30 かいふく','Heal yourself or one of your units by 30 HP'],
 ['いやしの泉水','いやしのみず','Healing Spring'],['自分か味方のユニット1枚のHPを60回復する','じぶんか なかまの ユニット 1まいの HPを 60 かいふく','Heal yourself or one of your units by 60 HP'],

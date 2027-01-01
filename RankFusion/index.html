@@ -2076,7 +2076,7 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 <script src="../fgl-nudge.js?v=20261104a"></script>
 <script src="../fgl-bgm.js?v=20261227a"></script>
 <script src="../tutorial-engine.js?v=20261228a"></script>
-<script src="i18n-dict.js?v=20270101b"></script>
+<script src="i18n-dict.js?v=20270101c"></script>
 <script src="i18n.js?v=20261220a"></script>
 <script>
 'use strict';
@@ -2162,7 +2162,7 @@ const ITEMS=[
   {nm:'コインぶくろ',eff:'coin2',cost:0,ic:'bag',tx:'コインを2枚手に入れる'},
   {nm:'ひらめき',eff:'draw2',cost:1,ic:'book',tx:'山札からカードを2枚引く'},
   {nm:'いれかえの風',eff:'redraw',cost:2,ic:'wind',amt:5,tx:'手札をすべて捨て、山札からカードを5枚引く'},
-  {nm:'むかい風',eff:'foeredraw',cost:0,ic:'gust',amt:2,tx:'相手は手札をすべて捨て、山札からカードを2枚引く'},
+  {nm:'むかい風',eff:'foeredraw',cost:0,ic:'gust',amt:3,tx:'相手は手札をすべて捨て、山札からカードを3枚引く'},
   {nm:'たからさがし',eff:'search',cost:1,ic:'eye',tx:'山札からカードを1枚選び、手札に加える'},
   {nm:'やくそう',eff:'heal',amt:30,cost:0,ic:'leaf',tx:'自分か味方のユニット1枚のHPを30回復する'},
   {nm:'いやしの泉水',eff:'heal',amt:60,cost:1,ic:'drop',tx:'自分か味方のユニット1枚のHPを60回復する'},
@@ -2414,14 +2414,14 @@ const DIFFS=[3,6,9];
 let PICK={run:'ken',len:9};
 function newRun(run=PICK.run,len=PICK.len){PICK={run,len};RUN={stage:1,run,len,col:makeDeck(false,true).map(c=>(c.inDeck=true,c)),books:[]};}
 function cloneCard(c){const x=structuredClone(c);x.id=++UID;delete x.inDeck;delete x.isNew;if(isUnit(x))resetSk(x);return x;}
-// ===== RANK開放：そのステージであいてが使ういちばん高いRANK。パックとショップは「次に戦うステージ」の数まで出る =====
-const CAP={3:[4,5,6],6:[4,5,6,6,7,8],9:[4,5,6,6,7,8,8,9,10]};   // 2026-12-22 ユーザー指定で序盤をゆるやかに
-const capAt=st=>{const c=CAP[RUN&&RUN.len]||CAP[9];return c[Math.max(0,Math.min(c.length-1,st-1))];};
-const RANK_P=.82;   // RANKが1高いほど、出やすさが0.82倍
-function packRank(cap){
-  const w=Array.from({length:cap},(_,i)=>RANK_P**i);
-  let r=Math.random()*w.reduce((a,b)=>a+b);for(let i=0;i<cap;i++){r-=w[i];if(r<0)return i+1;}return 1;
-}
+// ===== パックとショップに出るRANKの確率（%）。行＝次に戦うステージ、左から RANK1,2,… 2026-12までは敵のいちばん高いRANKに合わせ、1つ上がるごとに0.82倍だった =====
+// 2027-01-01 ユーザー指定：RANK9はステージ6クリア後、RANK10は7クリア後から。RANK1・2は終盤まで材料に使うので下げず、終盤に使わないRANK3〜6をへらして上にまわす。エンドレスは9の最後の行が続く
+const RANK_T={
+  9:[[33,27,22,18],[29,24,19,16,12],[26,21,17,15,12,9],[26,21,13,12,11,9,8],[25,20,11,11,12,11,10],[24,19,8,9,10,11,10,9],[23,19,6,7,8,10,10,9,8],[22,18,5,6,7,8,9,9,8,8],[22,18,4,5,6,7,9,10,10,9]],
+  6:[[33,27,22,18],[29,24,19,16,12],[26,21,17,15,12,9],[26,21,13,12,11,9,8],[24,20,8,9,10,11,10,8],[23,19,6,7,9,11,13,12]],
+  3:[[33,27,22,18],[29,24,19,16,12],[26,21,14,13,13,13]]};
+const rankRow=st=>{const t=RANK_T[RUN&&RUN.len]||RANK_T[9];return t[Math.max(0,Math.min(t.length-1,st-1))];},capAt=st=>rankRow(st).length;
+function packRank(st){const w=rankRow(st);let r=Math.random()*100;for(let i=0;i<w.length;i++){r-=w[i];if(r<0)return i+1;}return 1;}
 // パックのカード（stage＝次に戦うステージ）。ユニットは30%でスキル2つ（レア）
 // 装備：RANK制限が「上限−4」〜「上限」のもの（制限なしはRANK1あつかい）
 const gearOf=cap=>[...WEAPONS,...RWEAPONS].filter(w=>{const r=w.minR||1;return r<=cap&&r>=cap-4;});
@@ -2429,9 +2429,9 @@ function packCard(stage){
   const r=Math.random(),cap=capAt(stage);
   if(r<.6){
     if(Math.random()<SP_P){   // 固有スキルのほかに、ふつうのスキルも1つ持つ確率は、ふつうのユニットがスキルを2つ持つ確率と同じ
-      const rk=packRank(cap),two=Math.random()<RARE_P,c=makeSpecial(Object.keys(SPECIAL).find(id=>SPECIAL[id].r===rk),two?[pick(SK_IDS)]:[]);c.rare=two;return c;}
+      const rk=packRank(stage),two=Math.random()<RARE_P,c=makeSpecial(Object.keys(SPECIAL).find(id=>SPECIAL[id].r===rk),two?[pick(SK_IDS)]:[]);c.rare=two;return c;}
     const sk=skRoll(Math.random()<RARE_P?2:1);
-    const c=makeUnit(pick(Object.keys(TYPES)),packRank(cap),sk);c.rare=sk.length>1;return c;
+    const c=makeUnit(pick(Object.keys(TYPES)),packRank(stage),sk);c.rare=sk.length>1;return c;
   }
   if(r<.8){
     const ws=gearOf(cap);
@@ -2465,25 +2465,26 @@ function bossAt(st){
   return null;
 }
 const foeHp=st=>bossAt(st)?bossAt(st).hp:foeBase(st);
-// ボスの山札：ピラミッド型の [R1,R2,…] の枚数。いちばん上だけボスカード2枚（2026-12-28 ユーザー指定。前は R5〜9 が0枚でボスカード4枚だった）
-// RANK5からを2枚ずつにすると、相手（CPU）は高いカードで手札がつまる（何も出せない番が2回以上の試合 14→29%）ので1枚ずつ
-const BOSS_PYR={6:[5,4,3,2,1,2],8:[6,5,3,2,1,1,1,2],10:[7,5,4,3,1,1,1,1,1,2]};
+// ボスの山札：ピラミッド型の [R1,R2,…] の枚数。いちばん上のボスカードは1枚（2027-01-01 ユーザー決定。敵が強すぎたため、低いRANKを増やして2枚から1枚に）
+// RANK5からを2枚ずつにすると、相手（CPU）は高いカードで手札がつまるので1枚ずつ
+const BOSS_PYR={6:[9,6,4,2,1,1],8:[11,7,4,2,1,1,1,1],10:[13,8,5,3,1,1,1,1,1,1]};
+const BOSS_SKP={3:.3,6:.4,9:.5};   // 最後のボスの、ボスカード以外のユニットがスキルを1つ持つ確率（どのRANKも同じ。前は全部が必ず持っていた）
 // ボスのデッキの中身（2026-12-26 ユーザー了承）：ボスカードは、かならずスキル2つ。アイテムは [コインぶくろ, ひらめき] の枚数。コインやルールの特典はつけない
-// 自動対戦の自分の勝率（各100戦）：中ボス ステージ3 28%・6 20%／最後のボス 3ステージ 11%・6ステージ 13%・9ステージ 17%
+// 自動対戦の自分の勝率（各400戦・2027-01-01）：中ボス ステージ3 49%・6 43%／最後のボス 3ステージ 42%・6ステージ 33%・9ステージ 15%
 const BOSS_SEEK={3:2,6:3,9:3};   // 最後のボスの「たからさがし」の枚数
 const BOSS_IT={mid:[2,1],3:[3,2],6:[3,2],9:[4,4]};
 const bossUnit=(type,r)=>makeUnit(type,r,skRoll(2));
 const bossItems=([a,b])=>['コインぶくろ','ひらめき'].flatMap((n,i)=>Array.from({length:[a,b][i]},()=>makeItem('item',ITEMS.find(x=>x.nm===n))));
 function bossDeck(stage,type,fr){
   const ts=Object.keys(TYPES);let t=Math.floor(Math.random()*3);
-  const d=BOSS_PYR[fr].flatMap((n,i)=>Array.from({length:n},()=>i+1===fr?bossUnit(type,fr):makeUnit(ts[t++%3],i+1)));
+  const d=BOSS_PYR[fr].flatMap((n,i)=>Array.from({length:n},()=>i+1===fr?bossUnit(type,fr):makeUnit(ts[t++%3],i+1,skRoll(Math.random()<BOSS_SKP[stage]?1:0))));
   d.push(makeItem('weapon',WEAPONS.find(w=>w.nm==='ロングソード')),makeItem('item',ITEMS.find(x=>x.nm==='命の天秤')));
   d.push(...bossItems(BOSS_IT[stage]||BOSS_IT[9]));
   for(let i=0;i<(BOSS_SEEK[stage]||0);i++)d.push(makeItem('item',ITEMS.find(x=>x.nm==='たからさがし')));
   return shuffle(d);
 }
 // ふつうの敵と中ボスの山札。2026-12-24 ピラミッド型：ステージごとの [R1,R2,…] の枚数（上がふえると下もふえる）。10ステージからは9と同じ
-const PYRAMID=[[4,3,2,1],[4,3,2,1,1],[5,3,2,1,1,1],[5,4,2,2,1,1],[5,4,3,2,1,1,1],[6,4,3,2,1,1,1,1],[6,5,3,2,2,1,1,1],[8,6,4,3,1,1,1,1,1],[7,5,4,3,2,1,1,1,1,1]];
+const PYRAMID=[[4,3,2,1],[4,3,2,1,1],[8,5,3,1,1,1],[5,4,2,2,1,1],[5,4,3,2,1,1,1],[10,6,4,2,1,1,1,1],[6,5,3,2,2,1,1,1],[8,6,4,3,1,1,1,1,1],[7,5,4,3,2,1,1,1,1,1]];
 // 表のまま、または1枚だけ別のRANKへ移した形から、くじで選ぶ（上の段が下の段より多くならない・どのRANKも1枚は残る形だけ）
 function pyramid(stage){
   const n=PYRAMID[Math.min(PYRAMID.length,stage)-1],v=[n];
@@ -2506,17 +2507,18 @@ function foeDeck(stage){
   if(RUN&&RUN.endless&&stage>END_FROM)return endDeck(stage);
   const s=Math.min(PYRAMID.length,stage),n=pyramid(s),cap=n.length,ts=Object.keys(TYPES),d=[],N=n.reduce((a,b)=>a+b),g=Math.round(N/5);
   // スキル：ステージ1はなし、1ステージごとに持つ確率が12.5%ずつ上がる。上の2つのRANKは3から必ず1つ、いちばん上は5から2つ
-  let t=Math.floor(Math.random()*3);
+  // 中ボス（3・6）は低いRANKを厚くし、スキルの確率は半分で、上のRANKも必ずではない（2027-01-01）
+  let t=Math.floor(Math.random()*3);const bs=!!bossAt(stage);
   n.forEach((m,i)=>{for(let q=0;q<m;q++){
-    let c=Math.random()<(s-1)/8?1:0;if(s>=3&&i>=cap-2)c=s>=5&&i===cap-1?2:1;
+    let c=Math.random()<(s-1)/(bs?16:8)?1:0;if(!bs&&s>=3&&i>=cap-2)c=s>=5&&i===cap-1?2:1;
     d.push(makeUnit(ts[t++%3],i+1,skRoll(c)));}});
   // 武器とアイテムは、それぞれユニット5枚につき1枚。武器はステージ1・2はRANK制限なしだけ、3からは半分を低めのRANKでも使えるものに
   for(let i=0;i<g;i++)d.push(makeItem('weapon',pick(s<=2?WEAPONS.filter(w=>!w.minR):gearOf(i%2?Math.max(4,cap-3):cap))));
-  // 中ボスと、エンドレスのボス：いちばん高いRANKを1枚ふやして、その道のタイプ・スキル2つにそろえる。アイテムはコインぶくろとひらめき
+  // 中ボスと、エンドレスのボス：いちばん高いRANKを、その道のタイプ・スキル2つにそろえる。アイテムはコインぶくろとひらめき
   const b=bossAt(stage);
   if(b){
     const R=RUN&&runOf(RUN.run),ty=R&&!RUN.endless?R.type:pick(ts);
-    return[...d.filter(c=>!(isUnit(c)&&c.rank===cap)),...Array.from({length:n[cap-1]+1},()=>bossUnit(ty,cap)),...bossItems(b.lv===2?BOSS_IT[9]:BOSS_IT.mid)];
+    return[...d.filter(c=>!(isUnit(c)&&c.rank===cap)),...Array.from({length:n[cap-1]},()=>bossUnit(ty,cap)),...bossItems(b.lv===2?BOSS_IT[9]:BOSS_IT.mid)];
   }
   // ステージ7からは、手札をふやすカードを5枚足す（何も出せない番が2回以上ある試合が、7で39%・8で49%あったため。2026-12-28）
   const pool=ITEMS.filter(x=>x.eff!=='redraw'),hs=s>=7?['ひらめき','ひらめき','ひらめき','ひらめき','たからさがし']:[];
