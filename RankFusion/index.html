@@ -1803,7 +1803,9 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 #actBtns button:active:not(:disabled){transform:translateY(4px)}
 #actBtns button:disabled{opacity:1;filter:grayscale(.75) brightness(.55)}
 #actBtns .b-end,#actBtns .b-can{font-size:19px}#actBtns .b-atk{font-size:27px}#actBtns .b-fuse{font-size:24px}#actBtns .b-fuse.mg{font-size:18px;padding:0 22px}.tidy .b-log{font-size:14px}
-#cardq #cqSell .gm{filter:none}
+#cardq #cqSell .gm{filter:none}#cardq #cqSell.rune .gm,#cardq #cqSell:not(.rune) .rn{display:none}
+#cardq #cqSell.arm{background:linear-gradient(180deg,#c8452f,#7e1d16)!important;color:#fff6e0!important}
+#prep .prn{display:flex;align-items:center;gap:8px}#prep .prn .rn{font-size:30px;margin:0}#prep .prn b{font:400 30px/1 var(--num);color:#fff}
 #actInfo .eq{height:50px;border:0;border-radius:9px;font-size:27px;background:linear-gradient(#232126,#121115);box-shadow:inset 0 0 0 1.5px #a8843d,inset 0 3px 8px rgba(0,0,0,.6);color:#fff}
 #actInfo .eq small{font:400 14px var(--dg);color:#e6c46a}#actInfo .eq.short{box-shadow:inset 0 0 0 1.5px #d9535c,inset 0 3px 8px rgba(0,0,0,.6)}
 .tidy #turnInfo{border-radius:9px;font:400 19px/1.25 var(--dg);color:#f1cf78}#turnInfo small{font:400 12px/1.4 var(--dg)}
@@ -2047,7 +2049,7 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 <div id="log"></div>
 <div id="tip"></div>
 <div id="zoom"><div class="zr"></div></div>
-<div id="cardq" class="hidden"><div class="bqz"></div><div class="abox"><div class="abtn"><button class="tb c-red" id="cqDeck"></button><button class="tb c-blue" id="cqSell"><span>売る</span><i class="gm"></i><b></b></button><button class="tb c-gray" id="cqNo">もどる</button></div></div></div>
+<div id="cardq" class="hidden"><div class="bqz"></div><div class="abox"><div class="abtn"><button class="tb c-red" id="cqDeck"></button><button class="tb c-blue" id="cqSell"><span>売る</span><i class="gm"></i><i class="rn"></i><b></b></button><button class="tb c-gray" id="cqNo">もどる</button></div></div></div>
 <div id="buyq" class="hidden"><div class="bqz"></div><div class="abox"><div class="aq"><span>買いますか？</span><span class="bqp"></span></div><div class="abtn"><button class="tb c-red" id="bqYes">買う</button><button class="tb c-gray" id="bqNo">やめる</button></div></div></div>
 <div id="usecard"><div class="uc"></div></div>
 <div id="banner"><span></span></div>
@@ -2089,7 +2091,7 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 <script src="../fgl-nudge.js?v=20261104a"></script>
 <script src="../fgl-bgm.js?v=20261227a"></script>
 <script src="../tutorial-engine.js?v=20261228a"></script>
-<script src="i18n-dict.js?v=20270102b"></script>
+<script src="i18n-dict.js?v=20270102c"></script>
 <script src="i18n.js?v=20261220a"></script>
 <script>
 'use strict';
@@ -2569,6 +2571,8 @@ function cardPrice(c){
   return 8+3*c.cost;
 }
 const sellPrice=c=>Math.max(2,Math.floor(cardPrice(c)/4));
+// 持ち帰ったカードを売る値段（ルーン）：冒険中の売値と同じ式。スキル2つ（SPは固有のほかに1つ）は×1.5（2027-01-02）
+const runePrice=c=>sellPrice(isUnit(c)?{...c,rare:!!c.rare||(c.perm||c.sk||[]).length>(c.sp?0:1)}:c);
 const PACKS=[
   {nm:'通常パック',sub:'いろいろ',price:40,col:'',kind:null},
   {nm:'ユニットパック',sub:'ユニットだけ',price:50,col:'pk-red',kind:'unit'},
@@ -2628,8 +2632,17 @@ function askCard(c){
   CARDQ=c;SFX.play('select');const q=document.getElementById('cardq'),d=document.getElementById('cqDeck'),b=document.getElementById('cqSell');
   q.querySelector('.bqz').innerHTML=zoomHTML(c,null);
   d.textContent=c.inDeck?'デッキからはずす':sameFull(c)?'同じカードは3枚まで':'デッキに入れる';d.disabled=!c.inDeck&&(deckN()>=DECK_MAX||sameFull(c));
-  b.classList.toggle('hidden',!!RUN.endless);b.disabled=!canSell(c);b.querySelector('b').textContent=sellPrice(c);
+  const ed=!!RUN.edit;b.classList.toggle('hidden',!!RUN.endless&&!ed);b.classList.toggle('rune',ed);sellArm(false);
+  b.disabled=!canSell(c);b.querySelector('b').textContent=ed?runePrice(c):sellPrice(c);
   q.classList.remove('hidden');
+}
+// 持ち帰ったカードは、売るともどせないので、2回押して決める
+function sellArm(on){const b=document.getElementById('cqSell');b.classList.toggle('arm',on);b.querySelector('span').textContent=on?'本当に売る？':'売る';}
+// 売ったカードの絵は h.had に残す（指名して買える絵・実績「SP10種類」が、売ってもへらないように）
+function sellHome(c){
+  const h=hero(),i=RUN.col.indexOf(c);if(i<0||!h.cards[i]||h.cards.length!==RUN.col.length)return;
+  if(isUnit(c)){const k=unitFace(c);if(!Array.isArray(h.had))h.had=[];if(!h.had.includes(k))h.had.push(k);}
+  h.cards.splice(i,1);RUN.col.splice(i,1);endSaveOff();addRune(runePrice(c));SFX.play('coins');renderPrep();
 }
 // カードを大きく見る（クリアの持ち帰り）。label があれば、赤いボタンで決める
 let VIEWQ=null;
@@ -2642,7 +2655,9 @@ const closeCard=()=>{const c=CARDQ;VIEWQ=null;document.getElementById('cqDeck').
 document.getElementById('cqNo').onclick=()=>{SFX.play('back');closeCard();};
 document.getElementById('cardq').onclick=e=>{if(e.target.id==='cardq'){SFX.play('back');closeCard();}};
 document.getElementById('cqDeck').onclick=()=>{if(VIEWQ){const f=VIEWQ;closeCard();f();return;}const c=closeCard();if(!c)return;c.inDeck=!c.inDeck;SFX.play('ok');endSaveOff();renderPrep();if(RUN.endless)flashMoved(c);};
-document.getElementById('cqSell').onclick=()=>{const c=closeCard();if(!c||RUN.endless||!canSell(c))return;RUN.gems=(RUN.gems||0)+sellPrice(c);RUN.col.splice(RUN.col.indexOf(c),1);SFX.play('coins');saveGame(null);renderPrep();};
+document.getElementById('cqSell').onclick=()=>{
+  if(RUN.edit){const b=document.getElementById('cqSell');if(!CARDQ||!canSell(CARDQ))return;if(!b.classList.contains('arm')){SFX.play('select');sellArm(true);return;}sellHome(closeCard());return;}
+  const c=closeCard();if(!c||RUN.endless||!canSell(c))return;RUN.gems=(RUN.gems||0)+sellPrice(c);RUN.col.splice(RUN.col.indexOf(c),1);SFX.play('coins');saveGame(null);renderPrep();};
 // ===== セーブ：準備画面と、自分のターンのはじめに自動で記録。負けたら消す =====
 // セーブは主人公ごと（2026-12-28）。前の版の端末に1つだけのセーブは、それをはじめた主人公のものにする
 const SAVE_KEY='rankBreakerSave',svKey=(n=curName())=>SAVE_KEY+'@'+n;
@@ -3206,7 +3221,8 @@ function exReward(){
 }
 // エクストラのデッキ作りは拠点と同じ画面。持っているカード＝持ち帰ったカードだけ（最初から用意した15枚は 2026-12-27 にやめた。ユーザー指定）。はずしたカードの番号だけ覚えておく
 const endOff=()=>hero().off;
-function endSaveOff(){if(!RUN||!RUN.endless)return;hero().off=RUN.col.filter(c=>!c.exg).map((c,i)=>c.inDeck?-1:i).filter(i=>i>=0);saveHeroes();}
+function endSaveOff(){if(!RUN||!RUN.endless)return;const own=RUN.col.filter(c=>!c.exg);if(own.length!==hero().cards.length)return;   // 途中のRUNのあいだにカードを売ったら、番号が合わないので書かない
+  hero().off=own.map((c,i)=>c.inDeck?-1:i).filter(i=>i>=0);saveHeroes();}
 // edit=true：主人公の画面から、デッキだけ組む
 function openEndless(edit,len=9,run='extra'){
   const mine=myCards().map(m=>{const c=structuredClone(m);c.id=++UID;if(isUnit(c)){c.sk=[...(c.perm||[])];resetBuffs(c);}return c;});
@@ -3265,7 +3281,7 @@ const FACE_BASE=[...new Set(makeDeck(true).filter(isUnit).map(unitFace))];
 // 主人公の絵の一覧（40枚）：RANKの低い順に、剣士・戦士・騎士・SP。持っていない絵は「？」で出す
 const FACE_ALL=[1,2,3,4,5,6,7,8,9,10].flatMap(n=>[...['atk','bal','tuf'].map(t=>faceKey(t,n)),...Object.keys(SPECIAL).filter(k=>SPECIAL[k].r===n).map(k=>'sp_'+k)]);
 const FACE_FREE=['atk_01','bal_01','tuf_01'];
-const cardFaces=h=>new Set([...FACE_BASE,...h.cards.filter(isUnit).map(unitFace)]);   // 最初のデッキか、持ち帰ったカードにある絵（ショップで指名して買える）
+const cardFaces=h=>new Set([...FACE_BASE,...(h.had||[]),...h.cards.filter(isUnit).map(unitFace)]);   // 最初のデッキか、持ち帰ったカードにある絵（ショップで指名して買える）
 const heroPics=h=>new Set(h.pics);
 const faceImg=k=>{const f=FACE[k]||[.5,.3];return `<img src="images/units/${k}.webp" alt="" style="object-position:${Math.round(f[0]*100)}% ${Math.round(f[1]*100)}%" onerror="faceMiss(this)">`;};
 // 小さい枠用：顔のまわりだけを大きく見せる（w×h の枠に、幅 w×z の絵）
@@ -3491,7 +3507,7 @@ function renderPrep(){
   else if(RUN.ex)box.querySelector('.pst').innerHTML=`<b class="pend">EXTRA</b><span>${exOf(RUN.run)?`<span>${runNm(RUN)}</span>　`:''}<span>${stT}</span></span>`;
   else box.querySelector('.pst').textContent=stT;
   setH(box.querySelector('.pmap'),RUN.edit?'':mapHTML(RUN.stage));
-  box.querySelector('.plf').innerHTML=RUN.edit?'':lifeHTML();
+  box.querySelector('.plf').innerHTML=RUN.edit?`<span class="prn"><i class="rn"></i><b>${runes()}</b></span>`:lifeHTML();
   const dc=box.querySelector('.pdc'),all=RUN.col.length;
   dc.innerHTML=`<div class="dh">デッキ</div><div class="dn"><b>${n}</b><small>/ ${all}まい</small></div>`
     +`<div class="dr"><span>入れている</span><b>${n}</b></div><div class="dr out"><span>はずしている</span><b>${all-n}</b></div>`
@@ -4173,7 +4189,7 @@ const ACH=[
   {id:'ex1',g:1,t:1,nm:'異界への挑戦者',tx:'EXTRAで はじめて勝つ',ic:'flag',cur:achFl('ex1')},
   ...DIFFS.map((n,i)=>({id:'ex'+n+'c',g:1,t:[2,2,3][i],nm:['異界の勇士','異界の英雄','異界の覇者'][i],tx:`EXTRAの ${n}ステージをクリア`,ic:'cup',n,go:1,cur:()=>exN()[n]?1:0})),
   {id:'exn',g:1,t:3,nm:'無敗の伝説',tx:'1敗もせずに EXTRAの9ステージをクリア',ic:'star',cur:achFl('exn')},
-  {id:'sp',g:2,t:3,nm:'伝説をつれる者',tx:'SPユニットを 10種類 持ち帰る',ic:'star',n:'SP',go:10,cur:()=>new Set(hero().cards.filter(c=>c.sp).map(c=>c.sp)).size},
+  {id:'sp',g:2,t:3,nm:'伝説をつれる者',tx:'SPユニットを 10種類 持ち帰る',ic:'star',n:'SP',go:10,cur:()=>new Set([...(hero().had||[]).filter(k=>k.startsWith('sp_')),...hero().cards.filter(c=>c.sp).map(unitFace)]).size},
   {id:'pic',g:2,t:3,nm:'カードの王',tx:'主人公の絵を 40枚 集める',ic:'card',n:40,go:40,cur:()=>{const f=heroPics(hero());return FACE_ALL.filter(k=>f.has(k)).length;}},
   {id:'m3',g:3,t:1,nm:'三位一体',tx:'RANK1を 3枚合体',ic:'tri',cur:achFl('m3')},
   ...[50,100,150].map((n,i)=>({id:'dmg'+n,g:3,t:i+1,nm:['強打の使い手','必殺の使い手','破壊の化身'][i],tx:`1回の攻撃で ${n}ダメージ`,ic:'hit',n,go:n,cur:()=>stOf().max||0})),
