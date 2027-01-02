@@ -23,6 +23,10 @@
  *     画面にすき間がないゲームは smallFace:true で ずっと小さい顔(96px)にできる(EnglishDash)。
  *     顔の大きさは いつも同じ(160px)。吹き出しの高さに合わせないこと(行数で伸び縮みしてしまう)。
  *   専用の作りのゲームは FGLTutorial.decorate(箱の要素, {guide, getLang, face, look}) で 箱に顔と名前だけ付けられる。
+ *   操作のあと(2027-01〜・使うゲームだけ): begin の settle:(step)=>Promise を渡すと、'do' の操作ができたら 吹き出しと暗幕をぜんぶ消し、
+ *     settle が終わる(=ゲームの動きが見終わる)まで待ってから次へ進む。その間の操作は受けつけない。
+ *     'do' に ok:'そうです！' と書くと、次の吹き出しの1行目に ほめ言葉として金色で出る(スキップした時は出ない)。
+ *   pos:'side' のとき sideTo:'right' で、右に場所があれば いつも右に出す。
  *   ステップの arrow:true(say でも矢印)/ arrow:対象(矢印だけ別の所を指す)
  */
 (function () {
@@ -103,6 +107,8 @@
         s.id = 'fgl-tut-css';
         s.textContent = [
             '.fgl-tut-layer{position:absolute;left:0;top:0;right:0;bottom:0;overflow:hidden;z-index:2147483000;pointer-events:none;font-family:inherit;}',
+            '.fgl-tut-layer.quiet{pointer-events:auto}.fgl-tut-layer.quiet>*:not(.fgl-tut-exit){display:none!important}',
+            '.fgl-tut-ok{display:block;color:#ffd24a;font-size:1.3em;font-weight:900;line-height:1.3;margin-bottom:2px;}',
             '.fgl-tut-b{position:absolute;pointer-events:auto;background:transparent;}',
             '.fgl-tut-dim{position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,0.55);pointer-events:none;}',
             '.fgl-tut-hole{position:absolute;border-radius:14px;pointer-events:none;box-shadow:0 0 0 6000px rgba(0,0,0,0.62), inset 0 0 0 4px #ffd24a, 0 0 22px 6px rgba(255,210,74,0.85);animation:fglTutPulse 1.3s ease-in-out infinite;}',
@@ -288,7 +294,7 @@
         capBtn = document.createElement('button'); capBtn.className = 'fgl-tut-btn'; capBtn.type = 'button';
         bindTap(capBtn, function () { if (capBtn._cb) capBtn._cb(); });
         capSkip = document.createElement('button'); capSkip.className = 'fgl-tut-skip'; capSkip.type = 'button';
-        bindTap(capSkip, function () { next(); });
+        bindTap(capSkip, function () { doneStep(curStep, false); });
         row.appendChild(capBtn); row.appendChild(capSkip); cap.appendChild(row);
         layer.appendChild(cap);
         if (cfg.guide) { cap.classList.add('guide'); setLook(cap, cfg.look); }
@@ -386,10 +392,10 @@
             let x0 = r.x, x1 = r.x + r.w;
             if (cfg.keepClear) rectsOf(cfg.keepClear, m).forEach(function (q) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x + q.w); });
             const freeL = x0, freeR = m.W - x1, MARGIN = 14;
-            const useLeft = freeL >= freeR, free = (useLeft ? freeL : freeR) - MARGIN * 2;
+            const useLeft = s.sideTo === 'right' && freeR >= 400 ? false : freeL >= freeR, free = (useLeft ? freeL : freeR) - MARGIN * 2;
             if (free >= 230) {
                 const w = Math.min(440, free);
-                cap.classList.add('side');
+                cap.classList.add('side'); cap.classList.toggle('to-right', !useLeft);
                 cap.style.transform = 'none'; cap.style.width = w + 'px';
                 if (useLeft) { cap.style.left = MARGIN + 'px'; } else { cap.style.left = 'auto'; cap.style.right = MARGIN + 'px'; }
                 const fh = cfg.guide ? capFace.offsetHeight : 0;   // 案内キャラの顔は 吹き出しの上に乗るので、その分も入れて中央にする
@@ -642,6 +648,15 @@
         clearTimeout(skipTimer); skipTimer = null;
     }
     function next() { clearTimers(); idx++; showStep(); }
+    // 'do' が終わった時。settle があれば、画面の動きを見せてから次へ
+    let praise = '';
+    function doneStep(s, ok) {
+        praise = ok && s && s.ok ? pick(s.ok) : '';
+        if (!cfg.settle || !s) { next(); return; }
+        clearTimers(); hideWarn(); curStep = null; layer.classList.add('quiet');
+        let p; try { p = cfg.settle(s); } catch (e) { console.error(e); }
+        Promise.resolve(p).then(function () { if (active) next(); });
+    }
 
     function showStep() {
         if (!active) return;
@@ -658,9 +673,10 @@
             if (!active) return;
             curStep = s;
             buildLayer();
-            layer.style.display = 'block';
+            layer.style.display = 'block'; layer.classList.remove('quiet');
             exitBtn.textContent = pick(UI.exit);
             capText.textContent = pick(s.text);
+            if (praise) { const k = document.createElement('span'); k.className = 'fgl-tut-ok'; k.textContent = praise; capText.prepend(k); praise = ''; }
             // 話し手(begin の speaker={name,img})。ステップに face(画像のURL)があればその表情にする。img が無ければ従来どおり
             const spk = cfg.speaker, img = s.face || (spk && spk.img);
             if (cfg.guide) {
@@ -683,7 +699,7 @@
                 skipTimer = setTimeout(function () { capSkip.style.display = ''; }, s.skipAfter != null ? s.skipAfter : 9000);
                 pollTimer = setInterval(function () {
                     let ok = false; try { ok = s.until && s.until(); } catch (e) { ok = false; }
-                    if (ok) { if (s.after) { try { s.after(); } catch (e) { console.error(e); } } next(); }
+                    if (ok) { if (s.after) { try { s.after(); } catch (e) { console.error(e); } } doneStep(s, true); }
                 }, 150);
             }
             layout();
@@ -704,7 +720,7 @@
     /* ---------- 公開API ---------- */
     // チュートリアル開始の準備(書き込みガード・root設定)
     T.begin = function (opts) {
-        cfg = { root: opts.root, getLang: opts.getLang || cfg.getLang, exitPos: opts.exitPos || 'right', keepClear: opts.keepClear || null, speaker: opts.speaker || null, fancy: !!opts.fancy, gentle: opts.gentle !== false, warn: opts.warn || null,
+        cfg = { root: opts.root, getLang: opts.getLang || cfg.getLang, exitPos: opts.exitPos || 'right', keepClear: opts.keepClear || null, speaker: opts.speaker || null, fancy: !!opts.fancy, gentle: opts.gentle !== false, warn: opts.warn || null, settle: opts.settle || null,
             guide: CAST[opts.guide] ? opts.guide : null, hello: opts.hello || null, bye: opts.bye || null, look: opts.look || null, smallFace: !!opts.smallFace };
         if (cfg.guide) preloadFaces(cfg.guide);
         rootEl = (typeof opts.root === 'string') ? document.querySelector(opts.root) : opts.root;
@@ -750,7 +766,7 @@
         hideWarn();
         clearTimers();
         buildLayer();
-        layer.style.display = 'block';
+        layer.style.display = 'block'; layer.classList.remove('quiet');
         curStep = { type: 'say', target: null, pos: 'middle', text: null };
         capText.textContent = pick((msg && msg.title) || UI.doneTitle) + '\n' + pick((msg && msg.body) || cfg.bye || UI.doneBody);
         if (cfg.guide) { setFace('smile'); capName.textContent = pick(CAST[cfg.guide].name); }

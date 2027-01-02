@@ -227,6 +227,12 @@ const I18N_DICT=[
 ['ここは「拠点」です。\n手に入れたカードで、デッキを強くできますよ。','ここは「きち」です。\nもらった カードで、デッキを つよく できますよ。','This is your camp.\nUse the cards you get to build a stronger deck.'],
 ['ショップでは、ジェムでカードが買えますよ。','「みせ」では、ジェムで カードが かえますよ。','You can buy cards with gems at the shop.'],
 ['負けても、2回まではやりなおせます。\n3回負けるとゲームオーバーです。\nお気をつけて。','まけても、2かいまでは やりなおせます。\n3かい まけると ゲームオーバーです。\nきを つけてくださいね。','You can lose twice and still try again.\nThe third loss is game over.\nPlease be careful.'],
+// 操作のあとのほめ言葉（2027-01-02）
+['そうです！',null,"That's it!"],['いいですね！',null,'Nice!'],['OKです！',null,'Good!'],['その調子です！','その ちょうしです！','Keep it up!'],['お見事です！','すごいです！','Well done!'],['ばっちりです！',null,'Perfect!'],
+['これがバトルの画面です。\n左があなたの場、右があいての場。','これが バトルの がめんです。\nひだりが あなた、みぎが あいて。','This is the battle screen.\nYour side is on the left, the foe is on the right.'],
+['下にならんでいるのが、あなたの手札です。','したに あるのが、あなたの てふだです。','The cards at the bottom are your hand.'],
+['ユニットのHPをこえた分は、\nあいて本人に入ります。','ユニットの HPを こえた ぶんは、\nあいて ほんにんに はいります。',"Damage beyond the unit's HP\nhits the foe."],
+['勝ちました！','かちました！','You won!'],
 // 2本立て（2026-12-30）
 ["基本は、これでおしまいです。", "きほんは、これで おしまいです。", "That's it for the basics."],
 ["でも、このゲームのいちばんの決め手は「合体」です。\nつづけて練習してみませんか？", "でも、この ゲームで いちばん だいじなのは「がったい」です。\nつづけて れんしゅうしてみませんか？", "But the real key to this game is combining cards.\nWould you like to practice that next?"],
