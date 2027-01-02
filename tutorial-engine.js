@@ -697,7 +697,10 @@
                 capBtn.style.display = 'none'; capBtn._cb = null;
                 capSkip.style.display = 'none'; capSkip.textContent = pick(UI.skip);
                 skipTimer = setTimeout(function () { capSkip.style.display = ''; }, s.skipAfter != null ? s.skipAfter : 9000);
+                let pointed = typeof s.arrow === 'function' ? s.arrow() : null;
                 pollTimer = setInterval(function () {
+                    // arrow が関数なら、指す物が変わった時に矢印を動かす(カードを押したら、つぎは置く場所を指す など)
+                    if (typeof s.arrow === 'function') { let a = null; try { a = s.arrow(); } catch (e) {} if (a !== pointed) { pointed = a; layout(); } }
                     let ok = false; try { ok = s.until && s.until(); } catch (e) { ok = false; }
                     if (ok) { if (s.after) { try { s.after(); } catch (e) { console.error(e); } } doneStep(s, true); }
                 }, 150);
