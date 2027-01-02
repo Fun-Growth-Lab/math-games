@@ -27,7 +27,7 @@
  *     settle が終わる(=ゲームの動きが見終わる)まで待ってから次へ進む。その間の操作は受けつけない。
  *     'do' に ok:'そうです！' と書くと、次の吹き出しの1行目に ほめ言葉として金色で出る(スキップした時は出ない)。
  *   pos:'side' のとき sideTo:'right' で、右に場所があれば いつも右に出す。
- *   easyOk:true (2027-01〜・使うゲームだけ): OKボタンを いつも画面の右下に固定し、Enterキーでも、画面のどこを押しても 次へ進む。
+ *   easyOk:true (2027-01〜・使うゲームだけ): 説明の間は、OKボタンのほかに、Enterキーでも、画面のどこを押しても 次へ進む。
  *   ステップの arrow:true(say でも矢印)/ arrow:対象(矢印だけ別の所を指す)
  */
 (function () {
@@ -110,7 +110,6 @@
             '.fgl-tut-layer{position:absolute;left:0;top:0;right:0;bottom:0;overflow:hidden;z-index:2147483000;pointer-events:none;font-family:inherit;}',
             '.fgl-tut-layer.quiet{pointer-events:auto}.fgl-tut-layer.quiet>*:not(.fgl-tut-exit){display:none!important}',
             '.fgl-tut-ok{display:block;color:#ffd24a;font-size:1.3em;font-weight:900;line-height:1.3;margin-bottom:2px;}',
-            '.fgl-tut-btn.fix{position:absolute;right:14px;bottom:20px;width:152px;height:64px;padding:0;font-size:26px;z-index:6;}',
             '.fgl-tut-b{position:absolute;pointer-events:auto;background:transparent;}',
             '.fgl-tut-dim{position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,0.55);pointer-events:none;}',
             '.fgl-tut-hole{position:absolute;border-radius:14px;pointer-events:none;box-shadow:0 0 0 6000px rgba(0,0,0,0.62), inset 0 0 0 4px #ffd24a, 0 0 22px 6px rgba(255,210,74,0.85);animation:fglTutPulse 1.3s ease-in-out infinite;}',
@@ -307,7 +306,7 @@
         [cap, exitBtn].concat(blockers).forEach(isolateTouch);
         if (cfg.exitPos === 'left') { exitBtn.style.right = 'auto'; exitBtn.style.left = '14px'; }
         // easyOk: 説明の間は、どこを押しても次へ(場面が出た直後の連打は数えない)
-        layer.addEventListener('click', function (e) { if (cfg.easyOk && !e.target.closest('button')) sayOk(); });
+        layer.addEventListener('click', function (e) { if (cfg.easyOk && curStep && !curStep.end && !e.target.closest('button')) sayOk(); });
         rootEl.appendChild(layer);
         // 画面の向き・大きさが変わったら位置を取り直す
         window.addEventListener('resize', onResize);
@@ -634,18 +633,13 @@
     const ARROW_DIR = { ArrowRight: 'right', ArrowLeft: 'left', ArrowUp: 'up', ArrowDown: 'down' };
     let shownAt = 0;
     function sayOk() {
-        if (!curStep || curStep.type !== 'say' || !capBtn.classList.contains('fix') || Date.now() - shownAt < 350) return;
+        if (!curStep || curStep.type !== 'say' || Date.now() - shownAt < 350) return;
         if (capBtn._cb) capBtn._cb();
-    }
-    // OKボタンの置き場所。easyOk の説明中だけ画面の右下、それ以外は吹き出しの中
-    function placeOk(fix) {
-        capBtn.classList.toggle('fix', fix);
-        if (fix) layer.appendChild(capBtn); else capSkip.parentNode.insertBefore(capBtn, capSkip);
     }
     function guardKey(e) {
         if (cfg.easyOk && active && e.key === 'Enter' && curStep && curStep.type === 'say' && document.activeElement !== exitBtn) {
             block(e); if (e.repeat) return;
-            if (capBtn.classList.contains('fix')) sayOk(); else if (capBtn._cb) capBtn._cb();
+            sayOk();
             return;
         }
         if (bypass || !active || !curStep || curStep.type !== 'do' || !curStep.only) return;
@@ -707,7 +701,6 @@
                 capName.textContent = spk && spk.name ? pick(spk.name) : '';
             } else { cap.classList.remove('has-face'); capName.textContent = ''; }
             hideWarn(); downAt = null; shownAt = Date.now();
-            if (cfg.easyOk) placeOk(s.type === 'say');
             capCount.textContent = s.noCount ? '' : (s.no || '');
             if (s.type === 'say') {
                 capBtn.style.display = ''; capBtn.textContent = pick(s.btn || UI.ok);
@@ -790,11 +783,11 @@
         clearTimers();
         buildLayer();
         layer.style.display = 'block'; layer.classList.remove('quiet');
-        curStep = { type: 'say', target: null, pos: 'middle', text: null };
+        curStep = { type: 'say', target: null, pos: 'middle', text: null, end: true };   // 最後の画面はボタンが2つのこともあるので、どこでも押して進むのはなし
         capText.textContent = pick((msg && msg.title) || UI.doneTitle) + '\n' + pick((msg && msg.body) || cfg.bye || UI.doneBody);
         if (cfg.guide) { setFace('smile'); capName.textContent = pick(CAST[cfg.guide].name); }
         capCount.textContent = '';
-        if (cfg.easyOk) placeOk(false);
+        shownAt = Date.now();
         capBtn.style.display = ''; capBtn.textContent = pick((msg && msg.btn) || UI.doneBtn);
         capBtn._cb = function () { T.exit(); };
         capSkip.style.display = 'none';
