@@ -3,7 +3,7 @@ const I18N_DICT=[
 // ---- タイトル・設定・主人公・ランキング
 ['ランクブレイカー',null,'Merge card battle'],
 ['つづきから',null,'Continue'],['ゲームスタート','スタート','Start'],['はじめから',null,'New game'],
-['チュートリアル','れんしゅう','Tutorial'],['遊び方','あそびかた','How to play'],['主人公','しゅじんこう','Hero'],['ランキング',null,'Ranking'],['設定','せってい','Settings'],['ホームへ',null,'Home'],
+['チュートリアル','れんしゅう','Tutorial'],['遊びながら覚える','あそびながら おぼえる','Learn by playing'],['遊び方','あそびかた','How to play'],['主人公','しゅじんこう','Hero'],['ランキング',null,'Ranking'],['設定','せってい','Settings'],['ホームへ',null,'Home'],
 ['◀ タイトルへ',null,'◀ Title'],['タイトルへ',null,'Title'],['◀ もどる',null,'◀ Back'],['もどる',null,'Back'],
 ['セーブを消して はじめから あそびますか？','セーブを けして、はじめから あそびますか？','Delete your save and start a new game?'],['やめる',null,'Cancel'],['買いますか？','かいますか？','Buy this?'],['買う','かう','Buy'],
 ['ランキング（仮）','ランキング（テスト）','Ranking (beta)'],['音','おと','Sound'],['言語','ことば','Language'],
