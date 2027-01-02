@@ -206,7 +206,7 @@ const I18N_DICT=[
 ['攻撃すると、あなたの番は終わりです。\nつぎは、あいての番ですよ。','こうげきすると、あなたの ばんは おわりです。\nつぎは、あいての ばんですよ。',"Attacking ends your turn.\nNow it is the foe's turn."],
 ['ああっ、やられてしまいました……。\nHPが 0 になると「戦闘不能」です。','ああっ、やられてしまいました……。\nHPが 0 に なると、たおれます。',"Oh no, it went down...\nA unit at 0 HP is KO'd."],
 ['でも、だいじょうぶ。\n戦闘不能のカードも、\n強いユニットを出す材料になるのです。','でも、だいじょうぶ。\nたおれた カードも、\nつよい ユニットを だす ざいりょうに なります。',"But don't worry.\nKO'd cards can still be used as\nmaterial to summon a stronger unit."],
-["まず、コインを3枚払って、\nRANK2 をベンチエリアに出しましょう。\nカードを押して、つぎに\nベンチエリアを押してください。", "まず、コインを 3まい はらって、\nRANK2 を だしましょう。\nカードを おして、つぎに\nベンチエリアを おしてください。", "First, pay 3 coins and summon\nthe RANK 2 to the Bench Area.\nTap the card,\nthen tap the Bench Area."],
+["まず、コインを3枚払って、\nRANK2 をベンチエリアに出しましょう。\nカードを押して、つぎに\nベンチエリアを押してください。\n4つのうち、どこに出してもいいですよ。", "まず、コインを 3まい はらって、\nRANK2 を だしましょう。\nカードを おして、つぎに\nベンチエリアを おしてください。\n4つの うち、どこでも いいですよ。", "First, pay 3 coins and summon\nthe RANK 2 to the Bench Area.\nTap the card,\nthen tap the Bench Area.\nAny of the 4 spots is fine."],
 ["つぎに、手札の RANK3 を押してください。", "つぎに、てふだの RANK3 を おしてください。", "Next, tap the RANK 3 card in your hand."],
 ["場の RANK1 と RANK2 を押します。\n1 + 2 = 3 で、ぴったりです！", "ばの RANK1 と RANK2 を おします。\n1 + 2 = 3 で、ぴったりです！", "Tap RANK 1 and RANK 2 on the field.\n1 + 2 = 3. A perfect match!"],
 ['「召喚」を押してください。','「しょうかん」を おしてください。','Press "Summon".'],

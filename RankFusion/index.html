@@ -1986,8 +1986,8 @@ body.dragging .slot[data-p="0"]:not(:has(.card))::before{content:"";position:abs
 <script src="../fgl-name.js?v=20261104a"></script>
 <script src="../fgl-nudge.js?v=20261104a"></script>
 <script src="../fgl-bgm.js?v=20261227a"></script>
-<script src="../tutorial-engine.js?v=20270102b"></script>
-<script src="i18n-dict.js?v=20270102l"></script>
+<script src="../tutorial-engine.js?v=20270102c"></script>
+<script src="i18n-dict.js?v=20270102m"></script>
 <script src="i18n.js?v=20261220a"></script>
 <script>
 'use strict';
@@ -5370,7 +5370,7 @@ function tutKit(){
   SFX.play('click');
   try{localStorage.setItem(TUT_KEY,'1');}catch(e){} // チュートリアル中は保存が止まるので、始める前に書く
   const T=FGLTutorial;
-  T.begin({root:'#container',fancy:true,getLang:()=>LANG,speaker:{name:tr('ヴィオラ'),img:viola('smile')},warn:tr('光っているところを さわってみてくださいね'),settle:s=>sleep(s.rest||300)});
+  T.begin({root:'#container',fancy:true,getLang:()=>LANG,speaker:{name:tr('ヴィオラ'),img:viola('smile')},warn:tr('光っているところを さわってみてくださいね'),settle:s=>sleep(s.rest||300),easyOk:true});
   tutKit.faces=['normal','smile','grin','surprise','cry','panic','shy'].map(f=>{const i=new Image();i.src=viola(f);return i;}); // 先に読みこんでおく
   RUN={tut:true,stage:1,run:'ken',len:3,col:makeDeck(false,true).map(c=>(c.inDeck=true,c)),books:[],gems:60};
   hidePanels();document.getElementById('sub').classList.add('hidden'); // 遊び方の画面からも始められる
@@ -5382,7 +5382,7 @@ function tutKit(){
   const say=(face,text,o)=>({type:'say',text:tr(text),face:viola(face),...o}),act=(face,text,until,o)=>({type:'do',text:tr(text),until,face:viola(face),skipAfter:25000,...o,ok:o&&o.ok?tr(o.ok):''});
   const run=fn=>({type:'run',fn}),idle=()=>T.wait(()=>!G.busy&&G.cur===0,15000);
   const face=()=>document.querySelector('.fgl-tut-face').style.backgroundImage=`url("${viola('smile')}")`;
-  const rest=ks=>()=>slot(ks.find(k=>G.sel.zone!==k&&!G.sel.mats.includes(k))||ks[0])(); // まだ押していないカードを指す矢印
+  const rest=f=>()=>{const ks=typeof f==='function'?f():f;return slot(ks.find(k=>G.sel.zone!==k&&!G.sel.mats.includes(k))||ks[0])();}; // まだ押していないカードを指す矢印
   return{T,U,slot,card,btn,say,act,run,idle,face,rest};
 }
 function startTutorial(){
@@ -5400,6 +5400,9 @@ function startTutorial(){
   };
   const prize=[U('tuf',4,['teppeki']),makeItem('weapon',WEAPONS.find(w=>w.nm==='ロングソード')),item('いやしの泉水')],el=id=>document.getElementById(id);
   const cost=c=>()=>card(c)().querySelector('.cost');
+  // RANK2 は、ベンチの4つのどこに出してもよい
+  const BN=['n0','n1','n2','n3'],bk=()=>BN.find(k=>me.z[k]===r2)||'n0',at2=()=>slotEl(0,bk()),two=()=>['b',bk()];
+  const mid=(()=>{const q=el('side0').getBoundingClientRect(),a=slotEl(0,'n0').getBoundingClientRect(),z=slotEl(0,'n3').getBoundingClientRect();return{el:el('side0'),rect:[((a.left+z.right)/2-q.left)/q.width,((a.top+z.bottom)/2-q.top)/q.height,.002,.002],of:[1,1]};})(); // 4つの真ん中（矢印の先）
   const put=(face,text,c,k,until,ok)=>act(face,text,until,{ok,rest:1400,arrow:()=>me.hand[G.sel.hand]===c?slot(k)():card(c)(),target:[card(c),slot(k)],pos:'side',only:{from:card(c),to:slot(k),tap:true}});
   // 攻撃 → 自分の番が終わるまで待つ。スキップされたときはかわりに攻撃する
   const hit=(face,text)=>[act(face,text,()=>G.busy||G.cur===1||G.over,{target:btn('atk'),pos:'side',ok:'お見事です！',only:{from:btn('atk')}}),
@@ -5412,7 +5415,7 @@ function startTutorial(){
     say('normal','こちらが、あなたのHPです。\nこれが 0 になると、負けてしまいます。',{target:'#hero0 .hl1'}),
     say('normal','これはユニットのカード。左上の数字がRANKです。\n緑がHP、赤が攻撃、灰色が防御です。',{target:card(r1),pos:'top'}),
     say('normal','右上のコインの数が「コスト」です。\nユニットを出すときは、\nこの枚数のコインを払います。',{target:cost(r1),pos:'top'}),
-    say('normal','RANKが高いほど、コストは大きくなります。\nRANK1 は 1枚、RANK2 は 3枚、\nRANK3 は 6枚です。',{target:[r1,r2,r3].map(cost),pos:'top'}),
+    say('normal','RANKが高いほど、コストは大きくなります。\nRANK1 は 1枚、RANK2 は 3枚、\nRANK3 は 6枚です。',{target:[r1,r2,r3].flatMap(c=>[()=>card(c)().querySelector('.rk'),cost(c)]),pos:'top'}),
     say('normal','今のコインは 3枚。\nRANK1 か RANK2 なら出せますが、\nRANK3 には、3枚たりません。',{target:'#hero0 .coin'}),
     put('smile','では、RANK1 を出してみましょう。\nまず、カードを押します。\nつぎに、バトルエリアを押します。\nドラッグで置いてもいいですよ。',r1,'b',()=>me.z.b===r1,'そうです！'),
     run(()=>{if(me.z.b!==r1){G.sel=clearSel();doCoinSummon(me,me.hand.indexOf(r1),'b');render();}}),
@@ -5427,12 +5430,12 @@ function startTutorial(){
     run(()=>T.hide()),run(foeTurn(U('bal',2))),run(idle),
     say('cry','ああっ、やられてしまいました……。\nHPが 0 になると「戦闘不能」です。',{target:slot('b'),pos:'bottom'}),
     say('grin','でも、だいじょうぶ。\n戦闘不能のカードも、\n強いユニットを出す材料になるのです。',{target:slot('b'),pos:'bottom'}),
-    put('smile','まず、コインを3枚払って、\nRANK2 をベンチエリアに出しましょう。\nカードを押して、つぎに\nベンチエリアを押してください。',r2,'n0',()=>me.z.n0===r2,'OKです！'),
-    run(()=>{if(me.z.n0!==r2){G.sel=clearSel();doCoinSummon(me,me.hand.indexOf(r2),'n0');render();}}),
+    act('smile','まず、コインを3枚払って、\nRANK2 をベンチエリアに出しましょう。\nカードを押して、つぎに\nベンチエリアを押してください。\n4つのうち、どこに出してもいいですよ。',()=>me.z[bk()]===r2,{ok:'OKです！',rest:1400,arrow:()=>me.hand[G.sel.hand]===r2?mid:card(r2)(),target:[card(r2),...BN.map(slot)],pos:'side',only:{from:card(r2),to:{any:BN.map(slot)},tap:true}}),
+    run(()=>{if(me.z[bk()]!==r2){G.sel=clearSel();doCoinSummon(me,me.hand.indexOf(r2),'n0');render();}}),
     act('smile','つぎに、手札の RANK3 を押してください。',()=>me.hand[G.sel.hand]===r3||me.z.b===r3,{ok:'そうです！',target:card(r3),pos:'top',only:{from:card(r3)}}),
-    act('normal','場の RANK1 と RANK2 を押します。\n1 + 2 = 3 で、ぴったりです！',()=>G.sel.mats.length===2||me.z.b===r3,{ok:'その調子です！',arrow:rest(['b','n0']),target:[slot('b'),slot('n0')],pos:'bottom',only:{from:{any:[slot('b'),slot('n0')]}}}),
+    act('normal','場の RANK1 と RANK2 を押します。\n1 + 2 = 3 で、ぴったりです！',()=>G.sel.mats.length===2||me.z.b===r3,{ok:'その調子です！',arrow:rest(two),target:[slot('b'),at2],pos:'bottom',only:{from:{any:[slot('b'),at2]}}}),
     act('smile','「召喚」を押してください。',()=>me.z.b===r3,{ok:'ばっちりです！',target:btn('fuse'),pos:'side',sideTo:'right',only:{from:btn('fuse')}}),
-    run(async()=>{if(me.z.b!==r3){G.sel=clearSel();G.sel.hand=me.hand.indexOf(r3);G.sel.mats=['b','n0'];actFuse();}await idle();await sleep(1000);}),
+    run(async()=>{if(me.z.b!==r3){G.sel=clearSel();G.sel.hand=me.hand.indexOf(r3);G.sel.mats=two();actFuse();}await idle();await sleep(1000);}),
     say('surprise','RANK3 が出ました！\n合計がぴったりなら、コインなしで出せます。\nこれが「合体召喚」です。',{target:slot('b'),pos:'bottom'}),
     say('normal','このように、カードにはスキルを持つものもいます。\n「先制」は、出したターンだけ攻撃が上がりますよ。',{target:()=>slotEl(0,'b').querySelector('.skl'),pos:'bottom'}),
     say('normal','そうそう、これはアイテムのカードです。\nこまったときに使ってくださいね。',{target:card(herb),pos:'top'}),
@@ -5518,7 +5521,7 @@ function startFusionTut(){
     say('grin','さいごは、腕だめしです。\nこの番のうちに、\nあいてを倒してみてください。\n私は、だまって見ていますね。',{target:null,pos:'bottom',overview:true}),
     run(trial),
     say('smile','お見事です！\nもう、合体は使いこなせますね。',{target:null,pos:'bottom',overview:true}),
-    run(async()=>{T.hide();const q=el('tutsum');q.classList.remove('hidden');SFX.play('ok');await new Promise(res=>q.querySelector('.tb').onclick=()=>{SFX.play('click');q.classList.add('hidden');res();});}),
+    run(async()=>{T.hide();const q=el('tutsum');q.classList.remove('hidden');q.querySelector('.tb').focus();SFX.play('ok');await new Promise(res=>q.querySelector('.tb').onclick=()=>{SFX.play('click');q.classList.add('hidden');res();});}),
   ],{onFinish:()=>{face();T.complete({title:tr('ご案内は、これでおしまいです。'),body:tr('そろそろ魔王様のおやつの時間ですので、\n私は失礼いたしますね。ご武運を！'),btn:tr('タイトルへ')});}});
 }
 scaleContainer();
